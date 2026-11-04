@@ -1,4 +1,4 @@
-import type { SetOp, StoredSet } from "@barpath/core";
+import type { Plan, SetOp, StoredSet } from "@barpath/core";
 import { openDatabaseSync } from "expo-sqlite";
 
 // On-device database: the source of truth while training. Calls are synchronous (JSI), so a
@@ -25,6 +25,14 @@ const MIGRATIONS = [
      op text not null,
      unique (owner, set_id)
    );`,
+  `create table plan (
+     id text primary key,
+     owner text not null,
+     data text not null,
+     dirty integer not null default 0,
+     deleted integer not null default 0
+   );
+   create index plan_owner on plan (owner);`,
 ];
 
 db.execSync("pragma journal_mode = wal;");
@@ -101,5 +109,49 @@ export function replaceSets(owner: string, sets: StoredSet[]) {
   db.withTransactionSync(() => {
     db.runSync("delete from workout_set where owner = ?", owner);
     for (const s of sets) insertSet(owner, s);
+  });
+}
+
+// Plans: one JSON row each. `dirty` marks a local change the server hasn't confirmed;
+// `deleted` keeps a tombstone until the delete is sent.
+
+interface PlanRecord {
+  data: string;
+  deleted: number;
+}
+
+export function loadPlans(owner: string): Plan[] {
+  return db
+    .getAllSync<PlanRecord>("select data, deleted from plan where owner = ? and deleted = 0", owner)
+    .map((r) => JSON.parse(r.data) as Plan);
+}
+
+export function savePlanLocal(owner: string, plan: Plan) {
+  db.runSync("insert or replace into plan (id, owner, data, dirty, deleted) values (?, ?, ?, 1, 0)", plan.id, owner, JSON.stringify(plan));
+}
+
+export function deletePlanLocal(owner: string, id: string) {
+  db.runSync("update plan set dirty = 1, deleted = 1 where id = ? and owner = ?", id, owner);
+}
+
+export function loadDirtyPlans(owner: string): { plan: Plan; deleted: boolean; data: string }[] {
+  return db
+    .getAllSync<PlanRecord>("select data, deleted from plan where owner = ? and dirty = 1", owner)
+    .map((r) => ({ plan: JSON.parse(r.data) as Plan, deleted: r.deleted === 1, data: r.data }));
+}
+
+/** Confirm a sent change, unless the plan was edited again while it was in flight. */
+export function planSent(id: string, data: string, deleted: boolean) {
+  if (deleted) db.runSync("delete from plan where id = ? and deleted = 1", id);
+  else db.runSync("update plan set dirty = 0 where id = ? and data = ? and deleted = 0", id, data);
+}
+
+/** Server snapshot replaces every plan without unsent local changes. */
+export function replacePlans(owner: string, plans: Plan[]) {
+  db.withTransactionSync(() => {
+    db.runSync("delete from plan where owner = ? and dirty = 0", owner);
+    for (const p of plans) {
+      db.runSync("insert or ignore into plan (id, owner, data) values (?, ?, ?)", p.id, owner, JSON.stringify(p));
+    }
   });
 }

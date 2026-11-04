@@ -1,0 +1,59 @@
+import { kg } from "@barpath/core";
+import { useState } from "react";
+import { StyleSheet, TextInput } from "react-native";
+import { fonts } from "../theme/fonts";
+import { useTheme } from "../theme/useTheme";
+
+interface NumFieldProps {
+  label: string;
+  value: number | undefined;
+  /** Blank allowed: clearing the field gives undefined. */
+  optional?: boolean;
+  integer?: boolean;
+  min?: number;
+  max: number;
+  placeholder?: string;
+  onChange: (v: number | undefined) => void;
+}
+
+/** Compact number cell for the plan builder. */
+export function NumField({ label, value, optional, integer, min = 0, max, placeholder = "–", onChange }: NumFieldProps) {
+  const { colors } = useTheme();
+  const [text, setText] = useState<string | null>(null);
+
+  function type(t: string) {
+    setText(t);
+    if (t.trim() === "") return optional && onChange(undefined);
+    const v = Number(t.replace(",", "."));
+    if (Number.isFinite(v) && v >= min && v <= max && (!integer || Number.isInteger(v))) onChange(v);
+  }
+
+  return (
+    <TextInput
+      accessibilityLabel={label}
+      value={text ?? (value === undefined ? "" : kg(value))}
+      placeholder={placeholder}
+      placeholderTextColor={colors.muted}
+      onChangeText={type}
+      onBlur={() => setText(null)}
+      keyboardType={integer ? "number-pad" : "decimal-pad"}
+      selectTextOnFocus
+      style={[s.field, { borderColor: colors.edge, color: colors.fg, backgroundColor: colors.surface }]}
+    />
+  );
+}
+
+const s = StyleSheet.create({
+  field: {
+    flex: 1,
+    minHeight: 40,
+    borderWidth: 1.5,
+    borderRadius: 10,
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+    textAlign: "center",
+    fontFamily: fonts.display,
+    fontSize: 20,
+    fontVariant: ["tabular-nums"],
+  },
+});
