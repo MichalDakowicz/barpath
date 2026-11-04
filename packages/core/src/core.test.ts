@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { detectPrs, e1rm, loadFor, plateMath, type LoggedSet } from "./index";
+import { detectPrs, e1rm, loadFor, onAccent, plateMath, type LoggedSet } from "./index";
 
 describe("e1rm", () => {
   it("uses Epley and returns the weight for a single", () => {
@@ -45,5 +45,14 @@ describe("detectPrs", () => {
   });
   it("no PR for a lighter set", () => {
     expect(detectPrs(history, { exerciseId: "squat", weight: 100, reps: 5, at })).toEqual([]);
+  });
+});
+
+describe("onAccent", () => {
+  it("uses white text on the deep accents only", () => {
+    expect(onAccent("blue")).toBe("#ffffff");
+    expect(onAccent("red")).toBe("#ffffff");
+    expect(onAccent("yellow")).toBe("#111111");
+    expect(onAccent("orange")).toBe("#111111");
   });
 });
