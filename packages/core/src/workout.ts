@@ -42,13 +42,15 @@ export interface SetDraft {
 
 /**
  * Prefill for one set row: the plan's target first, then what was lifted earlier in this
- * workout, then the same set last time, then the empty bar.
+ * workout, then the same set last time, then an earlier set's planned weight, then the empty bar.
  */
-export function prefillRow(target: PlanSet | undefined, done: readonly LoggedSet[], previous: readonly LoggedSet[], index: number, bar: number): SetDraft {
+export function prefillRow(planned: readonly PlanSet[], done: readonly LoggedSet[], previous: readonly LoggedSet[], index: number, bar: number): SetDraft {
+  const target = planned[index];
   const prev = previous[index] ?? previous[previous.length - 1];
   const lastDone = done[done.length - 1];
+  const earlier = planned.slice(0, index).reverse().find((s) => s.weight !== undefined)?.weight;
   return {
-    weight: target?.weight ?? lastDone?.weight ?? prev?.weight ?? bar,
+    weight: target?.weight ?? lastDone?.weight ?? prev?.weight ?? earlier ?? bar,
     reps: target?.reps ?? lastDone?.reps ?? prev?.reps ?? 5,
     rir: target?.rir,
   };

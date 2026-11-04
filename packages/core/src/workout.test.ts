@@ -33,17 +33,20 @@ describe("previousSets", () => {
 describe("prefillRow", () => {
   const previous = previousSets(log, "squat", "w2");
   it("uses the plan target first", () => {
-    expect(prefillRow({ reps: 8, weight: 80, rir: 2 }, [], previous, 0, 20)).toEqual({ weight: 80, reps: 8, rir: 2 });
+    expect(prefillRow([{ reps: 8, weight: 80, rir: 2 }], [], previous, 0, 20)).toEqual({ weight: 80, reps: 8, rir: 2 });
   });
   it("without a target weight, carries what was lifted earlier in this workout", () => {
-    expect(prefillRow({ reps: 5 }, [set("x", "t", 102.5, 5)], previous, 1, 20)).toMatchObject({ weight: 102.5, reps: 5 });
+    expect(prefillRow([{ reps: 5 }, { reps: 5 }], [set("x", "t", 102.5, 5)], previous, 1, 20)).toMatchObject({ weight: 102.5, reps: 5 });
   });
   it("otherwise takes the same set from last time", () => {
-    expect(prefillRow({ reps: 3 }, [], previous, 1, 20)).toMatchObject({ weight: 105, reps: 3 });
-    expect(prefillRow(undefined, [], previous, 5, 20)).toMatchObject({ weight: 105, reps: 3 });
+    expect(prefillRow([{ reps: 5 }, { reps: 3 }], [], previous, 1, 20)).toMatchObject({ weight: 105, reps: 3 });
+    expect(prefillRow([], [], previous, 5, 20)).toMatchObject({ weight: 105, reps: 3 });
+  });
+  it("follows an earlier set's planned weight when a set leaves it blank", () => {
+    expect(prefillRow([{ reps: 5, weight: 60 }, { reps: 5 }], [], [], 1, 20)).toMatchObject({ weight: 60 });
   });
   it("starts a new lift at the bar", () => {
-    expect(prefillRow({ reps: 5 }, [], [], 0, 15)).toEqual({ weight: 15, reps: 5, rir: undefined });
+    expect(prefillRow([{ reps: 5 }], [], [], 0, 15)).toEqual({ weight: 15, reps: 5, rir: undefined });
   });
 });
 

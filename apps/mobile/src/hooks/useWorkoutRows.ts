@@ -39,7 +39,7 @@ export function useWorkoutRows(workout: Workout, bar: number, overrides: Overrid
     for (let i = 0; i < count; i++) {
       const p = previous[i];
       const set = logged[i];
-      const base = prefillRow(e.sets[i], logged.slice(0, i), previous, i, bar);
+      const base = prefillRow(e.sets, logged.slice(0, i), previous, i, bar);
       rows.push({
         index: i,
         prev: p ? `${kg(p.weight)} × ${p.reps}` : null,
