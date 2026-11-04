@@ -35,7 +35,7 @@ export function PlanEditor({ planId, onDone }: { planId: string; onDone: () => v
   return (
     <Screen>
       <View style={s.head}>
-        <Eyebrow items={["Plan", plan.active ? "Active" : "Not active", `${plan.sessions.length} sessions`]} />
+        <Eyebrow items={["Plan", plan.active ? "Active" : "Not active", plan.sessions.length === 1 ? "1 session" : `${plan.sessions.length} sessions`]} />
         <TextInput
           accessibilityLabel="Plan name"
           defaultValue={plan.name}

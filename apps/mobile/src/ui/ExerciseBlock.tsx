@@ -59,7 +59,7 @@ const s = StyleSheet.create({
   top: { flexDirection: "row", alignItems: "center", gap: 6 },
   name: { flex: 1, fontFamily: fonts.bodyBold, fontSize: 16 },
   row: { flexDirection: "row", alignItems: "center", gap: 6 },
-  num: { width: 30, fontFamily: fonts.mono, fontSize: 12, textAlign: "center" },
+  num: { width: 30, fontFamily: fonts.mono, fontSize: 11, letterSpacing: 0.5, textTransform: "uppercase", textAlign: "center" },
   col: { flex: 1, fontFamily: fonts.mono, fontSize: 11, letterSpacing: 0.5, textTransform: "uppercase", textAlign: "center" },
   spacer: { width: 34 },
   add: { fontFamily: fonts.bodySemi, fontSize: 14, paddingVertical: 4, paddingLeft: 36 },
