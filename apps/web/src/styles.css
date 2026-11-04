@@ -861,3 +861,39 @@ td.hot {
   margin: 0;
 }
 
+
+/* ---------- plates (Profile) ---------- */
+
+.plates {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.plate {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  padding: 6px 10px;
+}
+
+.plate.none {
+  opacity: 0.6;
+}
+
+.plate strong {
+  flex: 1;
+  font: 800 22px/1 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+
+.plate span {
+  min-width: 28px;
+  text-align: center;
+  font: 500 13px/1 var(--mono);
+}

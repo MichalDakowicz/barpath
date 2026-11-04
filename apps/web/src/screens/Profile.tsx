@@ -2,6 +2,7 @@ import type { Session } from "@supabase/supabase-js";
 import { BAR_WEIGHTS, EFFORT_OPTIONS, GOAL_OPTIONS, TONE_OPTIONS, type Option, type Profile as ProfileData } from "@barpath/core";
 import { clearLocalSets, getSets, loadSample, useSyncStatus } from "../lib/store";
 import { supabase } from "../lib/supabase";
+import { PlateEditor } from "../ui/PlateEditor";
 import type { Theme } from "../lib/theme";
 
 function Segmented<T extends string>(props: { label: string; value: T; options: Option<T>[]; onChange: (v: T) => void }) {
@@ -142,6 +143,18 @@ export function Profile(props: {
             </select>
           </div>
           <Segmented label="Effort" value={profile.effort_scale} options={EFFORT_OPTIONS} onChange={(effort_scale) => onUpdate({ effort_scale })} />
+        </div>
+      </section>
+
+      <section className="section" aria-labelledby="plates">
+        <div className="section-head">
+          <h2 className="h2" id="plates">
+            Plates
+          </h2>
+          <span>kg, both sides together</span>
+        </div>
+        <div className="panel">
+          <PlateEditor plates={profile.plates} onChange={(plates) => onUpdate({ plates })} />
         </div>
       </section>
 

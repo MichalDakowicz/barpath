@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AppShell } from "./AppShell";
 import { useSession } from "./hooks/useSession";
+import { attachNotes, detachNotes } from "./lib/notes";
 import { attachPlans, detachPlans } from "./lib/plans";
 import { attachWorkouts, detachWorkouts } from "./lib/workouts";
 import { attachUser, detachUser } from "./lib/sets";
@@ -27,10 +28,12 @@ export function App() {
       attachUser(userId);
       attachPlans(userId);
       attachWorkouts(userId);
+      attachNotes(userId);
     } else {
       detachUser();
       detachPlans();
       detachWorkouts();
+      detachNotes();
     }
   }, [userId]);
 

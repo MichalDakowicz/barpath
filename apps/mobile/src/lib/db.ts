@@ -43,6 +43,15 @@ const MIGRATIONS = [
    );
    create index workout_owner on workout (owner);`,
   `alter table workout_set add column kind text;`,
+  // Notes are keyed by exercise id, which repeats across accounts on one phone.
+  `create table exercise_note (
+     id text not null,
+     owner text not null,
+     data text not null,
+     dirty integer not null default 0,
+     deleted integer not null default 0,
+     primary key (owner, id)
+   );`,
 ];
 
 db.execSync("pragma journal_mode = wal;");
@@ -126,10 +135,10 @@ export function replaceSets(owner: string, sets: StoredSet[]) {
   });
 }
 
-// Plans and workouts: one JSON row each. `dirty` marks a local change the server hasn't
+// Plans, workouts and exercise notes: one JSON row each. `dirty` marks a local change the server hasn't
 // confirmed; `deleted` keeps a tombstone until the delete is sent.
 
-export type DocTable = "plan" | "workout";
+export type DocTable = "plan" | "workout" | "exercise_note";
 
 interface DocRecord {
   data: string;
