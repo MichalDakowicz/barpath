@@ -158,8 +158,8 @@ and tests pass.
 
 - Phase 1 (Foundation) in `TASKS.md`. Done: monorepo, `core`, Supabase stack + Google sign-in,
   schema v1, web view/manage screens with sync, `apps/mobile` scaffold, mobile design system,
-  mobile Google sign-in.
-  Next: mobile local database (SQLite) with batched sync.
+  mobile Google sign-in, mobile local database + sync.
+  Next: mobile workout logging.
 
 ## When unsure
 

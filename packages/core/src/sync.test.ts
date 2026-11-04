@@ -1,0 +1,43 @@
+import { describe, expect, it } from "vitest";
+import { fromRow, mergeServer, queueOp, splitBatch, toRow, type SetOp, type StoredSet } from "./index";
+
+const set = (id: string, at: string, weight = 100): StoredSet => ({ id, exerciseId: "squat", weight, reps: 5, at });
+
+describe("queueOp", () => {
+  it("keeps only the latest op per set", () => {
+    let q: SetOp[] = [];
+    q = queueOp(q, { kind: "upsert", set: set("a", "1") });
+    q = queueOp(q, { kind: "upsert", set: set("b", "2") });
+    q = queueOp(q, { kind: "delete", id: "a" });
+    expect(q).toEqual([{ kind: "upsert", set: set("b", "2") }, { kind: "delete", id: "a" }]);
+  });
+});
+
+describe("splitBatch", () => {
+  it("separates upserts from deletes", () => {
+    const { upserts, deletes } = splitBatch([{ kind: "upsert", set: set("a", "1") }, { kind: "delete", id: "b" }]);
+    expect(upserts.map((r) => r.id)).toEqual(["a"]);
+    expect(deletes).toEqual(["b"]);
+  });
+});
+
+describe("row mapping", () => {
+  it("round-trips and parses numeric strings", () => {
+    const s = { ...set("a", "2026-11-04T10:00:00Z", 102.5), rpe: 8.5 };
+    expect(fromRow(toRow(s))).toEqual(s);
+    expect(fromRow({ ...toRow(s), weight: "102.50", rpe: "8.5" })).toEqual(s);
+    expect(fromRow({ ...toRow(s), rpe: null }).rpe).toBeUndefined();
+  });
+});
+
+describe("mergeServer", () => {
+  it("lets pending local changes win over server rows, sorted by time", () => {
+    const server = [set("a", "2", 100), set("b", "1", 100)];
+    const outbox: SetOp[] = [
+      { kind: "upsert", set: set("a", "2", 105) },
+      { kind: "delete", id: "b" },
+      { kind: "upsert", set: set("c", "0") },
+    ];
+    expect(mergeServer(server, outbox)).toEqual([set("c", "0"), set("a", "2", 105)]);
+  });
+});

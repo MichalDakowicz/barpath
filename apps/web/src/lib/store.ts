@@ -1,24 +1,21 @@
 import { useSyncExternalStore } from "react";
-import type { LoggedSet } from "@barpath/core";
+import {
+  fromRow,
+  mergeServer,
+  queueOp,
+  SET_COLUMNS,
+  splitBatch,
+  type LoggedSet,
+  type SetOp as Op,
+  type SetRow,
+  type StoredSet,
+} from "@barpath/core";
 import { supabase } from "./supabase";
 
 // Local-first set log. Every change lands in localStorage immediately and, when signed in,
 // goes into an outbox that is pushed to Supabase in batches.
 
-export interface StoredSet extends LoggedSet {
-  id: string;
-}
-
-type Op = { kind: "upsert"; set: StoredSet } | { kind: "delete"; id: string };
-
-interface Row {
-  id: string;
-  exercise_id: string;
-  weight: number | string;
-  reps: number;
-  rpe: number | string | null;
-  performed_at: string;
-}
+export type { StoredSet };
 
 const LOCAL = "local";
 const setsKey = (owner: string) => (owner === LOCAL ? "barpath.sets.v1" : `barpath.sets.${owner}`);
@@ -68,28 +65,10 @@ function commit(next: StoredSet[]) {
 
 function enqueue(op: Op) {
   if (owner === LOCAL) return;
-  outbox = [...outbox.filter((o) => (o.kind === "upsert" ? o.set.id : o.id) !== (op.kind === "upsert" ? op.set.id : op.id)), op];
+  outbox = queueOp(outbox, op);
   writeJson(outboxKey(owner), outbox);
   scheduleFlush();
 }
-
-const toRow = (s: StoredSet) => ({
-  id: s.id,
-  exercise_id: s.exerciseId,
-  weight: s.weight,
-  reps: s.reps,
-  rpe: s.rpe ?? null,
-  performed_at: s.at,
-});
-
-const fromRow = (r: Row): StoredSet => ({
-  id: r.id,
-  exerciseId: r.exercise_id,
-  weight: Number(r.weight),
-  reps: r.reps,
-  rpe: r.rpe === null ? undefined : Number(r.rpe),
-  at: r.performed_at,
-});
 
 let flushTimer: ReturnType<typeof setTimeout> | undefined;
 function scheduleFlush(delay = 800) {
@@ -101,8 +80,7 @@ async function flush() {
   if (!supabase || owner === LOCAL || syncing || outbox.length === 0) return;
   syncing = true;
   const batch = outbox;
-  const upserts = batch.flatMap((o) => (o.kind === "upsert" ? [toRow(o.set)] : []));
-  const deletes = batch.flatMap((o) => (o.kind === "delete" ? [o.id] : []));
+  const { upserts, deletes } = splitBatch(batch);
   try {
     if (upserts.length) {
       const { error } = await supabase.from("workout_set").upsert(upserts);
@@ -150,11 +128,11 @@ export async function attachUser(userId: string) {
   }
 
   if (!supabase) return;
-  const rows: Row[] = [];
+  const rows: SetRow[] = [];
   for (let from = 0; ; from += 1000) {
     const { data, error } = await supabase
       .from("workout_set")
-      .select("id, exercise_id, weight, reps, rpe, performed_at")
+      .select(SET_COLUMNS)
       .order("performed_at")
       .range(from, from + 999);
     if (error) {
@@ -163,17 +141,11 @@ export async function attachUser(userId: string) {
       scheduleFlush(15000);
       return;
     }
-    rows.push(...(data as Row[]));
+    rows.push(...(data as SetRow[]));
     if (data.length < 1000) break;
   }
 
-  // Server is the truth, except for changes still waiting in the outbox.
-  const byId = new Map(rows.map((r) => [r.id, fromRow(r)]));
-  for (const op of outbox) {
-    if (op.kind === "upsert") byId.set(op.set.id, op.set);
-    else byId.delete(op.id);
-  }
-  commit([...byId.values()]);
+  commit(mergeServer(rows.map(fromRow), outbox));
   status = outbox.length ? "syncing" : "synced";
   emit();
   scheduleFlush(0);

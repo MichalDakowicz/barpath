@@ -25,7 +25,7 @@ Tags: `[mobile]` `[web]` `[core]` (shared logic) `[db]` (Supabase) `[coach]` (LL
 - [x] `[mobile]` Scaffold `apps/mobile` (Expo, new architecture, Hermes), shared `@barpath/core`
 - [x] `[mobile]` Design system port: tokens, fonts, light/dark, sticker components
 - [x] `[mobile]` Google sign-in (Android OAuth client with SHA-1 from the first build), Supabase session
-- [ ] `[mobile]` Local database (SQLite) as the source of truth during a session; batched sync to Supabase; offline training
+- [x] `[mobile]` Local database (SQLite) as the source of truth during a session; batched sync to Supabase; offline training
 - [ ] `[mobile]` Workout logging: prefilled from the last session or target, one tap to confirm a set, edit only what differs
 - [ ] `[mobile]` Live PR badge right after saving a set
 - [ ] `[mobile]` Rest timer: starts automatically, default per exercise, ±15 s, vibration plus a lock-screen notification (scheduled notification, no JS timer in the background)
