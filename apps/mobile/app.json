@@ -1,0 +1,36 @@
+{
+  "expo": {
+    "name": "Barpath",
+    "slug": "barpath",
+    "scheme": "barpath",
+    "version": "0.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#faf7f0",
+    "android": {
+      "package": "xyz.dakowicz.barpath",
+      "adaptiveIcon": {
+        "backgroundColor": "#faf7f0",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#faf7f0",
+          "dark": {
+            "backgroundColor": "#111111"
+          }
+        }
+      ]
+    ]
+  }
+}
