@@ -1,13 +1,9 @@
+import { byDay, dayLabel, exerciseById, kg, PR_LABEL, prTimeline, timeLabel } from "@barpath/core";
 import { useMemo, useState } from "react";
-import { exerciseById } from "../lib/exercises";
-import { kg } from "../lib/format";
-import { PR_LABEL, prTimeline } from "../lib/prs";
 import { removeSet, useSets, type StoredSet } from "../lib/store";
 
 const PAGE = 14;
 
-const dayFmt = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
-const timeFmt = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
 
 export function History() {
   const sets = useSets();
@@ -15,18 +11,14 @@ export function History() {
   const prsBySet = useMemo(() => {
     const m = new Map<string, string[]>();
     for (const p of prTimeline(sets)) {
-      const id = (p.set as StoredSet).id;
+      const id = p.set.id;
       m.set(id, [...(m.get(id) ?? []), PR_LABEL[p.kind]]);
     }
     return m;
   }, [sets]);
 
-  const days = new Map<string, StoredSet[]>();
-  for (const s of [...sets].reverse()) {
-    const day = s.at.slice(0, 10);
-    days.set(day, [...(days.get(day) ?? []), s]);
-  }
-  const list = [...days.entries()].slice(0, shown);
+  const days = byDay(sets);
+  const list = days.slice(0, shown);
 
   function del(s: StoredSet) {
     const name = exerciseById(s.exerciseId)?.name ?? s.exerciseId;
@@ -39,7 +31,7 @@ export function History() {
         <div>
           <p className="eyebrow">
             <span>History</span>
-            <span>{days.size} training days</span>
+            <span>{days.length} training days</span>
             <span>{sets.length} sets</span>
           </p>
           <h1 className="title">Every set you've logged</h1>
@@ -55,12 +47,12 @@ export function History() {
         </section>
       ) : (
         list.map(([day, daySets]) => {
-          const ordered = [...daySets].reverse();
+          const ordered = daySets;
           const volume = ordered.reduce((sum, s) => sum + s.weight * s.reps, 0);
           return (
             <section key={day} className="section" aria-label={day}>
               <div className="section-head">
-                <h2 className="h2">{dayFmt.format(new Date(day))}</h2>
+                <h2 className="h2">{dayLabel(day)}</h2>
                 <span>
                   {ordered.length} sets · {kg(volume)} kg
                 </span>
@@ -70,7 +62,7 @@ export function History() {
                   const hits = prsBySet.get(s.id) ?? [];
                   return (
                     <li key={s.id}>
-                      <span className="n">{timeFmt.format(new Date(s.at))}</span>
+                      <span className="n">{timeLabel(s.at)}</span>
                       <span>
                         <span className="w">
                           {kg(s.weight)} × {s.reps}
@@ -99,7 +91,7 @@ export function History() {
         })
       )}
 
-      {days.size > shown && (
+      {days.length > shown && (
         <button className="btn" type="button" style={{ alignSelf: "flex-start" }} onClick={() => setShown((n) => n + PAGE)}>
           Show older days
         </button>

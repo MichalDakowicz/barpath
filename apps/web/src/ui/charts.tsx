@@ -1,21 +1,4 @@
-import { e1rm, type LoggedSet } from "@barpath/core";
-
-export interface Point {
-  day: string;
-  value: number;
-}
-
-/** Best e1RM per calendar day, oldest first. */
-export function e1rmSeries(sets: LoggedSet[]): Point[] {
-  const byDay = new Map<string, number>();
-  for (const s of sets) {
-    if (s.reps > 10) continue;
-    const day = s.at.slice(0, 10);
-    const v = e1rm(s.weight, s.reps, s.rpe);
-    if (v > (byDay.get(day) ?? 0)) byDay.set(day, v);
-  }
-  return [...byDay.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([day, value]) => ({ day, value }));
-}
+import type { Point } from "@barpath/core";
 
 export function Spark({ points }: { points: Point[] }) {
   if (points.length < 2) return null;

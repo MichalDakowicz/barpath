@@ -1,17 +1,7 @@
 import { useEffect, useState } from "react";
+import { PROFILE_COLUMNS, PROFILE_DEFAULTS as DEFAULTS, type Profile } from "@barpath/core";
 import { supabase } from "./supabase";
 
-export type Goal = "strength" | "hypertrophy" | "hybrid";
-export type Tone = "buddy" | "professional";
-
-export interface Profile {
-  display_name: string | null;
-  goal: Goal;
-  tone: Tone;
-  bar_kg: number;
-}
-
-const DEFAULTS: Profile = { display_name: null, goal: "hybrid", tone: "buddy", bar_kg: 20 };
 const LOCAL_KEY = "barpath.profile";
 
 function readLocal(): Profile {
@@ -35,7 +25,7 @@ export function useProfile(userId: string | undefined) {
     let live = true;
     void supabase
       .from("profile")
-      .select("display_name, goal, tone, bar_kg")
+      .select(PROFILE_COLUMNS)
       .eq("id", userId)
       .single()
       .then(({ data, error: e }) => {

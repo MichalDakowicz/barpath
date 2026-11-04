@@ -1,9 +1,6 @@
-import { bestE1rm, repMaxes } from "@barpath/core";
-import { EXERCISES, exerciseById } from "../lib/exercises";
-import { daysAgo, kg, kgHalf, when } from "../lib/format";
-import { PR_LABEL, prTimeline } from "../lib/prs";
+import { bestE1rm, daysAgo, e1rmSeries, EXERCISES, exerciseById, kg, kgHalf, PR_LABEL, prTimeline, repMaxes, when } from "@barpath/core";
 import { useSets } from "../lib/store";
-import { E1rmChart, e1rmSeries } from "../ui/charts";
+import { E1rmChart } from "../ui/charts";
 
 const REPS = Array.from({ length: 12 }, (_, i) => i + 1);
 

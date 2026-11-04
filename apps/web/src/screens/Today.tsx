@@ -1,23 +1,6 @@
-import type { LoggedSet } from "@barpath/core";
-import { EXERCISES, exerciseById, type Exercise } from "../lib/exercises";
-import { daysAgo, when } from "../lib/format";
-import { PR_LABEL, prTimeline, summarize } from "../lib/prs";
+import { daysAgo, e1rmSeries, exerciseById, nextLift, PR_LABEL, prTimeline, summarize, when, type LoggedSet } from "@barpath/core";
 import { useSets } from "../lib/store";
-import { e1rmSeries, Spark } from "../ui/charts";
-
-const MAIN_LIFTS = ["squat", "bench", "deadlift", "ohp"];
-
-/** Main lift trained longest ago (or never) is the one to nudge the user toward. */
-function nextLift(sets: LoggedSet[]): { ex: Exercise; last: LoggedSet | null } {
-  let pick: { ex: Exercise; last: LoggedSet | null } | null = null;
-  for (const id of MAIN_LIFTS) {
-    const ex = exerciseById(id)!;
-    const last = [...sets].reverse().find((s) => s.exerciseId === id) ?? null;
-    if (!last) return { ex, last };
-    if (!pick || last.at < pick.last!.at) pick = { ex, last };
-  }
-  return pick ?? { ex: EXERCISES[0]!, last: null };
-}
+import { Spark } from "../ui/charts";
 
 function Hype({ sets }: { sets: LoggedSet[] }) {
   const today = new Date().toISOString().slice(0, 10);
