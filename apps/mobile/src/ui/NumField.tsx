@@ -13,11 +13,13 @@ interface NumFieldProps {
   min?: number;
   max: number;
   placeholder?: string;
+  /** Share of the row's width; 1 by default. */
+  flex?: number;
   onChange: (v: number | undefined) => void;
 }
 
 /** Compact number cell for the plan builder. */
-export function NumField({ label, value, optional, integer, min = 0, max, placeholder = "–", onChange }: NumFieldProps) {
+export function NumField({ label, value, optional, integer, min = 0, max, placeholder = "–", flex = 1, onChange }: NumFieldProps) {
   const { colors } = useTheme();
   const [text, setText] = useState<string | null>(null);
 
@@ -38,14 +40,13 @@ export function NumField({ label, value, optional, integer, min = 0, max, placeh
       onBlur={() => setText(null)}
       keyboardType={integer ? "number-pad" : "decimal-pad"}
       selectTextOnFocus
-      style={[s.field, { borderColor: colors.edge, color: colors.fg, backgroundColor: colors.surface }]}
+      style={[s.field, { flex, borderColor: colors.edge, color: colors.fg, backgroundColor: colors.surface }]}
     />
   );
 }
 
 const s = StyleSheet.create({
   field: {
-    flex: 1,
     minHeight: 40,
     borderWidth: 1.5,
     borderRadius: 10,

@@ -1,4 +1,4 @@
-import type { SetOp, StoredSet } from "@barpath/core";
+import type { SetKind, SetOp, StoredSet } from "@barpath/core";
 import { openDatabaseSync } from "expo-sqlite";
 
 // On-device database: the source of truth while training. Calls are synchronous (JSI), so a
@@ -42,6 +42,7 @@ const MIGRATIONS = [
      deleted integer not null default 0
    );
    create index workout_owner on workout (owner);`,
+  `alter table workout_set add column kind text;`,
 ];
 
 db.execSync("pragma journal_mode = wal;");
@@ -61,6 +62,7 @@ interface SetRecord {
   rpe: number | null;
   performed_at: string;
   workout_id: string | null;
+  kind: SetKind | null;
 }
 
 const fromRecord = (r: SetRecord): StoredSet => ({
@@ -71,12 +73,13 @@ const fromRecord = (r: SetRecord): StoredSet => ({
   rpe: r.rpe ?? undefined,
   at: r.performed_at,
   ...(r.workout_id ? { workoutId: r.workout_id } : {}),
+  ...(r.kind ? { kind: r.kind } : {}),
 });
 
 function insertSet(owner: string, s: StoredSet) {
   db.runSync(
-    "insert or replace into workout_set (id, owner, exercise_id, weight, reps, rpe, performed_at, workout_id) values (?, ?, ?, ?, ?, ?, ?, ?)",
-    s.id, owner, s.exerciseId, s.weight, s.reps, s.rpe ?? null, s.at, s.workoutId ?? null,
+    "insert or replace into workout_set (id, owner, exercise_id, weight, reps, rpe, performed_at, workout_id, kind) values (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    s.id, owner, s.exerciseId, s.weight, s.reps, s.rpe ?? null, s.at, s.workoutId ?? null, s.kind ?? null,
   );
 }
 

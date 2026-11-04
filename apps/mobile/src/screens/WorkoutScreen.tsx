@@ -1,4 +1,4 @@
-import { EXERCISES, type EffortScale, type Workout } from "@barpath/core";
+import { EXERCISES, normalNumber, type EffortScale, type Workout } from "@barpath/core";
 import { useRef, useState } from "react";
 import { Alert, Pressable, StyleSheet, Text, useWindowDimensions, View, type GestureResponderEvent, type ScrollViewInstance } from "react-native";
 import { useWorkoutSession } from "../hooks/useWorkoutSession";
@@ -10,6 +10,7 @@ import { AddButton } from "../ui/AddButton";
 import { Chip } from "../ui/Chip";
 import { Keypad } from "../ui/Keypad";
 import { Screen } from "../ui/Screen";
+import { SetKindSheet } from "../ui/SetKindSheet";
 import { Title } from "../ui/Type";
 import { WorkoutExercise } from "../ui/WorkoutExercise";
 
@@ -22,6 +23,7 @@ export function WorkoutScreen({ workout, bar, scale, onDone }: { workout: Workou
   const { height } = useWindowDimensions();
   const w = useWorkoutSession(workout, bar, scale);
   const [picking, setPicking] = useState(false);
+  const [typing, setTyping] = useState<{ block: number; row: number } | null>(null);
   const scroll = useRef<ScrollViewInstance>(null);
   const offset = useRef(0);
 
@@ -52,6 +54,8 @@ export function WorkoutScreen({ workout, bar, scale, onDone }: { workout: Workou
 
   const f = w.focus;
   const fb = f ? w.blocks[f.block] : undefined;
+  const tb = typing ? w.blocks[typing.block] : undefined;
+  const tr = typing && tb ? tb.rows[typing.row] : undefined;
 
   return (
     <View style={s.root}>
@@ -78,6 +82,10 @@ export function WorkoutScreen({ workout, bar, scale, onDone }: { workout: Workou
             onUndo={() => w.undo(b)}
             onAddRow={() => w.addRow(b)}
             onRemove={() => w.removeExercise(b)}
+            onSetType={(row) => {
+              w.hide();
+              setTyping({ block: b.index, row });
+            }}
           />
         ))}
 
@@ -99,6 +107,24 @@ export function WorkoutScreen({ workout, bar, scale, onDone }: { workout: Workou
           <AddButton label="Exercise" onPress={() => setPicking(true)} />
         )}
       </Screen>
+
+      <SetKindSheet
+        kind={tr ? tr.draft.kind : null}
+        number={tb && typing ? normalNumber(tb.labels, typing.row) : ""}
+        onPick={(kind) => {
+          if (tb && typing) w.setKind(tb, typing.row, kind);
+          setTyping(null);
+        }}
+        onRemove={
+          tb && tr && !tr.set && tb.rows.length > 1
+            ? () => {
+                w.removeRow(tb, typing!.row);
+                setTyping(null);
+              }
+            : undefined
+        }
+        onClose={() => setTyping(null)}
+      />
 
       {f && fb && (
         <Keypad

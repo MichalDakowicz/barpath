@@ -5,6 +5,7 @@ import { fonts } from "../theme/fonts";
 import { useTheme } from "../theme/useTheme";
 import { AddButton } from "./AddButton";
 import { IconButton } from "./IconButton";
+import { SetLabel } from "./SetLabel";
 
 interface WorkoutExerciseProps {
   block: Block;
@@ -16,6 +17,8 @@ interface WorkoutExerciseProps {
   onUndo: () => void;
   onAddRow: () => void;
   onRemove: () => void;
+  /** Tap on the set column: opens the set type sheet. */
+  onSetType: (row: number) => void;
 }
 
 interface CellProps {
@@ -43,7 +46,7 @@ function Cell({ label, value, on, done, wide, onPress }: CellProps) {
 }
 
 /** One exercise in a workout: set / previous / kg / reps / effort / ✓, one compact row per set. */
-export function WorkoutExercise({ block, scale, focused, display, onFocus, onLog, onUndo, onAddRow, onRemove }: WorkoutExerciseProps) {
+export function WorkoutExercise({ block, scale, focused, display, onFocus, onLog, onUndo, onAddRow, onRemove, onSetType }: WorkoutExerciseProps) {
   const { colors } = useTheme();
   const head = [s.head, { color: colors.muted }];
 
@@ -71,7 +74,7 @@ export function WorkoutExercise({ block, scale, focused, display, onFocus, onLog
         const isLast = r.index === block.done - 1;
         return (
           <View key={r.index} style={[s.row, s.setRow, done && { backgroundColor: colors.line }]}>
-            <Text style={[s.n, s.num, { color: colors.muted }]}>{r.index + 1}</Text>
+            <SetLabel label={block.labels[r.index]!} kind={r.draft.kind} onPress={() => onSetType(r.index)} />
             <Text style={[s.prev, s.prevText, { color: colors.muted }]} numberOfLines={1}>
               {r.prev ?? "–"}
             </Text>
@@ -129,8 +132,7 @@ const s = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 4 },
   setRow: { minHeight: 46, borderRadius: 10 },
   head: { fontFamily: fonts.mono, fontSize: 10.5, letterSpacing: 0.5, textTransform: "uppercase" },
-  n: { width: 26, textAlign: "center" },
-  num: { fontFamily: fonts.mono, fontSize: 13 },
+  n: { width: 34, textAlign: "center" },
   prev: { flex: 1.3 },
   prevText: { fontFamily: fonts.mono, fontSize: 12 },
   cellHead: { flex: 1, textAlign: "center" },

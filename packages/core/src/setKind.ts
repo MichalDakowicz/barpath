@@ -31,3 +31,6 @@ export function setLabels(sets: readonly { kind?: SetKind }[]): string[] {
   let n = 0;
   return sets.map((s) => setKindInfo(s.kind).letter ?? String(++n));
 }
+
+/** The number a set would get as a normal set at this position, for the type sheet's "1" row. */
+export const normalNumber = (labels: readonly string[], index: number) => String(labels.slice(0, index).filter((l) => /\d/.test(l)).length + 1);

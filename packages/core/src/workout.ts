@@ -1,3 +1,4 @@
+import { kg } from "./format";
 import type { Plan, PlanSession, PlanSet, Workout } from "./plan";
 import type { LoggedSet } from "./pr";
 import type { EffortScale } from "./profile";
@@ -59,7 +60,6 @@ export function prefillRow(planned: readonly PlanSet[], done: readonly LoggedSet
   };
 }
 
-
 /** Sets store RPE; RIR is the same effort counted as reps left (RPE 8 = 2 RIR). */
 export const rpeToRir = (rpe: number) => 10 - rpe;
 export const rirToRpe = (rir: number) => 10 - rir;
@@ -67,3 +67,7 @@ export const rirToRpe = (rir: number) => 10 - rir;
 export function effortText(rpe: number, scale: EffortScale): string {
   return scale === "rir" ? `${rpeToRir(rpe)} RIR` : `RPE ${rpe}`;
 }
+
+/** "100 × 5" for each set of an exercise the last time it was done, for the PREV column. */
+export const previousLabels = (sets: readonly StoredSet[], exerciseId: string, workoutId = "") =>
+  previousSets(sets, exerciseId, workoutId).map((s) => `${kg(s.weight)} × ${s.reps}`);

@@ -1,4 +1,4 @@
-import { effortText, exerciseById, kg, timeLabel, type EffortScale, type StoredSet } from "@barpath/core";
+import { effortText, exerciseById, setKindInfo, kg, timeLabel, type EffortScale, type StoredSet } from "@barpath/core";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { removeSet } from "../lib/sets";
 import { fonts } from "../theme/fonts";
@@ -25,6 +25,7 @@ export function SetRow({ set, prs, scale }: { set: StoredSet; prs: string[]; sca
         </Text>
         <Text style={[s.sub, { color: colors.muted }]} numberOfLines={1}>
           {exerciseById(set.exerciseId)?.name ?? set.exerciseId}
+          {set.kind && ` · ${setKindInfo(set.kind).name}`}
           {set.rpe !== undefined && ` · ${effortText(set.rpe, scale)}`}
         </Text>
       </View>

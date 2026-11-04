@@ -1,4 +1,4 @@
-import { exerciseById, kg, prefillRow, previousSets, type EffortScale, type SetDraft, type StoredSet, type Workout } from "@barpath/core";
+import { exerciseById, kg, prefillRow, previousSets, setLabels, type EffortScale, type SetDraft, type StoredSet, type Workout } from "@barpath/core";
 import { useSets } from "../lib/sets";
 
 export type Field = "weight" | "reps" | "effort";
@@ -17,6 +17,8 @@ export interface Block {
   exerciseId: string;
   name: string;
   rows: Row[];
+  /** The set column per row: 1, 2, 3… or W / F / D / C. */
+  labels: string[];
   /** Sets logged so far; only the next row can be logged and only the last one undone. */
   done: number;
 }
@@ -44,11 +46,12 @@ export function useWorkoutRows(workout: Workout, bar: number, overrides: Overrid
         index: i,
         prev: p ? `${kg(p.weight)} × ${p.reps}` : null,
         draft: set
-          ? { weight: set.weight, reps: set.reps, rir: set.rpe === undefined ? undefined : 10 - set.rpe }
+          ? { weight: set.weight, reps: set.reps, rir: set.rpe === undefined ? undefined : 10 - set.rpe, kind: set.kind }
           : { ...base, ...overrides[rowKey(bi, i)] },
         set,
       });
     }
-    return { index: bi, exerciseId: e.exerciseId, name: exerciseById(e.exerciseId)?.name ?? e.exerciseId, rows, done: logged.length };
+    const labels = setLabels(rows.map((x) => x.draft));
+    return { index: bi, exerciseId: e.exerciseId, name: exerciseById(e.exerciseId)?.name ?? e.exerciseId, rows, labels, done: logged.length };
   });
 }

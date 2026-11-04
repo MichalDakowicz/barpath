@@ -1,4 +1,4 @@
-import { addExercise, addSet as addPlanSet, kg, removeExercise, rirToRpe, updateExercise, type EffortScale, type SetDraft, type Workout } from "@barpath/core";
+import { addExercise, addSet as addPlanSet, kg, removeExercise, removeSet as removePlanSet, rirToRpe, updateExercise, type EffortScale, type SetDraft, type SetKind, type Workout } from "@barpath/core";
 import { useState } from "react";
 import type { KeypadKey } from "../ui/Keypad";
 import { addSet, removeSet, updateSet } from "../lib/sets";
@@ -85,8 +85,16 @@ export function useWorkoutSession(workout: Workout, bar: number, scale: EffortSc
   function log(b: Block) {
     const row = b.rows[b.done];
     if (!row || row.draft.reps < 1) return;
-    const { weight, reps, rir } = row.draft;
-    addSet({ exerciseId: b.exerciseId, weight, reps, at: new Date().toISOString(), workoutId: workout.id, ...(rir === undefined ? {} : { rpe: rirToRpe(rir) }) });
+    const { weight, reps, rir, kind } = row.draft;
+    addSet({
+      exerciseId: b.exerciseId,
+      weight,
+      reps,
+      at: new Date().toISOString(),
+      workoutId: workout.id,
+      ...(rir === undefined ? {} : { rpe: rirToRpe(rir) }),
+      ...(kind && kind !== "normal" ? { kind } : {}),
+    });
     setFocus(null);
     setBuffer(null);
   }
@@ -116,6 +124,19 @@ export function useWorkoutSession(workout: Workout, bar: number, scale: EffortSc
       if (last) removeSet(last.id);
     },
     addRow: (b: Block) => saveWorkout(updateExercise(workout, b.index, addPlanSet)),
+    /** Change a set's type: the logged set itself, or the row still to log. */
+    setKind: (b: Block, row: number, kind: SetKind) => {
+      const set = b.rows[row]?.set;
+      if (set) updateSet({ ...set, kind: kind === "normal" ? undefined : kind });
+      else setOverrides((o) => ({ ...o, [rowKey(b.index, row)]: { ...o[rowKey(b.index, row)], kind } }));
+    },
+    /** Drop a planned row not logged yet. */
+    removeRow: (b: Block, row: number) => {
+      if (b.rows[row]?.set) return;
+      setOverrides({});
+      setFocus(null);
+      saveWorkout(updateExercise(workout, b.index, (e) => removePlanSet(e, row)));
+    },
     addExercise: (exerciseId: string) => saveWorkout(addExercise(workout, exerciseId)),
     removeExercise: (b: Block) => {
       if (b.done > 0) return;
