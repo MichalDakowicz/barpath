@@ -1,7 +1,8 @@
 import { addSet, removeSet, updateSet, type PlanExercise } from "@barpath/core";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { fonts } from "../theme/fonts";
 import { useTheme } from "../theme/useTheme";
+import { AddButton } from "./AddButton";
 import { IconButton } from "./IconButton";
 import { NumField } from "./NumField";
 
@@ -28,9 +29,7 @@ export function SetTable({ exercise, onChange }: { exercise: PlanExercise; onCha
           <IconButton icon="✕" label={`Remove set ${i + 1}`} disabled={exercise.sets.length === 1} onPress={() => onChange(removeSet(exercise, i))} />
         </View>
       ))}
-      <Pressable accessibilityRole="button" onPress={() => onChange(addSet(exercise))} hitSlop={6}>
-        <Text style={[s.add, { color: colors.fg }]}>+ Set</Text>
-      </Pressable>
+      <AddButton label="Set" onPress={() => onChange(addSet(exercise))} />
     </View>
   );
 }
@@ -41,5 +40,4 @@ const s = StyleSheet.create({
   num: { width: 30, fontFamily: fonts.mono, fontSize: 11, letterSpacing: 0.5, textTransform: "uppercase", textAlign: "center" },
   col: { flex: 1, fontFamily: fonts.mono, fontSize: 11, letterSpacing: 0.5, textTransform: "uppercase", textAlign: "center" },
   spacer: { width: 34 },
-  add: { fontFamily: fonts.bodySemi, fontSize: 16, paddingVertical: 8, paddingLeft: 36 },
 });

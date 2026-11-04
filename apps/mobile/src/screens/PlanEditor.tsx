@@ -5,6 +5,7 @@ import { deletePlan, savePlan, setActivePlan, usePlans } from "../lib/plans";
 import { fonts } from "../theme/fonts";
 import { useTheme } from "../theme/useTheme";
 import { Empty, Eyebrow, Section } from "../ui/Bits";
+import { AddButton } from "../ui/AddButton";
 import { Button } from "../ui/Button";
 import { DayPicker } from "../ui/DayPicker";
 import { IconButton } from "../ui/IconButton";
@@ -73,6 +74,7 @@ export function PlanEditor({ planId, onSession, onDone }: { planId: string; onSe
             {plan.sessions.map((x, i) => (
               <ListRow
                 key={x.id}
+                divider={i > 0}
                 title={x.name}
                 subtitle={outline(x)}
                 onPress={() => onSession(x.id)}
@@ -86,7 +88,7 @@ export function PlanEditor({ planId, onSession, onDone }: { planId: string; onSe
             ))}
           </View>
         )}
-        <Button label="+ Session" onPress={() => addSession(plan)} />
+        <AddButton label="Session" onPress={() => addSession(plan)} />
       </Section>
 
       <Button label="Delete plan" onPress={() => confirmDelete(plan)} />

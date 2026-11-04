@@ -4,6 +4,7 @@ import { savePlan, usePlans } from "../lib/plans";
 import { fonts } from "../theme/fonts";
 import { useTheme } from "../theme/useTheme";
 import { Empty, Eyebrow, Section } from "../ui/Bits";
+import { AddButton } from "../ui/AddButton";
 import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
 import { ListRow } from "../ui/ListRow";
@@ -73,6 +74,7 @@ export function SessionEditor({ planId, sessionId, onExercise, onAddExercise, on
               return (
                 <ListRow
                   key={`${e.exerciseId}-${i}`}
+                  divider={i > 0}
                   title={name}
                   subtitle={detail(e)}
                   onPress={() => onExercise(i)}
@@ -87,7 +89,7 @@ export function SessionEditor({ planId, sessionId, onExercise, onAddExercise, on
             })}
           </View>
         )}
-        <Button label="+ Exercise" onPress={onAddExercise} />
+        <AddButton label="Exercise" onPress={onAddExercise} />
       </Section>
 
       {plan.sessions.length > 1 && <Button label="Delete session" onPress={confirmDelete} />}

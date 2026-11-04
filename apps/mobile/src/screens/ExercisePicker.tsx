@@ -14,8 +14,8 @@ export function ExercisePicker({ sessionName, onPick }: { sessionName: string; o
         <Title>Pick an exercise</Title>
       </View>
       <View>
-        {EXERCISES.map((x) => (
-          <ListRow key={x.id} title={x.name} onPress={() => onPick(x.id)} />
+        {EXERCISES.map((x, i) => (
+          <ListRow key={x.id} divider={i > 0} title={x.name} onPress={() => onPick(x.id)} />
         ))}
       </View>
     </Screen>

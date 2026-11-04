@@ -91,11 +91,9 @@ export function PlanEditor({ plan }: { plan: Plan }) {
             </li>
           ))}
         </ol>
-        <div>
-          <button className="btn" type="button" onClick={addSession}>
-            + Session
-          </button>
-        </div>
+        <button type="button" className="plan-add" aria-label="Add session" onClick={addSession}>
+          Session
+        </button>
       </section>
 
       <div>

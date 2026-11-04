@@ -47,8 +47,8 @@ export function ExerciseTable({ exercise, first, last, onChange, onMove, onRemov
           </div>
         ))}
       </div>
-      <button type="button" className="plan-add-set" onClick={() => onChange(addSet(exercise))}>
-        + Set
+      <button type="button" className="plan-add" aria-label={`Add a set to ${name}`} onClick={() => onChange(addSet(exercise))}>
+        Set
       </button>
     </div>
   );

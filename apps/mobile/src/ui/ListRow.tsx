@@ -9,13 +9,15 @@ interface ListRowProps {
   onPress: () => void;
   /** Small actions on the right (move up/down), before the chevron. */
   actions?: ReactNode;
+  /** Line above the row; off for the first row, so lines only sit between rows. */
+  divider?: boolean;
 }
 
 /** A row that opens its own page: plan sessions, exercises, the exercise list. */
-export function ListRow({ title, subtitle, onPress, actions }: ListRowProps) {
+export function ListRow({ title, subtitle, onPress, actions, divider = true }: ListRowProps) {
   const { colors } = useTheme();
   return (
-    <View style={[s.row, { borderColor: colors.line }]}>
+    <View style={[s.row, divider && { borderTopWidth: 1.5, borderColor: colors.line }]}>
       <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={onPress} style={s.main}>
         <Text style={[s.title, { color: colors.fg }]} numberOfLines={1}>
           {title}
@@ -35,7 +37,7 @@ export function ListRow({ title, subtitle, onPress, actions }: ListRowProps) {
 }
 
 const s = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 60, borderBottomWidth: 1.5 },
+  row: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 60 },
   main: { flex: 1, paddingVertical: 10, gap: 2 },
   title: { fontFamily: fonts.bodyBold, fontSize: 17 },
   sub: { fontFamily: fonts.body, fontSize: 13.5 },

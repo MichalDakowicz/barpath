@@ -6,7 +6,7 @@ import type { Field } from "../hooks/useWorkoutRows";
 import { fonts } from "../theme/fonts";
 import { useTheme } from "../theme/useTheme";
 import { Eyebrow } from "../ui/Bits";
-import { Button } from "../ui/Button";
+import { AddButton } from "../ui/AddButton";
 import { Chip } from "../ui/Chip";
 import { Keypad } from "../ui/Keypad";
 import { Screen } from "../ui/Screen";
@@ -96,7 +96,7 @@ export function WorkoutScreen({ workout, bar, scale, onDone }: { workout: Workou
             ))}
           </View>
         ) : (
-          <Button label="+ Exercise" onPress={() => setPicking(true)} />
+          <AddButton label="Exercise" onPress={() => setPicking(true)} />
         )}
       </Screen>
 

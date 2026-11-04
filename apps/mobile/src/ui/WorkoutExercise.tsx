@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View, type GestureResponderEvent } from "r
 import type { Block, Field } from "../hooks/useWorkoutRows";
 import { fonts } from "../theme/fonts";
 import { useTheme } from "../theme/useTheme";
+import { AddButton } from "./AddButton";
 import { IconButton } from "./IconButton";
 
 interface WorkoutExerciseProps {
@@ -116,9 +117,7 @@ export function WorkoutExercise({ block, scale, focused, display, onFocus, onLog
         );
       })}
 
-      <Pressable accessibilityRole="button" onPress={onAddRow} hitSlop={6}>
-        <Text style={[s.add, { color: colors.fg }]}>+ Set</Text>
-      </Pressable>
+      <AddButton label="Set" onPress={onAddRow} />
     </View>
   );
 }
@@ -142,5 +141,4 @@ const s = StyleSheet.create({
   check: { width: 40 },
   checkBtn: { height: 40, borderWidth: 1.5, borderRadius: 10, alignItems: "center", justifyContent: "center" },
   tick: { fontFamily: fonts.bodyBold, fontSize: 18 },
-  add: { fontFamily: fonts.bodySemi, fontSize: 14, paddingVertical: 6, paddingLeft: 36 },
 });
