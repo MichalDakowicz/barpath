@@ -63,60 +63,38 @@
   color: var(--on-bright);
 }
 
-.plan-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
-  gap: 14px;
-  align-items: start;
+.plan-ex-list {
+  display: flex;
+  flex-direction: column;
+  max-width: 640px;
 }
 
-.plan-session {
-  grid-template-columns: minmax(0, 1fr);
-  border: var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  padding: 12px 14px 14px;
-  display: grid;
-  gap: 10px;
-  min-width: 0;
-}
-
-.plan-session-head,
 .plan-ex-head {
   display: flex;
   align-items: center;
   gap: 6px;
 }
 
-.plan-pos,
 .plan-set-n {
   font-family: var(--mono);
   font-size: 12px;
   color: var(--muted);
 }
 
-.plan-pos {
-  width: 18px;
-}
-
-.plan-session-name {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font-family: var(--display);
-  font-weight: 800;
-  font-size: 26px;
-  text-transform: uppercase;
-  padding: 2px 0;
-}
-
 .plan-ex {
   display: grid;
-  gap: 6px;
-  padding-top: 10px;
+  gap: 8px;
+  min-width: 0;
+  padding: 16px 0 8px;
+}
+
+/* Lines only between exercises, never before the add button. */
+.plan-ex + .plan-ex {
   border-top: 1.5px solid var(--line);
+}
+
+.plan-ex:first-child {
+  padding-top: 0;
 }
 
 .plan-ex-head strong {
@@ -164,38 +142,83 @@
   color: var(--muted);
 }
 
-.plan-add-set {
+.plan-add {
   justify-self: start;
-  margin-left: 36px;
-  border: 0;
-  background: transparent;
-  font-weight: 600;
-  cursor: pointer;
-  padding: 4px 0;
-}
-
-.plan-add-ex {
-  width: 100%;
-}
-
-.plan-add-ex,
-.plan-add-session {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   min-height: 44px;
-  border: 1.5px dashed var(--edge);
-  border-radius: 12px;
+  padding: 0 12px 0 0;
+  border: 0;
   background: transparent;
   color: inherit;
   font: inherit;
-  font-weight: 600;
-  text-align: center;
+  font-weight: 700;
+  font-size: 17px;
   cursor: pointer;
 }
 
-.plan-add-session {
-  min-height: 120px;
-  border-width: 2px;
-  border-radius: var(--radius);
-  font-size: 17px;
+.plan-add::before {
+  content: "+";
+  color: var(--orange);
+  font-size: 24px;
+  line-height: 1;
+}
+
+.plan-add:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--orange);
+  text-decoration-thickness: 3px;
+}
+
+.plan-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-width: 640px;
+}
+
+.plan-list li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.plan-list li + li {
+  border-top: 1.5px solid var(--line);
+}
+
+.plan-list-main {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+  padding: 12px 0;
+  text-decoration: none;
+}
+
+.plan-list-main strong {
+  font-size: 18px;
+}
+
+.plan-list-main span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+}
+
+.plan-list-main:hover strong {
+  text-decoration: underline;
+  text-decoration-color: var(--orange);
+  text-decoration-thickness: 3px;
+}
+
+.plan-new {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
 }
 
 .icon-btn:disabled {

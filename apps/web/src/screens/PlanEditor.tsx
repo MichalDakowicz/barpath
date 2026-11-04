@@ -1,10 +1,19 @@
-import { move, newSession, removeSession, sessionName, toggleDay, updateSession, WEEKDAYS, type Plan } from "@barpath/core";
+import { exerciseById, move, newSession, sessionName, setsSummary, toggleDay, type Plan, type PlanSession } from "@barpath/core";
 import { deletePlan, savePlan, setActivePlan } from "../lib/plans";
-import { SessionCard } from "../ui/SessionCard";
+import { DayToggles } from "../ui/DayToggles";
 
-/** Edit a plan in place; changes save as you go. */
-export function PlanEditor({ plan, error }: { plan: Plan; error: string | null }) {
+const outline = (x: PlanSession) =>
+  x.exercises.map((e) => `${exerciseById(e.exerciseId)?.short ?? e.exerciseId} ${setsSummary(e.sets)}`).join(", ") || "No exercises yet";
+
+/** `#/plans/<id>`: name, training days and the sessions, each opening its own page. */
+export function PlanEditor({ plan }: { plan: Plan }) {
   const save = (next: Plan) => savePlan(next);
+
+  function addSession() {
+    const session = newSession(crypto.randomUUID(), sessionName(plan));
+    save({ ...plan, sessions: [...plan.sessions, session] });
+    window.location.hash = `#/plans/${plan.id}/${session.id}`;
+  }
 
   function remove() {
     if (!window.confirm(`Delete ${plan.name} and its sessions? Workouts you've logged stay.`)) return;
@@ -21,7 +30,6 @@ export function PlanEditor({ plan, error }: { plan: Plan; error: string | null }
               <a href="#/plans">Plans</a>
             </span>
             <span>{plan.active ? "Active" : "Not active"}</span>
-            <span>{plan.sessions.length === 1 ? "1 session" : `${plan.sessions.length} sessions`}</span>
           </p>
           <input
             className="title plan-name"
@@ -43,12 +51,6 @@ export function PlanEditor({ plan, error }: { plan: Plan; error: string | null }
         )}
       </header>
 
-      {error && (
-        <p className="alert" role="alert">
-          {error}
-        </p>
-      )}
-
       <section className="section" aria-labelledby="days">
         <div className="section-head">
           <h2 className="h2" id="days">
@@ -56,13 +58,7 @@ export function PlanEditor({ plan, error }: { plan: Plan; error: string | null }
           </h2>
           <span>{plan.trainingDays.length ? `${plan.trainingDays.length} a week` : "none: sessions loop"}</span>
         </div>
-        <div className="plan-days" role="group" aria-labelledby="days">
-          {WEEKDAYS.map((label, i) => (
-            <button key={label} type="button" aria-pressed={plan.trainingDays.includes(i + 1)} onClick={() => save(toggleDay(plan, i + 1))}>
-              {label}
-            </button>
-          ))}
-        </div>
+        <DayToggles days={plan.trainingDays} labelledBy="days" onToggle={(d) => save(toggleDay(plan, d))} />
         <p className="muted">Sessions go in order. Miss a day and the session waits for the next training day.</p>
       </section>
 
@@ -73,26 +69,31 @@ export function PlanEditor({ plan, error }: { plan: Plan; error: string | null }
           </h2>
           <span>in order</span>
         </div>
-        <div className="plan-grid">
+        <ol className="plan-list">
           {plan.sessions.map((x, i) => (
-            <SessionCard
-              key={x.id}
-              session={x}
-              index={i}
-              count={plan.sessions.length}
-              onChange={(next) => save(updateSession(plan, x.id, () => next))}
-              onMove={(by) => save({ ...plan, sessions: move(plan.sessions, i, by) })}
-              onRemove={() => save(removeSession(plan, x.id))}
-            />
+            <li key={x.id}>
+              <a className="plan-list-main" href={`#/plans/${plan.id}/${x.id}`}>
+                <strong>{x.name}</strong>
+                <span className="muted">{outline(x)}</span>
+              </a>
+              <button type="button" className="icon-btn" aria-label={`Move ${x.name} up`} disabled={i === 0} onClick={() => save({ ...plan, sessions: move(plan.sessions, i, -1) })}>
+                ↑
+              </button>
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label={`Move ${x.name} down`}
+                disabled={i === plan.sessions.length - 1}
+                onClick={() => save({ ...plan, sessions: move(plan.sessions, i, 1) })}
+              >
+                ↓
+              </button>
+            </li>
           ))}
-          <button
-            type="button"
-            className="plan-add-session"
-            onClick={() => save({ ...plan, sessions: [...plan.sessions, newSession(crypto.randomUUID(), sessionName(plan))] })}
-          >
-            + Session
-          </button>
-        </div>
+        </ol>
+        <button type="button" className="plan-add" aria-label="Add session" onClick={addSession}>
+          Session
+        </button>
       </section>
 
       <div>

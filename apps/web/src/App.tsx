@@ -80,7 +80,7 @@ export function App() {
     );
   }
 
-  const [, page = "", param] = route.split("/");
+  const [, page = "", param, sub] = route.split("/");
 
   const nav = [
     { href: "#/", label: "Today", on: page === "" },
@@ -109,7 +109,7 @@ export function App() {
         {page === "records" ? (
           <Records focus={param} />
         ) : page === "plans" ? (
-          <Plans planId={param} />
+          <Plans planId={param} sessionId={sub} />
         ) : page === "history" ? (
           <History scale={profile.effort_scale} />
         ) : page === "profile" ? (
