@@ -21,8 +21,14 @@ const BARS: Option<string>[] = BAR_WEIGHTS.map((w) => ({ value: String(w), label
 
 const SYNC_LABEL = { syncing: "Syncing…", synced: "Synced", offline: "Offline, will retry" } as const;
 
-export function Profile(props: { email: string | undefined; profile: ProfileData; error: string | null; onUpdate: (patch: Partial<ProfileData>) => void }) {
-  const { email, profile, error, onUpdate } = props;
+export function Profile(props: {
+  email: string | undefined;
+  profile: ProfileData;
+  error: string | null;
+  onUpdate: (patch: Partial<ProfileData>) => void;
+  onPlans: () => void;
+}) {
+  const { email, profile, error, onUpdate, onPlans } = props;
   const { colors } = useTheme();
   const { theme, setTheme } = useThemeSetting();
   const sync = useSyncStatus();
@@ -60,6 +66,7 @@ export function Profile(props: { email: string | undefined; profile: ProfileData
       </Section>
 
       <Section title="Training" hint="the coach plans around this">
+        <Button label="Plans" onPress={onPlans} />
         <Segmented label="Goal" value={profile.goal} options={GOAL_OPTIONS} onChange={(goal) => onUpdate({ goal })} />
         <Segmented label="Barbell weight" value={String(profile.bar_kg)} options={BARS} onChange={(v) => onUpdate({ bar_kg: Number(v) })} />
       </Section>

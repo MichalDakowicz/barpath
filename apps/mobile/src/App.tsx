@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AppShell } from "./AppShell";
 import { useSession } from "./hooks/useSession";
+import { attachPlans, detachPlans } from "./lib/plans";
 import { attachUser, detachUser } from "./lib/sets";
 import { applySavedTheme } from "./lib/theme";
 import { SignIn } from "./screens/SignIn";
@@ -21,8 +22,13 @@ export function App() {
   }, [session]);
 
   useEffect(() => {
-    if (userId) attachUser(userId);
-    else detachUser();
+    if (userId) {
+      attachUser(userId);
+      attachPlans(userId);
+    } else {
+      detachUser();
+      detachPlans();
+    }
   }, [userId]);
 
   if (session === undefined) return null;
