@@ -2,15 +2,17 @@ import { daysAgo, e1rmSeries, exerciseById, nextLift, PR_LABEL, prTimeline, summ
 import { StyleSheet, View } from "react-native";
 import { useSets } from "../lib/sets";
 import { Empty, Eyebrow, Section } from "../ui/Bits";
+import { Button } from "../ui/Button";
 import { CoachNote } from "../ui/CoachNote";
 import { LiftTile } from "../ui/LiftTile";
 import { Mega } from "../ui/Mega";
 import { Screen } from "../ui/Screen";
 import { Body, H2 } from "../ui/Type";
 
-function Hype({ sets }: { sets: LoggedSet[] }) {
+function Hype({ sets, onTrain }: { sets: LoggedSet[]; onTrain: (exerciseId: string) => void }) {
   const today = new Date().toISOString().slice(0, 10);
-  const doneToday = sets.filter((s) => s.at.startsWith(today)).length;
+  const todays = sets.filter((s) => s.at.startsWith(today));
+  const doneToday = todays.length;
 
   if (doneToday > 0) {
     return (
@@ -18,6 +20,7 @@ function Hype({ sets }: { sets: LoggedSet[] }) {
         <Eyebrow items={["Today", "Session in progress"]} />
         <Mega lead="Nice." word={`${doneToday} sets`} tail="in." accent="green" />
         <Body style={s.lead}>Every set counts toward your maxes. Got one more in you?</Body>
+        <Button variant="primary" big label="Keep going" onPress={() => onTrain(todays[todays.length - 1]!.exerciseId)} />
       </View>
     );
   }
@@ -35,18 +38,19 @@ function Hype({ sets }: { sets: LoggedSet[] }) {
             ? `${days} days since your last ${ex.short}. The bar is waiting.`
             : `Your ${ex.short} has waited longest.`}
       </Body>
+      <Button variant="primary" big label={`Log ${ex.short}`} onPress={() => onTrain(ex.id)} />
     </View>
   );
 }
 
-export function Today({ onLift }: { onLift: (exerciseId: string) => void }) {
+export function Today({ onLift, onTrain }: { onLift: (exerciseId: string) => void; onTrain: (exerciseId: string) => void }) {
   const sets = useSets();
   const lifts = summarize(sets);
   const recent = prTimeline(sets).filter((p) => daysAgo(p.set.at) <= 7);
 
   return (
     <Screen>
-      <Hype sets={sets} />
+      <Hype sets={sets} onTrain={onTrain} />
 
       <Section title="Your maxes" hint={`${recent.length} PRs this week`}>
         {lifts.length === 0 ? (

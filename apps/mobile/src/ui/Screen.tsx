@@ -17,7 +17,11 @@ export function Frame({ children }: { children: ReactNode }) {
 
 /** Scrolling page body with the 16 px gutter. */
 export function Screen({ children }: { children: ReactNode }) {
-  return <ScrollView contentContainerStyle={s.content}>{children}</ScrollView>;
+  return (
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
+      {children}
+    </ScrollView>
+  );
 }
 
 const s = StyleSheet.create({
