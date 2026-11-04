@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { plateMath, platesFor, recentSessions, setPlateCount, STANDARD_PLATES, stepLoad, warmupSets, type StoredSet } from "./index";
+import { plateMath, platesFor, recentSessions, STANDARD_PLATES, stepLoad, togglePlate, warmupSets, type PlateStock, type StoredSet } from "./index";
 
 const home = [
   { kg: 15, count: 2 },
@@ -28,10 +28,14 @@ describe("plates", () => {
     expect(stepLoad(60, 1, 20, home)).toBe(70);
   });
 
-  it("edits plate counts", () => {
-    expect(setPlateCount(home, 2.5, 2)[3]).toEqual({ kg: 2.5, count: 2 });
-    expect(setPlateCount(home, 5, 0)).toHaveLength(2);
-    expect(STANDARD_PLATES[0]?.kg).toBe(25);
+  it("picks and drops plate sizes", () => {
+    const mine = [20, 10, 5, 2.5, 1.25].reduce((s, kg) => togglePlate(s, kg), [] as PlateStock[]);
+    expect(mine.map((p) => p.kg)).toEqual([20, 10, 5, 2.5, 1.25]);
+    expect(togglePlate(mine, 5).map((p) => p.kg)).toEqual([20, 10, 2.5, 1.25]);
+    // No 25s: 140 is three 20s a side.
+    expect(platesFor(140, 20, mine)?.perSide).toEqual([20, 20, 20]);
+    expect(stepLoad(100, 1, 20, mine)).toBe(102.5);
+    expect(STANDARD_PLATES[0]).toEqual({ kg: 25, count: 20 });
   });
 });
 

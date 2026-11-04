@@ -12,18 +12,19 @@ export interface PlateLoad {
   perSide: number[];
 }
 
-export const STANDARD_PLATES: PlateStock[] = [
-  { kg: 25, count: 8 },
-  { kg: 20, count: 2 },
-  { kg: 15, count: 2 },
-  { kg: 10, count: 2 },
-  { kg: 5, count: 2 },
-  { kg: 2.5, count: 2 },
-  { kg: 1.25, count: 2 },
-];
+/** A gym's stock of one size: more pairs than any lift needs. */
+export const PLENTY = 20;
 
-/** Plate sizes offered in the plate editor, microplates included. */
+/** Plate sizes offered in the plate picker, microplates included. */
 export const PLATE_SIZES = [25, 20, 15, 10, 5, 2.5, 2, 1.25, 1, 0.5, 0.25];
+
+export const STANDARD_PLATES: PlateStock[] = [25, 20, 15, 10, 5, 2.5, 1.25].map((kg) => ({ kg, count: PLENTY }));
+
+/** Pick or drop a plate size; picked sizes count as plenty. Heaviest first. */
+export function togglePlate(stock: readonly PlateStock[], kg: number): PlateStock[] {
+  const has = stock.some((p) => p.kg === kg);
+  return (has ? stock.filter((p) => p.kg !== kg) : [...stock, { kg, count: PLENTY }]).sort((a, b) => b.kg - a.kg);
+}
 
 const grams = (kg: number) => Math.round(kg * 1000);
 

@@ -151,7 +151,7 @@ export function Profile(props: {
           <h2 className="h2" id="plates">
             Plates
           </h2>
-          <span>kg, both sides together</span>
+          <span>the sizes at your gym</span>
         </div>
         <div className="panel">
           <PlateEditor plates={profile.plates} onChange={(plates) => onUpdate({ plates })} />

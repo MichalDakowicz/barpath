@@ -73,7 +73,7 @@ export function Profile(props: {
         <Segmented label="Effort" value={profile.effort_scale} options={EFFORT_OPTIONS} onChange={(effort_scale) => onUpdate({ effort_scale })} />
       </Section>
 
-      <Section title="Plates" hint="kg, both sides together">
+      <Section title="Plates" hint="the sizes at your gym">
         <PlateEditor plates={profile.plates} onChange={(plates) => onUpdate({ plates })} />
       </Section>
 

@@ -64,8 +64,11 @@ export interface SetDraft {
 export function prefillRow(planned: readonly PlanSet[], done: readonly LoggedSet[], previous: readonly LoggedSet[], index: number, bar: number): SetDraft {
   const target = planned[index];
   const prev = previous[index] ?? previous[previous.length - 1];
-  const lastDone = done[done.length - 1];
-  const earlier = planned.slice(0, index).reverse().find((s) => s.weight !== undefined)?.weight;
+  // Warm-ups only take after warm-ups, and work sets after work sets.
+  const warm = target?.kind === "warmup";
+  const alike = (s: { kind?: SetKind }) => (s.kind === "warmup") === warm;
+  const lastDone = done.filter(alike).at(-1);
+  const earlier = planned.slice(0, index).reverse().find((s) => s.weight !== undefined && alike(s))?.weight;
   return {
     weight: target?.weight ?? lastDone?.weight ?? prev?.weight ?? earlier ?? bar,
     reps: target?.reps ?? lastDone?.reps ?? prev?.reps ?? 5,

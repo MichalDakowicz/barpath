@@ -1,4 +1,4 @@
-import { addExercise, addSet as addPlanSet, kg, removeExercise, removeSet as removePlanSet, restFor, rirToRpe, stepLoad, updateExercise, warmupSets, withWarmups, type EffortScale, type PlateStock, type SetDraft, type SetKind, type Workout } from "@barpath/core";
+import { addExercise, addSet as addPlanSet, kg, removeExercise, removeSet as removePlanSet, restFor, rirToRpe, roundToPlates, stepLoad, updateExercise, warmupSets, withWarmups, type EffortScale, type PlateStock, type SetDraft, type SetKind, type Workout } from "@barpath/core";
 import { useState } from "react";
 import type { KeypadKey } from "../ui/Keypad";
 import { startRestTimer, stopRestTimer } from "../lib/restTimer";
@@ -179,8 +179,9 @@ export function useWorkoutSession(workout: Workout, bar: number, scale: EffortSc
       if (!focus) return "";
       const b = blocks[focus.block]!;
       if (focus.field !== "weight" || !b.barbell) return String(STEP[focus.field]);
-      const cur = shown(b, focus.row, "weight") ?? bar;
-      return kg(Math.max(0.25, stepLoad(cur, 1, bar, plates) - cur));
+      // Measured from a loadable weight, so 101 kg still reads as the 2.5 kg plate jump.
+      const base = roundToPlates(shown(b, focus.row, "weight") ?? bar, bar, plates);
+      return kg(Math.max(0.25, stepLoad(base, 1, bar, plates) - base));
     },
     addExercise: (exerciseId: string) => saveWorkout(addExercise(workout, exerciseId)),
     removeExercise: (b: Block) => {

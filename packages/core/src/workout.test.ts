@@ -31,6 +31,13 @@ describe("previousSets", () => {
 });
 
 describe("prefillRow", () => {
+  it("doesn't take a work set's weight from a warm-up", () => {
+    const plan = [{ reps: 2, weight: 80, kind: "warmup" as const }, { reps: 5 }];
+    expect(prefillRow(plan, [], [], 1, 20).weight).toBe(20);
+    const warm = { exerciseId: "bench", weight: 80, reps: 2, at: "2026-01-01T10:00:00Z", kind: "warmup" as const };
+    expect(prefillRow(plan, [warm], [], 1, 20).weight).toBe(20);
+  });
+
   const previous = previousSets(log, "squat", "w2");
   it("uses the plan target first", () => {
     expect(prefillRow([{ reps: 8, weight: 80, rir: 2 }], [], previous, 0, 20)).toEqual({ weight: 80, reps: 8, rir: 2, kind: undefined });

@@ -41,9 +41,3 @@ export const EFFORT_OPTIONS: Option<EffortScale>[] = [
   { value: "rpe", label: "RPE", hint: "Effort out of 10" },
   { value: "rir", label: "RIR", hint: "Reps left in the tank" },
 ];
-
-/** Set how many of one plate size there are (0 removes it); heaviest first. */
-export function setPlateCount(stock: readonly PlateStock[], kg: number, count: number): PlateStock[] {
-  const rest = stock.filter((p) => p.kg !== kg);
-  return (count > 0 ? [...rest, { kg, count }] : rest).sort((a, b) => b.kg - a.kg);
-}
