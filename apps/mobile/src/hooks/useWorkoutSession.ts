@@ -21,6 +21,8 @@ function limits(field: Field, scale: EffortScale): [number, number] {
   return scale === "rir" ? [0, 9] : [1, 10];
 }
 
+export type WorkoutSession = ReturnType<typeof useWorkoutSession>;
+
 /** A workout in progress: its rows, the keypad's target field and every action on the screen. */
 export function useWorkoutSession(workout: Workout, bar: number, scale: EffortScale, plates: PlateStock[]) {
   const [overrides, setOverrides] = useState<Overrides>({});
@@ -68,14 +70,13 @@ export function useWorkoutSession(workout: Workout, bar: number, scale: EffortSc
     if (v >= min) write(focus, v);
   }
 
-  function step(dir: -1 | 1) {
-    if (!focus) return;
-    const [min, max] = limits(focus.field, scale);
-    const cur = shown(blocks[focus.block]!, focus.row, focus.field) ?? (focus.field === "effort" ? (scale === "rir" ? 2 : 8) : 0);
+  function stepAt(f: Focus, dir: -1 | 1) {
+    const [min, max] = limits(f.field, scale);
+    const cur = shown(blocks[f.block]!, f.row, f.field) ?? (f.field === "effort" ? (scale === "rir" ? 2 : 8) : 0);
     setBuffer(null);
     // Barbell weights step to the next load the plates can make.
-    if (focus.field === "weight" && blocks[focus.block]!.barbell) return write(focus, stepLoad(cur, dir, bar, plates));
-    write(focus, Math.min(max, Math.max(min, Math.round((cur + dir * STEP[focus.field]) * 100) / 100)));
+    if (f.field === "weight" && blocks[f.block]!.barbell) return write(f, stepLoad(cur, dir, bar, plates));
+    write(f, Math.min(max, Math.max(min, Math.round((cur + dir * STEP[f.field]) * 100) / 100)));
   }
 
   function next() {
@@ -130,7 +131,9 @@ export function useWorkoutSession(workout: Workout, bar: number, scale: EffortSc
     },
     hide: () => setFocus(null),
     key,
-    step,
+    step: (dir: -1 | 1) => focus && stepAt(focus, dir),
+    /** ± on a field without the keypad, for gym mode. */
+    nudge: (b: Block, row: number, field: Field, dir: -1 | 1) => stepAt({ block: b.index, row, field }, dir),
     next,
     log,
     undo: (b: Block) => {

@@ -3,6 +3,7 @@ import { adjustRest, exerciseById, restLeft, startRest, type RestTimer } from "@
 import * as Notifications from "expo-notifications";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Alert, AppState, Vibration } from "react-native";
+import { askNotifications, canNotify } from "./notify";
 
 // The rest timer: an end time kept in storage plus one scheduled notification that goes off
 // at that time. Nothing runs in the background; the screen only ticks while it's open.
@@ -35,11 +36,6 @@ function set(next: Stored | null) {
   listeners.forEach((l) => l());
 }
 
-// In the foreground the screen buzzes itself, so the notification stays silent there.
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({ shouldShowBanner: false, shouldShowList: false, shouldPlaySound: false, shouldSetBadge: false }),
-});
-
 void Notifications.setNotificationChannelAsync(CHANNEL, {
   name: "Rest timer",
   importance: Notifications.AndroidImportance.HIGH,
@@ -54,9 +50,7 @@ const reschedule = () => timer && void replace(timer);
  * True when notifications were just allowed.
  */
 async function ensurePermissions(): Promise<boolean> {
-  let perm = await Notifications.getPermissionsAsync();
-  const newly = !perm.granted && perm.canAskAgain;
-  if (newly) perm = await Notifications.requestPermissionsAsync();
+  const allowed = await askNotifications();
   const exact = await Notifications.getExactAlarmPermissionsAsync();
   if (!exact.granted && exact.canAskAgain && !localStorage.getItem(ASKED_EXACT)) {
     localStorage.setItem(ASKED_EXACT, "1");
@@ -66,11 +60,11 @@ async function ensurePermissions(): Promise<boolean> {
       { text: "Allow", onPress: () => void Notifications.requestExactAlarmPermissionsAsync().then((r) => r.granted && reschedule()) },
     ]);
   }
-  return newly && perm.granted;
+  return allowed;
 }
 
 async function schedule(t: RestTimer): Promise<string | undefined> {
-  if (!(await Notifications.getPermissionsAsync()).granted) return undefined;
+  if (!(await canNotify())) return undefined;
   return Notifications.scheduleNotificationAsync({
     content: { title: "Rest over", body: `Next set: ${exerciseById(t.exerciseId)?.name ?? t.exerciseId}`, vibrate: BUZZ },
     trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: t.endsAt, channelId: CHANNEL },
@@ -124,7 +118,7 @@ export function useRestTimer(): { timer: RestTimer | null; left: number; done: b
       if (s !== "active") return;
       setNow(Date.now());
       if (restLeft(t, Date.now()) === 0) {
-        void Notifications.dismissAllNotificationsAsync();
+        if (t.notificationId) void Notifications.dismissNotificationAsync(t.notificationId);
         set(null);
       }
     });
