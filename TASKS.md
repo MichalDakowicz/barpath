@@ -29,8 +29,8 @@ Tags: `[mobile]` `[web]` `[core]` (shared logic) `[db]` (Supabase) `[coach]` (LL
 - [x] `[db]` + `[core]` Hand-built plans: `plan` (training weekdays, sessions as jsonb with per-set targets), `workout` table, `workout_set.workout_id`; next session = after the last finished one, a missed day moves it instead of skipping it
 - [x] `[mobile]` Plan builder: sessions, exercises, per-set rows (reps, optional weight and RIR), training days, active plan
 - [x] `[web]` Plan builder (same model; quicker to build plans on a big screen)
-- [ ] `[mobile]` Workout logging: Today starts the planned session ("Time to [Push.]"); whole-workout screen with compact rows (set / previous / weight / reps), custom keypad with ±; prefilled from target or last time, one tap to confirm a set
-- [ ] `[mobile]` RPE or RIR display, set on Profile
+- [x] `[mobile]` Workout logging: Today starts the planned session ("Time to [Push.]"); whole-workout screen with compact rows (set / previous / weight / reps), custom keypad with ±; prefilled from target or last time, one tap to confirm a set
+- [x] `[mobile]` RPE or RIR display, set on Profile
 - [ ] `[mobile]` Live PR badge right after saving a set
 - [ ] `[mobile]` Rest timer: starts automatically, default per exercise, ±15 s, vibration plus a lock-screen notification (scheduled notification, no JS timer in the background)
 - [ ] `[mobile]` Plate math on the set screen, rounded to the user's own plates
