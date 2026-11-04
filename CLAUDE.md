@@ -162,8 +162,9 @@ and tests pass.
   schema v1, web view/manage screens with sync, `apps/mobile` scaffold, mobile design system,
   mobile Google sign-in, mobile local database + sync, mobile Today/Records/History/Profile,
   mobile single-lift set screen, plans schema + scheduling in core,
-  mobile and web plan builders, whole-workout logging with keypad, RPE/RIR setting, set types.
-  Next: live PR badge after saving a set.
+  mobile and web plan builders, whole-workout logging with keypad, RPE/RIR setting, set types,
+  live PR badge.
+  Next: rest timer.
 
 ## When unsure
 
