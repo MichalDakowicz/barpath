@@ -1,0 +1,124 @@
+import { useEffect, useState } from "react";
+import type { Session } from "@supabase/supabase-js";
+import { useProfile } from "./lib/profile";
+import { attachUser, detachUser } from "./lib/store";
+import { supabase } from "./lib/supabase";
+import { useTheme } from "./lib/theme";
+import { History } from "./screens/History";
+import { Login } from "./screens/Login";
+import { Profile } from "./screens/Profile";
+import { Records } from "./screens/Records";
+import { Today } from "./screens/Today";
+import { Avatar, Logo } from "./ui/brand";
+
+const LOCAL_KEY = "barpath.local";
+
+function useHash() {
+  const [hash, setHash] = useState(() => window.location.hash.slice(1) || "/");
+  useEffect(() => {
+    const on = () => {
+      setHash(window.location.hash.slice(1) || "/");
+      window.scrollTo(0, 0);
+    };
+    window.addEventListener("hashchange", on);
+    return () => window.removeEventListener("hashchange", on);
+  }, []);
+  return hash;
+}
+
+function setLocalFlag(on: boolean) {
+  try {
+    if (on) localStorage.setItem(LOCAL_KEY, "1");
+    else localStorage.removeItem(LOCAL_KEY);
+  } catch {
+    // private mode: flag lasts for this tab only
+  }
+}
+
+export function App() {
+  const route = useHash();
+  const { theme, setTheme } = useTheme();
+  const [session, setSession] = useState<Session | null>(null);
+  const [local, setLocal] = useState(() => {
+    try {
+      return localStorage.getItem(LOCAL_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    if (!supabase) return;
+    void supabase.auth.getSession().then(({ data }) => setSession(data.session));
+    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  const userId = session?.user.id;
+  useEffect(() => {
+    if (userId) void attachUser(userId);
+    else detachUser();
+  }, [userId]);
+
+  const { profile, update, error } = useProfile(userId);
+
+  if (!session && !local) {
+    return (
+      <Login
+        onLocal={() => {
+          setLocalFlag(true);
+          setLocal(true);
+        }}
+      />
+    );
+  }
+
+  const [, page = "", param] = route.split("/");
+
+  const nav = [
+    { href: "#/", label: "Today", on: page === "" },
+    { href: "#/records", label: "Records", on: page === "records" },
+    { href: "#/history", label: "History", on: page === "history" },
+  ];
+
+  const name = profile.display_name ?? (session?.user.user_metadata.full_name as string | undefined) ?? null;
+  const photo = session?.user.user_metadata.avatar_url as string | undefined;
+
+  return (
+    <div className="shell">
+      <header className="topbar">
+        <Logo href="#/" />
+        <nav className="nav" aria-label="Main">
+          {nav.map((n) => (
+            <a key={n.href} href={n.href} aria-current={n.on ? "page" : undefined}>
+              {n.label}
+            </a>
+          ))}
+        </nav>
+        <Avatar name={name} photo={photo} active={page === "profile"} />
+      </header>
+      <main>
+        {page === "records" ? (
+          <Records focus={param} />
+        ) : page === "history" ? (
+          <History />
+        ) : page === "profile" ? (
+          <Profile
+            session={session}
+            profile={profile}
+            error={error}
+            onUpdate={(p) => void update(p)}
+            theme={theme}
+            onTheme={setTheme}
+            onSignIn={() => {
+              setLocalFlag(false);
+              setLocal(false);
+            }}
+          />
+        ) : (
+          <Today />
+        )}
+      </main>
+    </div>
+  );
+}
