@@ -35,3 +35,9 @@ export async function signInWithGoogle(): Promise<SignInResult> {
     return { ok: false, cancelled: false, message: e instanceof Error ? e.message : String(e) };
   }
 }
+
+/** Ends the Supabase session and forgets the Google account, so the picker shows next time. */
+export async function signOut() {
+  await supabase.auth.signOut();
+  await GoogleSignin.signOut().catch(() => undefined);
+}

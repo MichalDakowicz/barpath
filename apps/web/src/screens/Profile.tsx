@@ -1,14 +1,8 @@
 import type { Session } from "@supabase/supabase-js";
-import type { Goal, Profile as ProfileData, Tone } from "../lib/profile";
+import { BAR_WEIGHTS, GOAL_OPTIONS, TONE_OPTIONS, type Option, type Profile as ProfileData } from "@barpath/core";
 import { clearLocalSets, getSets, loadSample, useSyncStatus } from "../lib/store";
 import { supabase } from "../lib/supabase";
 import type { Theme } from "../lib/theme";
-
-interface Option<T extends string> {
-  value: T;
-  label: string;
-  hint?: string;
-}
 
 function Segmented<T extends string>(props: { label: string; value: T; options: Option<T>[]; onChange: (v: T) => void }) {
   return (
@@ -27,17 +21,6 @@ function Segmented<T extends string>(props: { label: string; value: T; options: 
     </div>
   );
 }
-
-const GOALS: Option<Goal>[] = [
-  { value: "strength", label: "Strength", hint: "1–5 reps, max tests" },
-  { value: "hypertrophy", label: "Size", hint: "6–15 reps, volume" },
-  { value: "hybrid", label: "Hybrid", hint: "Heavy main lift + volume" },
-];
-
-const TONES: Option<Tone>[] = [
-  { value: "buddy", label: "Training buddy", hint: "Casual, a bit of hype" },
-  { value: "professional", label: "Professional", hint: "Calm and factual" },
-];
 
 const THEMES: Option<Theme>[] = [
   { value: "system", label: "System" },
@@ -145,13 +128,13 @@ export function Profile(props: {
           <span>the coach plans around this</span>
         </div>
         <div className="panel">
-          <Segmented label="Goal" value={profile.goal} options={GOALS} onChange={(goal) => onUpdate({ goal })} />
+          <Segmented label="Goal" value={profile.goal} options={GOAL_OPTIONS} onChange={(goal) => onUpdate({ goal })} />
           <div className="setting">
             <label className="setting-label" htmlFor="bar">
               Barbell weight, kg
             </label>
             <select id="bar" className="text-input" value={String(profile.bar_kg)} onChange={(e) => onUpdate({ bar_kg: Number(e.target.value) })}>
-              {[20, 15, 10, 7.5].map((w) => (
+              {BAR_WEIGHTS.map((w) => (
                 <option key={w} value={w}>
                   {w} kg
                 </option>
@@ -169,7 +152,7 @@ export function Profile(props: {
           <span>changes how it talks, not what it decides</span>
         </div>
         <div className="panel">
-          <Segmented label="Tone" value={profile.tone} options={TONES} onChange={(tone) => onUpdate({ tone })} />
+          <Segmented label="Tone" value={profile.tone} options={TONE_OPTIONS} onChange={(tone) => onUpdate({ tone })} />
         </div>
       </section>
 
