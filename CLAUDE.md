@@ -161,8 +161,8 @@ and tests pass.
 - Phase 1 (Foundation) in `TASKS.md`. Done: monorepo, `core`, Supabase stack + Google sign-in,
   schema v1, web view/manage screens with sync, `apps/mobile` scaffold, mobile design system,
   mobile Google sign-in, mobile local database + sync, mobile Today/Records/History/Profile,
-  mobile workout logging.
-  Next: live PR badge after saving a set.
+  mobile single-lift set screen, plans schema + scheduling in core.
+  Next: plan builder (mobile, then web), then whole-workout logging.
 
 ## When unsure
 
