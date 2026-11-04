@@ -148,7 +148,8 @@ and tests pass.
 ## Current focus
 
 - Phase 1 (Foundation) in `TASKS.md`. Done: monorepo, `core`, Supabase stack + Google sign-in,
-  schema v1, web view/manage screens with sync. Next: scaffold `apps/mobile`.
+  schema v1, web view/manage screens with sync, `apps/mobile` scaffold.
+  Next: mobile design system port.
 
 ## When unsure
 
