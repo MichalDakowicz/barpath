@@ -1,6 +1,7 @@
 import type { Plan, PlanSession, PlanSet, Workout } from "./plan";
 import type { LoggedSet } from "./pr";
 import type { EffortScale } from "./profile";
+import type { SetKind } from "./setKind";
 import type { StoredSet } from "./sync";
 
 // A workout in progress: what to prefill in each set row, and effort shown as RPE or RIR.
@@ -38,6 +39,7 @@ export interface SetDraft {
   weight: number;
   reps: number;
   rir?: number;
+  kind?: SetKind;
 }
 
 /**
@@ -53,6 +55,7 @@ export function prefillRow(planned: readonly PlanSet[], done: readonly LoggedSet
     weight: target?.weight ?? lastDone?.weight ?? prev?.weight ?? earlier ?? bar,
     reps: target?.reps ?? lastDone?.reps ?? prev?.reps ?? 5,
     rir: target?.rir,
+    kind: target?.kind,
   };
 }
 

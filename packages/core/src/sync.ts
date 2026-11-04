@@ -1,4 +1,5 @@
 import type { LoggedSet } from "./pr";
+import type { SetKind } from "./setKind";
 
 // Pure pieces of the local-first set sync, shared by the web and mobile stores. Each app owns
 // its own storage and timers; the rules for what gets sent and what wins live here.
@@ -20,9 +21,10 @@ export interface SetRow {
   rpe: number | string | null;
   performed_at: string;
   workout_id: string | null;
+  kind: SetKind;
 }
 
-export const SET_COLUMNS = "id, exercise_id, weight, reps, rpe, performed_at, workout_id";
+export const SET_COLUMNS = "id, exercise_id, weight, reps, rpe, performed_at, workout_id, kind";
 
 export const opId = (op: SetOp) => (op.kind === "upsert" ? op.set.id : op.id);
 
@@ -34,6 +36,7 @@ export const toRow = (s: StoredSet) => ({
   rpe: s.rpe ?? null,
   performed_at: s.at,
   workout_id: s.workoutId ?? null,
+  kind: s.kind ?? "normal",
 });
 
 export const fromRow = (r: SetRow): StoredSet => ({
@@ -44,6 +47,7 @@ export const fromRow = (r: SetRow): StoredSet => ({
   rpe: r.rpe === null ? undefined : Number(r.rpe),
   at: r.performed_at,
   ...(r.workout_id ? { workoutId: r.workout_id } : {}),
+  ...(r.kind && r.kind !== "normal" ? { kind: r.kind } : {}),
 });
 
 /** Add an op, replacing any older op for the same set: only the latest change needs sending. */

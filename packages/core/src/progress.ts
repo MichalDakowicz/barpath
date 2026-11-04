@@ -1,5 +1,6 @@
 import { e1rm } from "./e1rm";
 import { bestE1rm, detectPrs, type LoggedSet, type PrHit } from "./pr";
+import { isWorkSet } from "./setKind";
 
 // Derived views of the set log that the apps' screens show: PR history, per-lift summaries,
 // e1RM trend points and day groups.
@@ -56,7 +57,7 @@ export interface Point {
 export function e1rmSeries(sets: LoggedSet[]): Point[] {
   const byDay = new Map<string, number>();
   for (const s of sets) {
-    if (s.reps > 10) continue;
+    if (s.reps > 10 || !isWorkSet(s)) continue;
     const day = s.at.slice(0, 10);
     const v = e1rm(s.weight, s.reps, s.rpe);
     if (v > (byDay.get(day) ?? 0)) byDay.set(day, v);
