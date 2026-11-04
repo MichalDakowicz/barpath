@@ -44,7 +44,6 @@ void Notifications.setNotificationChannelAsync(CHANNEL, {
   name: "Rest timer",
   importance: Notifications.AndroidImportance.HIGH,
   vibrationPattern: BUZZ,
-  lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
 });
 
 /** Reschedule the running rest, e.g. once a permission is granted. */

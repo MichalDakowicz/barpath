@@ -33,7 +33,7 @@ Tags: `[mobile]` `[web]` `[core]` (shared logic) `[db]` (Supabase) `[coach]` (LL
 - [x] `[mobile]` RPE or RIR display, set on Profile
 - [x] `[mobile]` + `[web]` Set types (warm-up, normal, failure, drop, cool-down; warm-ups and cool-downs kept out of records) and a PREV column beside each set in the plan editor
 - [x] `[mobile]` Live PR badge right after saving a set
-- [ ] `[mobile]` Rest timer: starts automatically, default per exercise, ±15 s, vibration plus a lock-screen notification (scheduled notification, no JS timer in the background)
+- [x] `[mobile]` Rest timer: starts automatically, default per exercise, ±15 s, vibration plus a lock-screen notification (scheduled notification, no JS timer in the background)
 - [ ] `[mobile]` Plate math on the set screen, rounded to the user's own plates
 - [ ] `[mobile]` Warm-up set generator (empty bar → working weight, plate math for each set)
 - [ ] `[mobile]` Gym mode: screen stays on, big buttons, one-handed use, persistent notification with the current set and timer
