@@ -1,5 +1,7 @@
-import { addSet, exerciseById, removeSet, SET_KINDS, setLabels, updateSet, type PlanExercise, type SetKind } from "@barpath/core";
+import { addSet, clock, exerciseById, removeSet, REST_MAX, REST_MIN, REST_STEP, restFor, SET_KINDS, setLabels, updateSet, type PlanExercise, type SetKind } from "@barpath/core";
 import { NumCell } from "./NumCell";
+
+const REST_OPTIONS = Array.from({ length: (REST_MAX - REST_MIN) / REST_STEP + 1 }, (_, i) => REST_MIN + i * REST_STEP);
 
 interface ExerciseTableProps {
   exercise: PlanExercise;
@@ -20,6 +22,16 @@ export function ExerciseTable({ exercise, previous, first, last, onChange, onMov
     <div className="plan-ex">
       <div className="plan-ex-head">
         <strong>{name}</strong>
+        <label className="plan-rest">
+          <span>Rest</span>
+          <select aria-label={`Rest for ${name}`} value={restFor(exercise)} onChange={(e) => onChange({ ...exercise, rest: Number(e.target.value) })}>
+            {REST_OPTIONS.map((sec) => (
+              <option key={sec} value={sec}>
+                {clock(sec)}
+              </option>
+            ))}
+          </select>
+        </label>
         <button type="button" className="icon-btn" aria-label={`Move ${name} up`} disabled={first} onClick={() => onMove(-1)}>
           ↑
         </button>
