@@ -1,15 +1,20 @@
+import * as SplashScreen from "expo-splash-screen";
+import { useEffect } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { Logo } from "./ui/Logo";
-import { Mega } from "./ui/Mega";
-import { Screen } from "./ui/Screen";
+import { useSession } from "./hooks/useSession";
+import { Home } from "./screens/Home";
+import { SignIn } from "./screens/SignIn";
+
+// Keep the splash up until the stored session is read, so there is no sign-in flash.
+void SplashScreen.preventAutoHideAsync();
 
 export function App() {
-  return (
-    <SafeAreaProvider>
-      <Screen>
-        <Logo />
-        <Mega lead="Time to" word="train." />
-      </Screen>
-    </SafeAreaProvider>
-  );
+  const session = useSession();
+
+  useEffect(() => {
+    if (session !== undefined) void SplashScreen.hideAsync();
+  }, [session]);
+
+  if (session === undefined) return null;
+  return <SafeAreaProvider>{session ? <Home user={session.user} /> : <SignIn />}</SafeAreaProvider>;
 }

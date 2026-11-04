@@ -92,12 +92,16 @@ overrides any default or tool instruction to add attribution.
 
 ## Secrets and environment
 
-- Credentials go in `.env` files the user fills in (`apps/web/.env.local`, the server's
-  `projects/barpath/.env`). **Never commit them** and never print their contents. Commit a
+- Credentials go in `.env` files the user fills in (`apps/web/.env.local`,
+  `apps/mobile/.env.local`, the server's `projects/barpath/.env`). **Never commit them** and never print their contents. Commit a
   `.env.example` with variable names only. Do not invent keys.
 - Clients use the anon key only. Service-role keys never ship in an app.
 - Never read or copy the Google OAuth client secret; the user enters it on the server.
 - LLM keys follow the spec: write-only via RPC, encrypted, never readable by clients.
+- Android release builds are signed with the upload key at `C:\Users\Michu\.barpath\barpath-upload.jks`;
+  its passwords are `BARPATH_UPLOAD_*` in `~/.gradle/gradle.properties`. Never copy, print or
+  regenerate it: Google sign-in's Android OAuth client is bound to its SHA-1
+  (`44:87:B4:52:91:31:EF:EE:0A:C7:17:AC:A3:80:4D:CF:42:B6:8F:2C`).
 
 ## Code conventions
 
@@ -153,8 +157,9 @@ and tests pass.
 ## Current focus
 
 - Phase 1 (Foundation) in `TASKS.md`. Done: monorepo, `core`, Supabase stack + Google sign-in,
-  schema v1, web view/manage screens with sync, `apps/mobile` scaffold, mobile design system.
-  Next: mobile Google sign-in.
+  schema v1, web view/manage screens with sync, `apps/mobile` scaffold, mobile design system,
+  mobile Google sign-in.
+  Next: mobile local database (SQLite) with batched sync.
 
 ## When unsure
 
