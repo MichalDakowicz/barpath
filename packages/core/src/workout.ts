@@ -1,0 +1,64 @@
+import type { Plan, PlanSession, PlanSet, Workout } from "./plan";
+import type { LoggedSet } from "./pr";
+import type { EffortScale } from "./profile";
+import type { StoredSet } from "./sync";
+
+// A workout in progress: what to prefill in each set row, and effort shown as RPE or RIR.
+
+export function startWorkout(id: string, now: string, plan?: Plan, session?: PlanSession): Workout {
+  return {
+    id,
+    planId: plan?.id,
+    sessionId: session?.id,
+    name: session?.name ?? "Workout",
+    startedAt: now,
+    exercises: session ? session.exercises.map((e) => ({ ...e, sets: e.sets.map((s) => ({ ...s })) })) : [],
+  };
+}
+
+const groupKey = (s: StoredSet) => s.workoutId ?? s.at.slice(0, 10);
+
+/**
+ * The sets of an exercise from the last time it was done before this workout. Sets logged
+ * without a workout group by day.
+ */
+export function previousSets<S extends StoredSet>(sets: readonly S[], exerciseId: string, workoutId: string): S[] {
+  let last: S | undefined;
+  for (const s of sets) {
+    if (s.exerciseId === exerciseId && s.workoutId !== workoutId && (!last || s.at > last.at)) last = s;
+  }
+  if (!last) return [];
+  const key = groupKey(last);
+  return sets
+    .filter((s) => s.exerciseId === exerciseId && s.workoutId !== workoutId && groupKey(s) === key)
+    .sort((a, b) => a.at.localeCompare(b.at));
+}
+
+export interface SetDraft {
+  weight: number;
+  reps: number;
+  rir?: number;
+}
+
+/**
+ * Prefill for one set row: the plan's target first, then what was lifted earlier in this
+ * workout, then the same set last time, then the empty bar.
+ */
+export function prefillRow(target: PlanSet | undefined, done: readonly LoggedSet[], previous: readonly LoggedSet[], index: number, bar: number): SetDraft {
+  const prev = previous[index] ?? previous[previous.length - 1];
+  const lastDone = done[done.length - 1];
+  return {
+    weight: target?.weight ?? lastDone?.weight ?? prev?.weight ?? bar,
+    reps: target?.reps ?? lastDone?.reps ?? prev?.reps ?? 5,
+    rir: target?.rir,
+  };
+}
+
+
+/** Sets store RPE; RIR is the same effort counted as reps left (RPE 8 = 2 RIR). */
+export const rpeToRir = (rpe: number) => 10 - rpe;
+export const rirToRpe = (rir: number) => 10 - rir;
+
+export function effortText(rpe: number, scale: EffortScale): string {
+  return scale === "rir" ? `${rpeToRir(rpe)} RIR` : `RPE ${rpe}`;
+}

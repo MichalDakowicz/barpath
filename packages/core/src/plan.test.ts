@@ -17,6 +17,7 @@ const done = (sessionId: string, startedAt: string, ended = true): Workout => ({
   name: sessionId,
   startedAt,
   endedAt: ended ? startedAt : undefined,
+  exercises: [],
 });
 
 // 2026-11-02 is a Monday.

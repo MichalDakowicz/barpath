@@ -23,10 +23,11 @@ describe("splitBatch", () => {
 
 describe("row mapping", () => {
   it("round-trips and parses numeric strings", () => {
-    const s = { ...set("a", "2026-11-04T10:00:00Z", 102.5), rpe: 8.5 };
+    const s = { ...set("a", "2026-11-04T10:00:00Z", 102.5), rpe: 8.5, workoutId: "w" };
     expect(fromRow(toRow(s))).toEqual(s);
     expect(fromRow({ ...toRow(s), weight: "102.50", rpe: "8.5" })).toEqual(s);
     expect(fromRow({ ...toRow(s), rpe: null }).rpe).toBeUndefined();
+    expect(fromRow({ ...toRow(s), workout_id: null }).workoutId).toBeUndefined();
   });
 });
 
