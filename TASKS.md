@@ -22,7 +22,7 @@ Tags: `[mobile]` `[web]` `[core]` (shared logic) `[db]` (Supabase) `[coach]` (LL
 - [x] `[web]` Local-first set store with a batched outbox sync to Supabase
 
 ### Mobile app
-- [ ] `[mobile]` Scaffold `apps/mobile` (Expo, new architecture, Hermes), shared `@barpath/core`
+- [x] `[mobile]` Scaffold `apps/mobile` (Expo, new architecture, Hermes), shared `@barpath/core`
 - [ ] `[mobile]` Design system port: tokens, fonts, light/dark, sticker components
 - [ ] `[mobile]` Google sign-in (Android OAuth client with SHA-1 from the first build), Supabase session
 - [ ] `[mobile]` Local database (SQLite) as the source of truth during a session; batched sync to Supabase; offline training
