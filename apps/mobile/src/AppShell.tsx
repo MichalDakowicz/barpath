@@ -6,10 +6,11 @@ import { History } from "./screens/History";
 import { Profile } from "./screens/Profile";
 import { Records } from "./screens/Records";
 import { Today } from "./screens/Today";
+import { Workout } from "./screens/Workout";
 import { Header } from "./ui/Header";
 import { TabBar, type Tab } from "./ui/TabBar";
 
-type Page = "today" | "records" | "history" | "profile";
+type Page = "today" | "records" | "history" | "profile" | "workout";
 
 const TABS: Tab<Page>[] = [
   { key: "today", label: "Today" },
@@ -21,6 +22,7 @@ const TABS: Tab<Page>[] = [
 export function AppShell({ user }: { user: User }) {
   const [page, setPage] = useState<Page>("today");
   const [focus, setFocus] = useState<string | null>(null);
+  const [lift, setLift] = useState("squat");
   const { profile, update, error } = useProfile(user.id);
 
   useEffect(() => {
@@ -33,6 +35,10 @@ export function AppShell({ user }: { user: User }) {
   }, [page]);
 
   const meta = user.user_metadata as { full_name?: string; avatar_url?: string };
+  const train = (id: string) => {
+    setLift(id);
+    setPage("workout");
+  };
   const openLift = (id: string) => {
     setFocus(id);
     setPage("records");
@@ -52,13 +58,15 @@ export function AppShell({ user }: { user: User }) {
           <Records focus={focus} onFocus={setFocus} />
         ) : page === "history" ? (
           <History />
+        ) : page === "workout" ? (
+          <Workout exerciseId={lift} bar={profile.bar_kg} onExercise={setLift} />
         ) : page === "profile" ? (
           <Profile email={user.email} profile={profile} error={error} onUpdate={(p) => void update(p)} />
         ) : (
-          <Today onLift={openLift} />
+          <Today onLift={openLift} onTrain={train} />
         )}
       </View>
-      <TabBar tabs={TABS} active={page === "profile" ? null : page} onChange={setPage} />
+      <TabBar tabs={TABS} active={page === "profile" ? null : page === "workout" ? "today" : page} onChange={setPage} />
     </View>
   );
 }
