@@ -35,6 +35,8 @@ export interface Workout {
   name: string;
   startedAt: string;
   endedAt?: string;
+  /** Copied from the plan session when the workout starts, then edited (extra sets, exercises). */
+  exercises: PlanExercise[];
 }
 
 /** `plan` as Supabase returns it. */
@@ -99,3 +101,36 @@ export function planDay(plan: Plan, workouts: readonly Workout[], now = new Date
   while (daysUntil < 7 && !plan.trainingDays.includes(((today - 1 + daysUntil) % 7) + 1)) daysUntil++;
   return { session, training: daysUntil === 0, daysUntil };
 }
+
+/** `workout` as Supabase returns it. */
+export interface WorkoutRow {
+  id: string;
+  plan_id: string | null;
+  session_id: string | null;
+  name: string;
+  started_at: string;
+  ended_at: string | null;
+  exercises: PlanExercise[];
+}
+
+export const WORKOUT_COLUMNS = "id, plan_id, session_id, name, started_at, ended_at, exercises";
+
+export const workoutFromRow = (r: WorkoutRow): Workout => ({
+  id: r.id,
+  name: r.name,
+  startedAt: r.started_at,
+  exercises: r.exercises,
+  ...(r.plan_id ? { planId: r.plan_id } : {}),
+  ...(r.session_id ? { sessionId: r.session_id } : {}),
+  ...(r.ended_at ? { endedAt: r.ended_at } : {}),
+});
+
+export const workoutToRow = (w: Workout) => ({
+  id: w.id,
+  plan_id: w.planId ?? null,
+  session_id: w.sessionId ?? null,
+  name: w.name,
+  started_at: w.startedAt,
+  ended_at: w.endedAt ?? null,
+  exercises: w.exercises,
+});

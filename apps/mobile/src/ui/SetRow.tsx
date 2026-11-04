@@ -1,4 +1,4 @@
-import { exerciseById, kg, timeLabel, type StoredSet } from "@barpath/core";
+import { effortText, exerciseById, kg, timeLabel, type EffortScale, type StoredSet } from "@barpath/core";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { removeSet } from "../lib/sets";
 import { fonts } from "../theme/fonts";
@@ -14,7 +14,7 @@ function confirmDelete(s: StoredSet) {
 }
 
 /** One logged set: time, weight × reps, exercise, PR badges and a delete button. */
-export function SetRow({ set, prs }: { set: StoredSet; prs: string[] }) {
+export function SetRow({ set, prs, scale }: { set: StoredSet; prs: string[]; scale: EffortScale }) {
   const { colors } = useTheme();
   return (
     <View style={[s.row, { borderColor: colors.line }]}>
@@ -25,7 +25,7 @@ export function SetRow({ set, prs }: { set: StoredSet; prs: string[] }) {
         </Text>
         <Text style={[s.sub, { color: colors.muted }]} numberOfLines={1}>
           {exerciseById(set.exerciseId)?.name ?? set.exerciseId}
-          {set.rpe !== undefined && ` · RPE ${set.rpe}`}
+          {set.rpe !== undefined && ` · ${effortText(set.rpe, scale)}`}
         </Text>
       </View>
       {prs.map((p) => (

@@ -5,6 +5,7 @@ import type { LoggedSet } from "./pr";
 
 export interface StoredSet extends LoggedSet {
   id: string;
+  workoutId?: string;
 }
 
 /** A pending change for one set. The outbox keeps at most one per set id. */
@@ -18,9 +19,10 @@ export interface SetRow {
   reps: number;
   rpe: number | string | null;
   performed_at: string;
+  workout_id: string | null;
 }
 
-export const SET_COLUMNS = "id, exercise_id, weight, reps, rpe, performed_at";
+export const SET_COLUMNS = "id, exercise_id, weight, reps, rpe, performed_at, workout_id";
 
 export const opId = (op: SetOp) => (op.kind === "upsert" ? op.set.id : op.id);
 
@@ -31,6 +33,7 @@ export const toRow = (s: StoredSet) => ({
   reps: s.reps,
   rpe: s.rpe ?? null,
   performed_at: s.at,
+  workout_id: s.workoutId ?? null,
 });
 
 export const fromRow = (r: SetRow): StoredSet => ({
@@ -40,6 +43,7 @@ export const fromRow = (r: SetRow): StoredSet => ({
   reps: r.reps,
   rpe: r.rpe === null ? undefined : Number(r.rpe),
   at: r.performed_at,
+  ...(r.workout_id ? { workoutId: r.workout_id } : {}),
 });
 
 /** Add an op, replacing any older op for the same set: only the latest change needs sending. */

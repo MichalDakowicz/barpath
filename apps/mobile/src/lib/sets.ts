@@ -1,9 +1,10 @@
-import { mergeServer, type LoggedSet, type SetOp, type StoredSet } from "@barpath/core";
+import { mergeServer, type SetOp, type StoredSet } from "@barpath/core";
 import { randomUUID } from "expo-crypto";
 import { useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 import { applyLocal, loadOutbox, loadSets, replaceSets } from "./db";
 import { pullSets, RETRY_MS, startSync, type SyncStatus } from "./sync";
+import { flushWorkouts } from "./workouts";
 
 // The signed-in user's sets: an in-memory copy of the SQLite table for instant reads,
 // written through on every change.
@@ -32,6 +33,7 @@ const sync = startSync(
     status = next;
     emit();
   },
+  flushWorkouts,
 );
 
 /** Load the user's sets from the device, then refresh them from the server in the background. */
@@ -94,10 +96,14 @@ function change(op: SetOp, next: StoredSet[]) {
   sync.flushSoon();
 }
 
-export function addSet(set: LoggedSet): StoredSet {
+export function addSet(set: Omit<StoredSet, "id">): StoredSet {
   const stored = { ...set, id: randomUUID() };
   change({ kind: "upsert", set: stored }, [...sets, stored].sort((a, b) => a.at.localeCompare(b.at)));
   return stored;
+}
+
+export function updateSet(set: StoredSet) {
+  change({ kind: "upsert", set }, sets.map((s) => (s.id === set.id ? set : s)));
 }
 
 export function removeSet(id: string) {

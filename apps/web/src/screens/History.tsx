@@ -1,11 +1,11 @@
-import { byDay, dayLabel, exerciseById, kg, PR_LABEL, prTimeline, timeLabel } from "@barpath/core";
+import { byDay, dayLabel, effortText, exerciseById, kg, PR_LABEL, prTimeline, timeLabel, type EffortScale } from "@barpath/core";
 import { useMemo, useState } from "react";
 import { removeSet, useSets, type StoredSet } from "../lib/store";
 
 const PAGE = 14;
 
 
-export function History() {
+export function History({ scale }: { scale: EffortScale }) {
   const sets = useSets();
   const [shown, setShown] = useState(PAGE);
   const prsBySet = useMemo(() => {
@@ -69,7 +69,7 @@ export function History() {
                         </span>{" "}
                         <span className="muted">
                           {exerciseById(s.exerciseId)?.name ?? s.exerciseId}
-                          {s.rpe !== undefined && ` · RPE ${s.rpe}`}
+                          {s.rpe !== undefined && ` · ${effortText(s.rpe, scale)}`}
                         </span>
                       </span>
                       <span className="row" style={{ gap: 8 }}>

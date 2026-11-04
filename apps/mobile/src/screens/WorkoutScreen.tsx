@@ -1,0 +1,125 @@
+import { EXERCISES, type EffortScale, type Workout } from "@barpath/core";
+import { useRef, useState } from "react";
+import { Alert, Pressable, StyleSheet, Text, useWindowDimensions, View, type GestureResponderEvent, type ScrollViewInstance } from "react-native";
+import { useWorkoutSession } from "../hooks/useWorkoutSession";
+import type { Field } from "../hooks/useWorkoutRows";
+import { fonts } from "../theme/fonts";
+import { useTheme } from "../theme/useTheme";
+import { Eyebrow } from "../ui/Bits";
+import { Button } from "../ui/Button";
+import { Chip } from "../ui/Chip";
+import { Keypad } from "../ui/Keypad";
+import { Screen } from "../ui/Screen";
+import { Title } from "../ui/Type";
+import { WorkoutExercise } from "../ui/WorkoutExercise";
+
+const KEYPAD_HEIGHT = 300;
+const FIELD_LABEL: Record<Field, string> = { weight: "kg", reps: "reps", effort: "" };
+
+/** The whole workout on one screen: every exercise's set rows, logged with a tap. */
+export function WorkoutScreen({ workout, bar, scale, onDone }: { workout: Workout; bar: number; scale: EffortScale; onDone: () => void }) {
+  const { colors } = useTheme();
+  const { height } = useWindowDimensions();
+  const w = useWorkoutSession(workout, bar, scale);
+  const [picking, setPicking] = useState(false);
+  const scroll = useRef<ScrollViewInstance>(null);
+  const offset = useRef(0);
+
+  // Keep the tapped row above the keypad that is about to open.
+  function focus(block: number, row: number, field: Field, e: GestureResponderEvent) {
+    const hidden = e.nativeEvent.pageY - (height - KEYPAD_HEIGHT - 60);
+    w.focusField(block, row, field);
+    if (hidden > 0) setTimeout(() => scroll.current?.scrollTo({ y: offset.current + hidden, animated: true }), 50);
+  }
+
+  function finish() {
+    const done = () => {
+      w.finish();
+      onDone();
+    };
+    if (w.setCount === 0) {
+      Alert.alert("Discard workout?", "No sets logged yet, so nothing is saved.", [
+        { text: "Keep training", style: "cancel" },
+        { text: "Discard", style: "destructive", onPress: done },
+      ]);
+    } else if (w.setCount < w.plannedCount) {
+      Alert.alert("Finish workout?", `${w.plannedCount - w.setCount} planned sets aren't logged. The plan moves on to the next session.`, [
+        { text: "Keep training", style: "cancel" },
+        { text: "Finish", onPress: done },
+      ]);
+    } else done();
+  }
+
+  const f = w.focus;
+  const fb = f ? w.blocks[f.block] : undefined;
+
+  return (
+    <View style={s.root}>
+      <Screen ref={scroll} dense onScroll={(e) => (offset.current = e.nativeEvent.contentOffset.y)}>
+        <View style={s.head}>
+          <View style={s.headText}>
+            <Eyebrow items={["Workout", `${w.setCount} / ${w.plannedCount} sets`]} />
+            <Title numberOfLines={1}>{workout.name}</Title>
+          </View>
+          <Pressable accessibilityRole="button" onPress={finish} style={[s.finish, { backgroundColor: colors.fg }]}>
+            <Text style={[s.finishText, { color: colors.bg }]}>Finish</Text>
+          </Pressable>
+        </View>
+
+        {w.blocks.map((b) => (
+          <WorkoutExercise
+            key={`${b.exerciseId}-${b.index}`}
+            block={b}
+            scale={scale}
+            focused={f?.block === b.index ? f : null}
+            display={(row, field) => w.display(b, row, field)}
+            onFocus={(row, field, e) => focus(b.index, row, field, e)}
+            onLog={() => w.log(b)}
+            onUndo={() => w.undo(b)}
+            onAddRow={() => w.addRow(b)}
+            onRemove={() => w.removeExercise(b)}
+          />
+        ))}
+
+        {picking ? (
+          <View style={s.chips}>
+            {EXERCISES.map((x) => (
+              <Chip
+                key={x.id}
+                label={x.name}
+                on={false}
+                onPress={() => {
+                  w.addExercise(x.id);
+                  setPicking(false);
+                }}
+              />
+            ))}
+          </View>
+        ) : (
+          <Button label="+ Exercise" onPress={() => setPicking(true)} />
+        )}
+      </Screen>
+
+      {f && fb && (
+        <Keypad
+          title={`${fb.name} · set ${f.row + 1} · ${FIELD_LABEL[f.field] || scale.toUpperCase()}`}
+          step={f.field === "weight" ? "2.5" : f.field === "reps" ? "1" : "0.5"}
+          decimals={f.field !== "reps"}
+          onKey={w.key}
+          onStep={w.step}
+          onNext={w.next}
+          onHide={w.hide}
+        />
+      )}
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  root: { flex: 1 },
+  head: { flexDirection: "row", alignItems: "flex-end", gap: 12, paddingTop: 4 },
+  headText: { flex: 1, gap: 6 },
+  finish: { minHeight: 40, paddingHorizontal: 16, borderRadius: 999, justifyContent: "center" },
+  finishText: { fontFamily: fonts.bodyBold, fontSize: 15 },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+});

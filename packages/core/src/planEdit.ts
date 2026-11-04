@@ -18,6 +18,9 @@ export function sessionName(plan: Plan): string {
   }
 }
 
+/** A plan session or a workout: both hold a list of exercises with their sets. */
+type HasExercises = { exercises: PlanExercise[] };
+
 export const DEFAULT_SETS: PlanSet[] = [{ reps: 5 }, { reps: 5 }, { reps: 5 }];
 
 export function toggleDay(plan: Plan, day: number): Plan {
@@ -40,16 +43,16 @@ export function move<T>(list: readonly T[], index: number, by: -1 | 1): T[] {
   return out;
 }
 
-export const addExercise = (s: PlanSession, exerciseId: string): PlanSession => ({
+export const addExercise = <T extends HasExercises>(s: T, exerciseId: string): T => ({
   ...s,
   exercises: [...s.exercises, { exerciseId, sets: DEFAULT_SETS.map((x) => ({ ...x })) }],
 });
 
-export function updateExercise(s: PlanSession, index: number, fn: (e: PlanExercise) => PlanExercise): PlanSession {
+export function updateExercise<T extends HasExercises>(s: T, index: number, fn: (e: PlanExercise) => PlanExercise): T {
   return { ...s, exercises: s.exercises.map((e, i) => (i === index ? fn(e) : e)) };
 }
 
-export const removeExercise = (s: PlanSession, index: number): PlanSession => ({ ...s, exercises: s.exercises.filter((_, i) => i !== index) });
+export const removeExercise = <T extends HasExercises>(s: T, index: number): T => ({ ...s, exercises: s.exercises.filter((_, i) => i !== index) });
 
 /** New set copies the last one, the usual case for straight sets. */
 export const addSet = (e: PlanExercise): PlanExercise => ({ ...e, sets: [...e.sets, { ...(e.sets[e.sets.length - 1] ?? { reps: 5 }) }] });

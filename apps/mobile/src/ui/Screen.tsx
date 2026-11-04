@@ -1,6 +1,6 @@
 import { StatusBar } from "expo-status-bar";
-import type { ReactNode } from "react";
-import { ScrollView, StyleSheet } from "react-native";
+import type { ReactNode, Ref } from "react";
+import { ScrollView, StyleSheet, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "../theme/useTheme";
 
@@ -15,10 +15,24 @@ export function Frame({ children }: { children: ReactNode }) {
   );
 }
 
+interface ScreenProps {
+  children: ReactNode;
+  ref?: Ref<ScrollViewInstance>;
+  /** Tighter spacing between sections, for the workout screen. */
+  dense?: boolean;
+  onScroll?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
+}
+
 /** Scrolling page body with the 16 px gutter. */
-export function Screen({ children }: { children: ReactNode }) {
+export function Screen({ children, ref, dense, onScroll }: ScreenProps) {
   return (
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
+    <ScrollView
+      ref={ref}
+      keyboardShouldPersistTaps="handled"
+      onScroll={onScroll}
+      scrollEventThrottle={32}
+      contentContainerStyle={[s.content, dense && s.dense]}
+    >
       {children}
     </ScrollView>
   );
@@ -27,4 +41,5 @@ export function Screen({ children }: { children: ReactNode }) {
 const s = StyleSheet.create({
   root: { flex: 1 },
   content: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 32, gap: 32 },
+  dense: { gap: 20 },
 });

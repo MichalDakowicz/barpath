@@ -1,4 +1,4 @@
-import { byDay, dayLabel, kg, PR_LABEL, prTimeline } from "@barpath/core";
+import { byDay, dayLabel, kg, PR_LABEL, prTimeline, type EffortScale } from "@barpath/core";
 import { useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useSets } from "../lib/sets";
@@ -10,7 +10,7 @@ import { Body, H2, Title } from "../ui/Type";
 
 const PAGE = 14;
 
-export function History() {
+export function History({ scale }: { scale: EffortScale }) {
   const sets = useSets();
   const [shown, setShown] = useState(PAGE);
   const prsBySet = useMemo(() => {
@@ -37,7 +37,7 @@ export function History() {
           <Section key={day} title={dayLabel(day)} hint={`${list.length} sets · ${kg(list.reduce((t, x) => t + x.weight * x.reps, 0))} kg`}>
             <View>
               {list.map((x) => (
-                <SetRow key={x.id} set={x} prs={prsBySet.get(x.id) ?? []} />
+                <SetRow key={x.id} set={x} prs={prsBySet.get(x.id) ?? []} scale={scale} />
               ))}
             </View>
           </Section>

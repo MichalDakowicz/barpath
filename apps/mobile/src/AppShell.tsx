@@ -2,13 +2,14 @@ import type { User } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
 import { BackHandler, View } from "react-native";
 import { useProfile } from "./hooks/useProfile";
+import { activeWorkout, useWorkouts } from "./lib/workouts";
 import { History } from "./screens/History";
 import { PlanEditor } from "./screens/PlanEditor";
 import { Plans } from "./screens/Plans";
 import { Profile } from "./screens/Profile";
 import { Records } from "./screens/Records";
 import { Today } from "./screens/Today";
-import { Workout } from "./screens/Workout";
+import { WorkoutScreen } from "./screens/WorkoutScreen";
 import { Header } from "./ui/Header";
 import { TabBar, type Tab } from "./ui/TabBar";
 
@@ -21,30 +22,29 @@ const TABS: Tab<Page>[] = [
 ];
 
 /** The tab a page lives under; Profile and the plan screens have none. */
-const tabFor = (p: Page): Page | null => (p === "workout" ? "today" : p === "profile" || p === "plans" || p === "plan" ? null : p);
+const tabFor = (p: Page): Page | null => (p === "profile" || p === "plans" || p === "plan" ? null : p);
 
-/** Signed-in app: header, the current page, bottom nav. Android back returns to Today. */
+/**
+ * Signed-in app: header, the current page, bottom nav. Android back returns to Today (a plan
+ * goes back to the plan list). The workout screen hides the nav to leave room for the keypad.
+ */
 export function AppShell({ user }: { user: User }) {
   const [page, setPage] = useState<Page>("today");
   const [focus, setFocus] = useState<string | null>(null);
-  const [lift, setLift] = useState("squat");
   const [planId, setPlanId] = useState<string | null>(null);
   const { profile, update, error } = useProfile(user.id);
+  const workout = activeWorkout(useWorkouts());
 
   useEffect(() => {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
       if (page === "today") return false;
-      setPage(page === "plan" ? "plans" : page === "plans" ? "profile" : "today");
+      setPage(page === "plan" ? "plans" : "today");
       return true;
     });
     return () => sub.remove();
   }, [page]);
 
   const meta = user.user_metadata as { full_name?: string; avatar_url?: string };
-  const train = (id: string) => {
-    setLift(id);
-    setPage("workout");
-  };
   const openPlan = (id: string) => {
     setPlanId(id);
     setPage("plan");
@@ -53,6 +53,7 @@ export function AppShell({ user }: { user: User }) {
     setFocus(id);
     setPage("records");
   };
+  const training = page === "workout" && workout;
 
   return (
     <View style={{ flex: 1 }}>
@@ -64,12 +65,12 @@ export function AppShell({ user }: { user: User }) {
         profileActive={page === "profile"}
       />
       <View style={{ flex: 1 }}>
-        {page === "records" ? (
+        {training ? (
+          <WorkoutScreen workout={workout} bar={profile.bar_kg} scale={profile.effort_scale} onDone={() => setPage("today")} />
+        ) : page === "records" ? (
           <Records focus={focus} onFocus={setFocus} />
         ) : page === "history" ? (
-          <History />
-        ) : page === "workout" ? (
-          <Workout exerciseId={lift} bar={profile.bar_kg} onExercise={setLift} />
+          <History scale={profile.effort_scale} />
         ) : page === "plans" ? (
           <Plans onOpen={openPlan} />
         ) : page === "plan" && planId ? (
@@ -77,10 +78,10 @@ export function AppShell({ user }: { user: User }) {
         ) : page === "profile" ? (
           <Profile email={user.email} profile={profile} error={error} onUpdate={(p) => void update(p)} onPlans={() => setPage("plans")} />
         ) : (
-          <Today onLift={openLift} onTrain={train} />
+          <Today onLift={openLift} onTrain={() => setPage("workout")} onPlans={() => setPage("plans")} />
         )}
       </View>
-      <TabBar tabs={TABS} active={tabFor(page)} onChange={setPage} />
+      {!training && <TabBar tabs={TABS} active={tabFor(page)} onChange={setPage} />}
     </View>
   );
 }
