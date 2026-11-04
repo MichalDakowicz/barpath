@@ -1,5 +1,6 @@
 import { e1rm } from "./e1rm";
-import { bestE1rm, detectPrs, type LoggedSet, type PrHit } from "./pr";
+import { kg, kgHalf } from "./format";
+import { beatenPrs, bestE1rm, type LoggedSet, type PrHit } from "./pr";
 import { isWorkSet } from "./setKind";
 
 // Derived views of the set log that the apps' screens show: PR history, per-lift summaries,
@@ -14,13 +15,13 @@ export function prTimeline<S extends LoggedSet>(sets: S[]): PrEvent<S>[] {
   const sorted = [...sets].sort((a, b) => a.at.localeCompare(b.at));
   const out: PrEvent<S>[] = [];
   sorted.forEach((s, i) => {
-    for (const hit of detectPrs(sorted.slice(0, i), s)) {
-      // First-ever set of a lift is trivially a "record"; skip it.
-      if (hit.previous !== null) out.push({ ...hit, set: s });
-    }
+    for (const hit of beatenPrs(sorted.slice(0, i), s)) out.push({ ...hit, set: s });
   });
   return out;
 }
+
+/** The records a logged set beat when it was done, against the sets before it. */
+export const prsOf = (sets: readonly LoggedSet[], set: LoggedSet) => beatenPrs(sets.filter((s) => s.at < set.at), set);
 
 export interface LiftSummary {
   exerciseId: string;
@@ -47,6 +48,13 @@ export const PR_LABEL: Record<PrHit["kind"], string> = {
   e1rm: "e1RM",
   rep: "Rep PR",
 };
+
+/** One line per record for the live PR toast: "5-rep PR · 120 kg · was 115". */
+export function prText(hit: PrHit): string {
+  const label = hit.kind === "rep" ? `${hit.reps}-rep PR` : PR_LABEL[hit.kind];
+  const show = hit.kind === "e1rm" ? kgHalf : kg;
+  return `${label} · ${show(hit.value)} kg${hit.previous === null ? "" : ` · was ${show(hit.previous)}`}`;
+}
 
 export interface Point {
   day: string;
