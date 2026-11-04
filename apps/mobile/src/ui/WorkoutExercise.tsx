@@ -6,6 +6,7 @@ import { useTheme } from "../theme/useTheme";
 import { AddButton } from "./AddButton";
 import { IconButton } from "./IconButton";
 import { SetLabel } from "./SetLabel";
+import { Sticker } from "./Sticker";
 
 interface WorkoutExerciseProps {
   block: Block;
@@ -115,6 +116,11 @@ export function WorkoutExercise({ block, scale, focused, display, onFocus, onLog
               ]}
             >
               <Text style={[s.tick, { color: done ? ink.onBright : colors.fg }]}>✓</Text>
+              {r.prs.length > 0 && (
+                <Sticker small style={s.pr}>
+                  PR
+                </Sticker>
+              )}
             </Pressable>
           </View>
         );
@@ -143,4 +149,5 @@ const s = StyleSheet.create({
   check: { width: 40 },
   checkBtn: { height: 40, borderWidth: 1.5, borderRadius: 10, alignItems: "center", justifyContent: "center" },
   tick: { fontFamily: fonts.bodyBold, fontSize: 18 },
+  pr: { position: "absolute", top: -9, right: -7 },
 });

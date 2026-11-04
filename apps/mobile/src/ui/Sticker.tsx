@@ -6,13 +6,15 @@ interface StickerProps {
   children: string;
   accent?: Accent;
   style?: StyleProp<ViewStyle>;
+  /** Tiny version for marking a row. */
+  small?: boolean;
 }
 
 /** Small tilted badge ("PR", "NEW"). Black outline in both themes. */
-export function Sticker({ children, accent = "yellow", style }: StickerProps) {
+export function Sticker({ children, accent = "yellow", style, small }: StickerProps) {
   return (
-    <View style={[s.sticker, { backgroundColor: brights[accent] }, style]}>
-      <Text style={[s.stickerText, { color: onAccent(accent) }]}>{children}</Text>
+    <View style={[s.sticker, small && s.small, { backgroundColor: brights[accent] }, style]}>
+      <Text style={[s.stickerText, small && s.smallText, { color: onAccent(accent) }]}>{children}</Text>
     </View>
   );
 }
@@ -52,5 +54,7 @@ const s = StyleSheet.create({
     boxShadow: `2px 2px 0 ${ink.outline}`,
   },
   stickerText: { fontFamily: fonts.displayBlack, fontSize: 17, lineHeight: 17, textTransform: "uppercase" },
+  small: { paddingHorizontal: 4, paddingTop: 2, paddingBottom: 1, borderWidth: 1.5, borderRadius: 5, boxShadow: `1px 1px 0 ${ink.outline}` },
+  smallText: { fontSize: 11, lineHeight: 11 },
   word: { alignSelf: "flex-start", borderColor: ink.outline, transform: [{ rotate: "-2.5deg" }] },
 });

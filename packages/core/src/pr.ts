@@ -68,3 +68,6 @@ export function detectPrs(history: LoggedSet[], set: LoggedSet): PrHit[] {
 
   return hits;
 }
+
+/** Records a set beats; a lift's first set at a rep count has nothing to beat, so it's not one. */
+export const beatenPrs = (history: LoggedSet[], set: LoggedSet) => detectPrs(history, set).filter((h) => h.previous !== null);
