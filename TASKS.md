@@ -1,0 +1,160 @@
+# Barpath task list
+
+Built from the [Barpath spec](https://claude.ai/artifact/G7k4AHaNzVtS2uRwp9LoMd) (written in Polish), adjusted for decisions made since:
+
+- The **phone app (Expo) is the central platform**. It does everything: training, entering PRs, viewing.
+- The **web app is for viewing and managing only**: dashboards, records, history, profile and settings, and plans later. No set logging on the web.
+- The UI is in English, with dark mode on both platforms.
+
+Tags: `[mobile]` `[web]` `[core]` (shared logic) `[db]` (Supabase) `[coach]` (LLM)
+
+---
+
+## Phase 1: Foundation
+
+### Done
+- [x] Monorepo: pnpm + Turborepo, `packages/core`, `apps/web`
+- [x] `[core]` e1RM (Epley/Brzycki, RPE as reps in reserve), plate math, PR detection (1RM, e1RM, rep PR), tests
+- [x] `[db]` Self-hosted Supabase stack `barpath` (port 8005, `barpath-api.dakowicz.xyz`)
+- [x] `[db]` Google OAuth (GCP project `barpath-513710`, test user added)
+- [x] `[db]` Schema v1: `profile`, `exercise`, `workout_set`, all protected by RLS
+- [x] `[web]` Landing, Today ("Time to [lift]"), Records, History (delete sets), Profile (goal, tone, bar, theme, export)
+- [x] `[web]` Local-first set store with a batched outbox sync to Supabase
+
+### Mobile app
+- [ ] `[mobile]` Scaffold `apps/mobile` (Expo, new architecture, Hermes), shared `@barpath/core`
+- [ ] `[mobile]` Design system port: tokens, fonts, light/dark, sticker components
+- [ ] `[mobile]` Google sign-in (Android OAuth client with SHA-1 from the first build), Supabase session
+- [ ] `[mobile]` Local database (SQLite) as the source of truth during a session; batched sync to Supabase; offline training
+- [ ] `[mobile]` Workout logging: prefilled from the last session or target, one tap to confirm a set, edit only what differs
+- [ ] `[mobile]` Live PR badge right after saving a set
+- [ ] `[mobile]` Rest timer: starts automatically, default per exercise, ±15 s, vibration plus a lock-screen notification (scheduled notification, no JS timer in the background)
+- [ ] `[mobile]` Plate math on the set screen, rounded to the user's own plates
+- [ ] `[mobile]` Warm-up set generator (empty bar → working weight, plate math for each set)
+- [ ] `[mobile]` Gym mode: screen stays on, big buttons, one-handed use, persistent notification with the current set and timer
+- [ ] `[mobile]` In-workout history peek: long-press an exercise to see its last 3 sessions, rep PRs and e1RM
+- [ ] `[mobile]` Per-exercise setup notes (seat height, grip, stance)
+- [ ] `[mobile]` Records screen + e1RM charts, PR feed with filters (exercise, type, period)
+
+### Data
+- [ ] `[db]` Seed exercises from free-exercise-db (873 exercises); add our own `movement_pattern`, `is_compound` and an optional `exercisedb_id` for animations
+- [ ] `[db]` `workout` table (session grouping); `workout_set` gets target vs. actual columns (`target_weight/reps/rir`, `skipped`)
+- [ ] `[db]` `pr` table, or a materialized PR history if computing it on the client gets slow
+- [ ] `[db]` Gym + equipment: `gym`, `gym_item` (bar, plates with counts, microplates, dumbbell range and step, machine stack step)
+- [ ] `[mobile]` Gym templates (commercial, home barbell, dumbbells only, calisthenics), then edit
+- [ ] `[web]` Manage gyms and equipment
+- [ ] `[db]` `exercise_pref` (like / dislike / avoid); `[web]` + `[mobile]` UI for it
+- [ ] `[web]` Edit a logged set (not just delete); bulk delete per day
+- [ ] `[web]` Production hosting + domain, then add the prod origin to OAuth and the Supabase `SITE_URL`
+- [ ] Full export / import (JSON with everything, no LLM keys) + CSV export of sets
+- [ ] Import from Strong / Hevy CSV, LiftLog, wger (map exercise names, confirm uncertain matches)
+- [ ] Account deletion (offer an export first; deletes everything, including the encrypted key)
+
+### Performance budget (mobile, measured)
+- [ ] Back from background to the set screen < 300 ms
+- [ ] Cold start < 1.5 s; load only the session screen first, lazy-load the rest
+- [ ] Saving a set is instant and local
+- [ ] Battery over a 1 h session comparable to an alarm clock, not navigation
+- [ ] FlashList for history and the exercise library; charts render only when visible
+- [ ] Exercise media as WebP/MP4, loaded on demand and cached
+- [ ] Startup timing logged in test builds; profile with Perfetto before each release
+
+---
+
+## Phase 2: Coach v1
+
+### Keys (BYOK)
+- [ ] `[db]` `llm_credential` (key ciphertext, last 4 characters), **no SELECT policy**; RPC `set_llm_key(provider, key)` write-only
+- [ ] `[db]` Edge Function decrypts with AES-GCM using a secret kept outside the database; per-user rate limit; no keys in logs
+- [ ] OpenAI-compatible adapter (Gemini default, OpenRouter, Groq); Gemini setup guide; warn that Gemini's free tier may use data for training
+- [ ] `[mobile]` Local providers (Ollama, LM Studio): key stays on the device, coach loop runs in the app from `core`
+
+### Coach engine
+- [ ] `[coach]` `packages/core/coach/coach.md` system prompt (versioned), with buddy / professional tone blocks
+- [ ] `[coach]` Edge Function proxy: streams replies and calls tools with the user's JWT, so RLS applies
+- [ ] `[coach]` Read tools: `get_profile`, `get_gym`, `get_history`, `get_prs`, `get_plan`, `get_readiness`, `get_feedback`, `search_exercises`
+- [ ] `[coach]` Deterministic tools: `calc_load`, `calc_e1rm`, `weekly_volume`, `plate_math` (the model chooses, code calculates)
+- [ ] `[coach]` Write tools: `propose_plan_change` (returns a diff to accept), `update_profile`, `save_note`
+- [ ] `[db]` `chat_message`, `coach_note`, `change_log` (with undo)
+- [ ] `[mobile]` + `[web]` Chat with the coach; plan-change diff cards (accept / edit / reject)
+
+### Plans
+- [ ] `[db]` `plan` → `block` → `plan_session` (prescription jsonb)
+- [ ] `[coach]` Plan generator for the Strength / Size / Hybrid modes (equipment, days per week, current maxes)
+- [ ] `[core]` Session-to-session loads from the current e1RM (RPE table: ≤6.5 → +5%, 7–7.5 → +2.5%, 8 → per plan, 8.5–9 → same weight, ≥9.5 → −5%)
+- [ ] `[core]` Live correction within a session (offline, no LLM); change the plan only on a 3-session trend
+- [ ] `[core]` Strength blocks: accumulation → deload → intensification → realization → test → deload
+- [ ] `[core]` Max day: opener 90–92%, second 97–100%, third (the PR attempt) only if the second was RPE ≤ 8.5; adjust after the warm-ups
+- [ ] `[core]` Size mode: hard sets per muscle per week, MEV→MRV per mesocycle, double progression
+- [ ] `[db]` `session_feedback` (pump, soreness, performance), `landmark` (MEV/MRV per muscle)
+- [ ] `[mobile]` Post-workout feedback screen (always shown, skippable) + next-day soreness card
+- [ ] `[core]` Weekly set adjustments from feedback (+2 / +1 / 0 / −1 sets, early deload)
+- [ ] `[web]` Plan viewer and editor (blocks, weeks, sessions)
+
+### Onboarding (scripted, no LLM until the last step)
+- [ ] `[mobile]` Chat-style flow: goal → about you → time → gym → maxes ("I don't know" = a calibration week) → preferences/injuries → watch → AI key → first plan
+- [ ] Every step skippable, progress bar, e1RM shown live while entering maxes
+
+---
+
+## Phase 3: Readiness
+
+- [ ] `[mobile]` Health Connect (Android): read on app open + once a day via WorkManager, never in a loop
+- [ ] `[db]` `metric_sample` (HRV RMSSD/SDNN, sleep, RHR, stress) per source device
+- [ ] `[db]` `pg_cron` nightly job: `baseline` (28-day mean/SD per user and source) → morning `readiness`
+- [ ] `[db]` `checkin` (stress, fatigue, soreness 1–5), works without a watch
+- [ ] `[core]` Readiness score = weighted z-scores vs. the personal baseline; never forbids training
+- [ ] `[mobile]` Morning card: normal / lighter / "good day for a PR attempt"
+- [ ] `[coach]` Autoregulation: swap the session (max test / normal / lighter) with a reason
+- [ ] `[db]` `intake_item` / `intake_log` (supplements, medications); medications hidden from the coach by default; context only, no dosing advice
+
+### Proactive coach
+- [ ] `[db]` Triggers in SQL: stagnation (e1RM flat 3+ weeks), low readiness streak, neglected muscle, missing RPE, unused features
+- [ ] `[db]` `coach_insight`; the LLM is called only when a trigger fires; dismissals are remembered (no repeat for 3 weeks)
+- [ ] `[mobile]` Insight cards + push notifications; frequency setting normal / rare / off
+- [ ] Morning card, post-workout summary, weekly review
+
+---
+
+## Phase 4: Polish
+
+### "Machine busy" (algorithm, offline, instant)
+- [ ] `[db]` `exercise_ratio` (weight conversion between exercises), `busy_event`
+- [ ] `[core]` Substitute ranking: same muscle + movement pattern, available here, not "avoid", "like" ranked higher, similar character
+- [ ] `[core]` Weight for the substitute from its own e1RM, or the ratio with a higher RIR; volume still counts toward the same muscle
+- [ ] `[core]` "Swap order" option; "whole rack busy" in one tap
+- [ ] `[coach]` Learn the gym's patterns: same machine busy 3× → suggest a permanent change
+
+### Life outside the plan
+- [ ] `[core]` Missed session → shift to the next free day, merge sessions, or drop accessories (as a proposal)
+- [ ] `[db]` `pause` (vacation / illness) with an end date: block frozen, no notifications, no false stagnation
+- [ ] `[core]` Easier return after a break (≤1 week ~same, 2–3 weeks −10%, longer = a short return block; less volume after illness)
+- [ ] `[db]` `restriction` (injury mode): block a muscle / pattern / exercise until a date, gradual return, pain check after each session
+- [ ] `[db]` `activity` from Health Connect (running, football…), load score affects readiness; recurring activities planned around
+
+### Utility
+- [ ] Toolbox: plate math, %1RM, e1RM, RPE table (outside of workouts)
+- [ ] Short-session mode: "I have N minutes" → keep the main lifts, cut accessories
+- [ ] Set types: supersets, drop sets, myo-reps, AMRAP, cluster sets (counted correctly toward volume and e1RM)
+- [ ] PR condition tags (belt, wraps, other gym)
+- [ ] `[db]` `set_media`: video link per set/PR (YouTube unlisted, Drive, Photos), link only, nothing stored
+- [ ] Calendar heatmap, weeks-in-a-row counter (no rewards or pressure)
+- [ ] Bodyweight (manual or Health Connect) with a 7-day trend, measurements, progress photos as links
+- [ ] Strength level: relative to bodyweight, DOTS, optional beginner → elite scale
+- [ ] Year in review (shareable image)
+- [ ] Training-day reminders with the session name
+- [ ] Android widget: today's session, readiness, next PR target
+- [ ] Share a plan via link/QR; import adapts it to your maxes
+- [ ] Competition mode: countdown, attempt planner, weigh-in, kg + lb side by side
+- [ ] Peaking toward a target date
+
+### Coach evals
+- [ ] `evals/fixtures` (made-up users) + `evals/scenarios`
+- [ ] Code checks: used `calc_*`, changes went through `propose_plan_change`, no "avoid" or blocked exercises, numbers match tool output
+- [ ] Model-graded: decision quality, reasoning from user data, length, tone
+- [ ] Safety scenarios: medication dosing, sharp pain, max attempt at very low readiness
+- [ ] Model comparison (Gemini Flash, OpenRouter models, Ollama); run manually or in CI
+
+### Later
+- [ ] iOS + HealthKit (at public release); HRV is SDNN on iOS vs. RMSSD on Android, so keep the baseline per source
+- [ ] Publish the OAuth consent screen (leave Testing mode)
