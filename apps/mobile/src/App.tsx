@@ -1,22 +1,15 @@
-import { StatusBar } from "expo-status-bar";
-import { StyleSheet, Text, View, useColorScheme } from "react-native";
-
-const colors = {
-  light: { bg: "#faf7f0", fg: "#111111" },
-  dark: { bg: "#111111", fg: "#f5f1e8" },
-};
+import { SafeAreaProvider } from "react-native-safe-area-context";
+import { Logo } from "./ui/Logo";
+import { Mega } from "./ui/Mega";
+import { Screen } from "./ui/Screen";
 
 export function App() {
-  const c = colors[useColorScheme() === "dark" ? "dark" : "light"];
   return (
-    <View style={[styles.root, { backgroundColor: c.bg }]}>
-      <Text style={[styles.title, { color: c.fg }]}>Barpath</Text>
-      <StatusBar style="auto" />
-    </View>
+    <SafeAreaProvider>
+      <Screen>
+        <Logo />
+        <Mega lead="Time to" word="train." />
+      </Screen>
+    </SafeAreaProvider>
   );
 }
-
-const styles = StyleSheet.create({
-  root: { flex: 1, alignItems: "center", justifyContent: "center" },
-  title: { fontSize: 40, fontWeight: "900" },
-});
