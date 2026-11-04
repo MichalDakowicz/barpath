@@ -21,6 +21,8 @@ export interface Block {
   rows: Row[];
   /** The set column per row: 1, 2, 3… or W / F / D / C. */
   labels: string[];
+  /** Loaded on a barbell: rows get plate math. */
+  barbell: boolean;
   /** Sets logged so far; only the next row can be logged and only the last one undone. */
   done: number;
 }
@@ -55,6 +57,7 @@ export function useWorkoutRows(workout: Workout, bar: number, overrides: Overrid
       });
     }
     const labels = setLabels(rows.map((x) => x.draft));
-    return { index: bi, exerciseId: e.exerciseId, name: exerciseById(e.exerciseId)?.name ?? e.exerciseId, rows, labels, done: logged.length };
+    const ex = exerciseById(e.exerciseId);
+    return { index: bi, exerciseId: e.exerciseId, name: ex?.name ?? e.exerciseId, barbell: ex?.barbell ?? false, rows, labels, done: logged.length };
   });
 }

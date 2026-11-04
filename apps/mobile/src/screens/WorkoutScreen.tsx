@@ -1,12 +1,14 @@
-import { EXERCISES, normalNumber, type EffortScale, type Workout } from "@barpath/core";
+import { EXERCISES, normalNumber, type EffortScale, type PlateStock, type Workout } from "@barpath/core";
 import { useRef, useState } from "react";
 import { Alert, Pressable, StyleSheet, Text, useWindowDimensions, View, type GestureResponderEvent, type ScrollViewInstance } from "react-native";
 import { useWorkoutSession } from "../hooks/useWorkoutSession";
+import { useNotes } from "../lib/notes";
 import { adjustRestTimer, stopRestTimer, useRestTimer } from "../lib/restTimer";
 import type { Field } from "../hooks/useWorkoutRows";
 import { fonts } from "../theme/fonts";
 import { useTheme } from "../theme/useTheme";
 import { Eyebrow } from "../ui/Bits";
+import { ExercisePeek } from "../ui/ExercisePeek";
 import { AddButton } from "../ui/AddButton";
 import { Chip } from "../ui/Chip";
 import { Keypad } from "../ui/Keypad";
@@ -21,10 +23,20 @@ const KEYPAD_HEIGHT = 300;
 const FIELD_LABEL: Record<Field, string> = { weight: "kg", reps: "reps", effort: "" };
 
 /** The whole workout on one screen: every exercise's set rows, logged with a tap. */
-export function WorkoutScreen({ workout, bar, scale, onDone }: { workout: Workout; bar: number; scale: EffortScale; onDone: () => void }) {
+interface WorkoutScreenProps {
+  workout: Workout;
+  bar: number;
+  plates: PlateStock[];
+  scale: EffortScale;
+  onDone: () => void;
+}
+
+export function WorkoutScreen({ workout, bar, plates, scale, onDone }: WorkoutScreenProps) {
   const { colors } = useTheme();
   const { height } = useWindowDimensions();
-  const w = useWorkoutSession(workout, bar, scale);
+  const w = useWorkoutSession(workout, bar, scale, plates);
+  const notes = useNotes();
+  const [peek, setPeek] = useState<string | null>(null);
   const rest = useRestTimer();
   const [picking, setPicking] = useState(false);
   const [typing, setTyping] = useState<{ block: number; row: number } | null>(null);
@@ -90,6 +102,13 @@ export function WorkoutScreen({ workout, bar, scale, onDone }: { workout: Workou
               w.hide();
               setTyping({ block: b.index, row });
             }}
+            load={{ bar, plates }}
+            note={notes.find((n) => n.id === b.exerciseId)?.note ?? ""}
+            onWarmups={() => w.addWarmups(b)}
+            onPeek={() => {
+              w.hide();
+              setPeek(b.exerciseId);
+            }}
           />
         ))}
 
@@ -111,6 +130,8 @@ export function WorkoutScreen({ workout, bar, scale, onDone }: { workout: Workou
           <AddButton label="Exercise" onPress={() => setPicking(true)} />
         )}
       </Screen>
+
+      <ExercisePeek exerciseId={peek} workoutId={workout.id} onClose={() => setPeek(null)} />
 
       <SetKindSheet
         kind={tr ? tr.draft.kind : null}
@@ -137,7 +158,7 @@ export function WorkoutScreen({ workout, bar, scale, onDone }: { workout: Workou
       {f && fb && (
         <Keypad
           title={`${fb.name} · set ${f.row + 1} · ${FIELD_LABEL[f.field] || scale.toUpperCase()}`}
-          step={f.field === "weight" ? "2.5" : f.field === "reps" ? "1" : "0.5"}
+          step={w.stepLabel()}
           decimals={f.field !== "reps"}
           onKey={w.key}
           onStep={w.step}

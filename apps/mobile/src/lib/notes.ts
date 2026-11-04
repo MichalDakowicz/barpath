@@ -13,6 +13,7 @@ const store = createDocStore<ExerciseNote, ExerciseNoteRow>({
 export const attachNotes = store.attach;
 export const detachNotes = store.detach;
 
+export const useNotes = store.use;
 export const useNote = (exerciseId: string) => store.use().find((n) => n.id === exerciseId)?.note ?? "";
 
 /** Save an exercise's note; an empty one deletes it. */

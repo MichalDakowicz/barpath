@@ -1,4 +1,4 @@
-import type { PlanSet } from "./plan";
+import type { PlanExercise, PlanSet } from "./plan";
 import { roundToPlates, type PlateStock } from "./plates";
 
 // Warm-up sets toward a working weight: the empty bar, then a ramp of fewer reps as the
@@ -21,3 +21,6 @@ export function warmupSets(work: number, bar: number, stock?: readonly PlateStoc
   }
   return out;
 }
+
+/** Put warm-up sets in front of an exercise's sets, replacing any planned warm-ups. */
+export const withWarmups = (e: PlanExercise, warmups: PlanSet[]): PlanExercise => ({ ...e, sets: [...warmups, ...e.sets.filter((s) => s.kind !== "warmup")] });

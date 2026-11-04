@@ -1,10 +1,11 @@
-import { brights, ink, type EffortScale } from "@barpath/core";
+import { brights, ink, type EffortScale, type PlateStock } from "@barpath/core";
 import { Pressable, StyleSheet, Text, View, type GestureResponderEvent } from "react-native";
 import type { Block, Field } from "../hooks/useWorkoutRows";
 import { fonts } from "../theme/fonts";
 import { useTheme } from "../theme/useTheme";
 import { AddButton } from "./AddButton";
 import { IconButton } from "./IconButton";
+import { PlateStrip } from "./PlateStrip";
 import { SetLabel } from "./SetLabel";
 import { Sticker } from "./Sticker";
 
@@ -20,6 +21,13 @@ interface WorkoutExerciseProps {
   onRemove: () => void;
   /** Tap on the set column: opens the set type sheet. */
   onSetType: (row: number) => void;
+  /** The user's bar and plates, for the plate strip. */
+  load: { bar: number; plates: PlateStock[] };
+  /** Setup note for this exercise, shown under its name. */
+  note: string;
+  onWarmups: () => void;
+  /** Tap or long-press the name: last sessions, rep PRs and the note. */
+  onPeek: () => void;
 }
 
 interface CellProps {
@@ -47,16 +55,27 @@ function Cell({ label, value, on, done, wide, onPress }: CellProps) {
 }
 
 /** One exercise in a workout: set / previous / kg / reps / effort / ✓, one compact row per set. */
-export function WorkoutExercise({ block, scale, focused, display, onFocus, onLog, onUndo, onAddRow, onRemove, onSetType }: WorkoutExerciseProps) {
+export function WorkoutExercise(props: WorkoutExerciseProps) {
+  const { block, scale, focused, display, onFocus, onLog, onUndo, onAddRow, onRemove, onSetType, load, note, onWarmups, onPeek } = props;
   const { colors } = useTheme();
   const head = [s.head, { color: colors.muted }];
+  // Plates for the row being edited, else the next one to lift.
+  const plateRow = block.rows[focused?.field === "weight" ? focused.row : block.done];
+  const canWarm = block.barbell && block.done === 0 && !block.rows.some((r) => r.draft.kind === "warmup");
 
   return (
     <View style={s.block}>
       <View style={s.top}>
-        <Text style={[s.name, { color: colors.fg }]} numberOfLines={1}>
-          {block.name}
-        </Text>
+        <Pressable accessibilityRole="button" accessibilityHint="Shows your last sessions and setup note" onPress={onPeek} onLongPress={onPeek} style={s.nameBox}>
+          <Text style={[s.name, { color: colors.fg }]} numberOfLines={1}>
+            {block.name}
+          </Text>
+          {note !== "" && (
+            <Text style={[s.note, { color: colors.muted }]} numberOfLines={2}>
+              {note}
+            </Text>
+          )}
+        </Pressable>
         {block.done === 0 && <IconButton icon="✕" label={`Remove ${block.name}`} onPress={onRemove} />}
       </View>
 
@@ -126,7 +145,14 @@ export function WorkoutExercise({ block, scale, focused, display, onFocus, onLog
         );
       })}
 
-      <AddButton label="Set" onPress={onAddRow} />
+      {block.barbell && plateRow && (
+        <PlateStrip label={`Set ${block.labels[plateRow.index]}`} weight={plateRow.draft.weight} bar={load.bar} plates={load.plates} />
+      )}
+
+      <View style={s.actions}>
+        <AddButton label="Set" onPress={onAddRow} />
+        {canWarm && <AddButton label="Warm-ups" onPress={onWarmups} />}
+      </View>
     </View>
   );
 }
@@ -134,7 +160,10 @@ export function WorkoutExercise({ block, scale, focused, display, onFocus, onLog
 const s = StyleSheet.create({
   block: { gap: 4 },
   top: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 34 },
-  name: { flex: 1, fontFamily: fonts.display, fontSize: 24, textTransform: "uppercase" },
+  nameBox: { flex: 1, gap: 2 },
+  name: { fontFamily: fonts.display, fontSize: 24, textTransform: "uppercase" },
+  note: { fontFamily: fonts.body, fontSize: 13 },
+  actions: { flexDirection: "row", gap: 16 },
   row: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 4 },
   setRow: { minHeight: 46, borderRadius: 10 },
   head: { fontFamily: fonts.mono, fontSize: 10.5, letterSpacing: 0.5, textTransform: "uppercase" },

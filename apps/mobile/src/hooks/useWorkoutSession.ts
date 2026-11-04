@@ -1,4 +1,4 @@
-import { addExercise, addSet as addPlanSet, kg, removeExercise, removeSet as removePlanSet, restFor, rirToRpe, updateExercise, type EffortScale, type SetDraft, type SetKind, type Workout } from "@barpath/core";
+import { addExercise, addSet as addPlanSet, kg, removeExercise, removeSet as removePlanSet, restFor, rirToRpe, stepLoad, updateExercise, warmupSets, withWarmups, type EffortScale, type PlateStock, type SetDraft, type SetKind, type Workout } from "@barpath/core";
 import { useState } from "react";
 import type { KeypadKey } from "../ui/Keypad";
 import { startRestTimer, stopRestTimer } from "../lib/restTimer";
@@ -22,7 +22,7 @@ function limits(field: Field, scale: EffortScale): [number, number] {
 }
 
 /** A workout in progress: its rows, the keypad's target field and every action on the screen. */
-export function useWorkoutSession(workout: Workout, bar: number, scale: EffortScale) {
+export function useWorkoutSession(workout: Workout, bar: number, scale: EffortScale, plates: PlateStock[]) {
   const [overrides, setOverrides] = useState<Overrides>({});
   const [focus, setFocus] = useState<Focus | null>(null);
   // The set just logged, for the PR toast; undoing it drops the toast with it.
@@ -73,6 +73,8 @@ export function useWorkoutSession(workout: Workout, bar: number, scale: EffortSc
     const [min, max] = limits(focus.field, scale);
     const cur = shown(blocks[focus.block]!, focus.row, focus.field) ?? (focus.field === "effort" ? (scale === "rir" ? 2 : 8) : 0);
     setBuffer(null);
+    // Barbell weights step to the next load the plates can make.
+    if (focus.field === "weight" && blocks[focus.block]!.barbell) return write(focus, stepLoad(cur, dir, bar, plates));
     write(focus, Math.min(max, Math.max(min, Math.round((cur + dir * STEP[focus.field]) * 100) / 100)));
   }
 
@@ -150,6 +152,25 @@ export function useWorkoutSession(workout: Workout, bar: number, scale: EffortSc
       setOverrides({});
       setFocus(null);
       saveWorkout(updateExercise(workout, b.index, (e) => removePlanSet(e, row)));
+    },
+    /** Warm-up sets from the empty bar up to the first work set, before anything is logged. */
+    addWarmups: (b: Block) => {
+      const work = b.rows.find((r) => r.draft.kind !== "warmup")?.draft.weight;
+      if (b.done > 0 || work === undefined) return;
+      const warmups = warmupSets(work, bar, plates);
+      if (!warmups.length) return;
+      // Rows shift down, and overrides are keyed by position.
+      setOverrides({});
+      setFocus(null);
+      saveWorkout(updateExercise(workout, b.index, (e) => withWarmups(e, warmups)));
+    },
+    /** What the keypad's ± does to the focused field: "2.5", or the next plate jump. */
+    stepLabel: () => {
+      if (!focus) return "";
+      const b = blocks[focus.block]!;
+      if (focus.field !== "weight" || !b.barbell) return String(STEP[focus.field]);
+      const cur = shown(b, focus.row, "weight") ?? bar;
+      return kg(Math.max(0.25, stepLoad(cur, 1, bar, plates) - cur));
     },
     addExercise: (exerciseId: string) => saveWorkout(addExercise(workout, exerciseId)),
     removeExercise: (b: Block) => {
