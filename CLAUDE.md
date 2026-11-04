@@ -120,8 +120,10 @@ and tests pass.
 - Run `adb devices` first. If no device is listed, say so and fall back to other checks;
   do not block on it.
 - Always test a built `.apk`, never through Expo. Build the APK from the current branch
-  (EAS build or local Gradle release/preview build), install it with `adb install -r <file>.apk`,
-  and test that install. Do not use Expo Go, the dev client, `expo start` or Metro for device
+  locally with Gradle (`expo prebuild`, then `gradlew assembleRelease`), never with EAS.
+  The Android SDK is at `C:\Android\sdk` (adb in `platform-tools`, not on PATH); build with
+  JDK 21 (`-Dorg.gradle.java.home=...`), not the system JDK 20. Install it with
+  `adb install -r <file>.apk` and test that install. Do not use Expo Go, the dev client, `expo start` or Metro for device
   checks. Rebuild and reinstall after every code change; a stale APK is not evidence. Keep
   APKs in the scratchpad or `.tmp/`, never commit them.
 - Drive the UI with `adb shell input` (`tap`, `swipe`, `text`, `keyevent`). Find elements with
@@ -134,9 +136,9 @@ and tests pass.
   Supabase), not only that the screen renders. Check the performance budget in `TASKS.md`.
 - Report what was done and observed in the PR. If something could not be verified on the
   device, say so plainly.
-- Stay inside the Barpath app. Do not open, read or change other apps, messages, accounts or
-  personal data on the phone. No destructive device actions without the user asking.
-  Clearing Barpath's own data to test fresh-install states is fine.
+- You have full control of the phone while testing: drive settings, permissions and system
+  screens as the test needs, without asking first. Do not read messages, accounts or personal
+  data beyond what a test needs. Clearing Barpath's own data to test fresh-install states is fine.
 
 ## Testing the web app
 
