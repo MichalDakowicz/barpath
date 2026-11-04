@@ -34,7 +34,9 @@ There is no design folder; the direction is agreed with the user and lives in th
   plates on the outside.
 - The giant headline with a tilted sticker word is only for the landing page and "go train"
   moments (e.g. "Time to [squat.]"). Regular screens get compact titles.
-- Header: logo, nav, avatar → Profile. No divider line, no footer, no theme toggle.
+- Header: logo, nav, avatar → Profile. No divider line, no footer, no theme toggle. On mobile
+  the nav is a bottom tab bar (Today, Records, History) and the header keeps logo + avatar;
+  screens follow the web layout with fewer boxes (sections sit on the background).
 - Dark mode borders stay dim (`--edge`), stickers keep a black outline in both themes.
 - Anything not covered here: pick the sensible option that fits, and say so in the PR.
 
@@ -158,7 +160,7 @@ and tests pass.
 
 - Phase 1 (Foundation) in `TASKS.md`. Done: monorepo, `core`, Supabase stack + Google sign-in,
   schema v1, web view/manage screens with sync, `apps/mobile` scaffold, mobile design system,
-  mobile Google sign-in, mobile local database + sync.
+  mobile Google sign-in, mobile local database + sync, mobile Today/Records/History/Profile.
   Next: mobile workout logging.
 
 ## When unsure
