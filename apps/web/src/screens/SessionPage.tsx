@@ -1,11 +1,13 @@
-import { addExercise, EXERCISES, move, removeExercise, removeSession, updateExercise, updateSession, type Plan, type PlanSession } from "@barpath/core";
+import { addExercise, EXERCISES, move, previousLabels, removeExercise, removeSession, updateExercise, updateSession, type Plan, type PlanSession } from "@barpath/core";
 import { useState } from "react";
 import { savePlan } from "../lib/plans";
+import { useSets } from "../lib/store";
 import { ExerciseTable } from "../ui/ExerciseTable";
 
 /** `#/plans/<id>/<session>`: one session's exercises and their planned sets. */
 export function SessionPage({ plan, session }: { plan: Plan; session: PlanSession }) {
   const [picking, setPicking] = useState(false);
+  const sets = useSets();
   const save = (next: PlanSession) => savePlan(updateSession(plan, session.id, () => next));
 
   function remove() {
@@ -58,6 +60,7 @@ export function SessionPage({ plan, session }: { plan: Plan; session: PlanSessio
               <ExerciseTable
                 key={`${e.exerciseId}-${i}`}
                 exercise={e}
+                previous={previousLabels(sets, e.exerciseId)}
                 first={i === 0}
                 last={i === session.exercises.length - 1}
                 onChange={(next) => save(updateExercise(session, i, () => next))}

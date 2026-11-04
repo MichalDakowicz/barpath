@@ -1,3 +1,5 @@
+import type { SetKind } from "./setKind";
+
 // Hand-built plans: sessions of exercises with per-set targets, and which session is up next.
 
 export interface PlanSet {
@@ -5,6 +7,8 @@ export interface PlanSet {
   /** Blank: prefilled from the last time this exercise was done. */
   weight?: number;
   rir?: number;
+  /** Omitted for normal sets. */
+  kind?: SetKind;
 }
 
 export interface PlanExercise {

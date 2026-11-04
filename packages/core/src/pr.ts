@@ -1,4 +1,5 @@
 import { e1rm } from "./e1rm";
+import { isWorkSet, type SetKind } from "./setKind";
 
 export interface LoggedSet {
   exerciseId: string;
@@ -6,6 +7,8 @@ export interface LoggedSet {
   reps: number;
   rpe?: number;
   at: string;
+  /** Omitted for normal sets. */
+  kind?: SetKind;
 }
 
 export type PrKind = "1rm" | "e1rm" | "rep";
@@ -21,7 +24,7 @@ export interface PrHit {
 export function repMaxes(sets: LoggedSet[], maxReps = 12): Map<number, number> {
   const best = new Map<number, number>();
   for (const s of sets) {
-    if (s.reps < 1 || s.reps > maxReps) continue;
+    if (s.reps < 1 || s.reps > maxReps || !isWorkSet(s)) continue;
     const cur = best.get(s.reps);
     if (cur === undefined || s.weight > cur) best.set(s.reps, s.weight);
   }
@@ -32,7 +35,7 @@ export function repMaxes(sets: LoggedSet[], maxReps = 12): Map<number, number> {
 export function bestE1rm(sets: LoggedSet[]): number | null {
   let best: number | null = null;
   for (const s of sets) {
-    if (s.reps > 10) continue;
+    if (s.reps > 10 || !isWorkSet(s)) continue;
     const v = e1rm(s.weight, s.reps, s.rpe);
     if (best === null || v > best) best = v;
   }
@@ -41,6 +44,7 @@ export function bestE1rm(sets: LoggedSet[]): number | null {
 
 /** Which records a new set breaks, compared with prior sets of the same exercise. */
 export function detectPrs(history: LoggedSet[], set: LoggedSet): PrHit[] {
+  if (!isWorkSet(set)) return [];
   const prior = history.filter((s) => s.exerciseId === set.exerciseId);
   const hits: PrHit[] = [];
 

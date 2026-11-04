@@ -75,12 +75,6 @@
   gap: 6px;
 }
 
-.plan-set-n {
-  font-family: var(--mono);
-  font-size: 12px;
-  color: var(--muted);
-}
-
 .plan-ex {
   display: grid;
   gap: 8px;
@@ -109,7 +103,7 @@
 
 .plan-set {
   display: grid;
-  grid-template-columns: 30px repeat(3, minmax(0, 1fr)) 34px;
+  grid-template-columns: 38px minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.8fr) 34px;
   align-items: center;
   gap: 6px;
   text-align: center;
@@ -122,6 +116,57 @@
   text-transform: uppercase;
   color: var(--muted);
 }
+
+.plan-prev {
+  min-height: 38px;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+/* The set column: a native select under the visible label, so any set type is one pick away. */
+.set-kind {
+  position: relative;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--line);
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 19px;
+  cursor: pointer;
+}
+
+.set-kind select {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.set-kind:focus-within {
+  outline: 2px solid var(--orange);
+}
+
+/* Letters sit on their bright like a sticker, so they read in both themes. */
+.kind-warmup,
+.kind-failure,
+.kind-drop,
+.kind-cooldown {
+  border: 1.5px solid #111;
+}
+
+.kind-warmup { background: var(--yellow); color: var(--on-bright); }
+.kind-failure { background: var(--red); color: var(--on-deep); }
+.kind-drop { background: var(--blue); color: var(--on-deep); }
+.kind-cooldown { background: var(--green); color: var(--on-bright); }
 
 .num-cell {
   width: 100%;

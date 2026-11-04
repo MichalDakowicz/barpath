@@ -31,6 +31,7 @@ Tags: `[mobile]` `[web]` `[core]` (shared logic) `[db]` (Supabase) `[coach]` (LL
 - [x] `[web]` Plan builder (same model; quicker to build plans on a big screen)
 - [x] `[mobile]` Workout logging: Today starts the planned session ("Time to [Push.]"); whole-workout screen with compact rows (set / previous / weight / reps), custom keypad with ±; prefilled from target or last time, one tap to confirm a set
 - [x] `[mobile]` RPE or RIR display, set on Profile
+- [x] `[mobile]` + `[web]` Set types (warm-up, normal, failure, drop, cool-down; warm-ups and cool-downs kept out of records) and a PREV column beside each set in the plan editor
 - [ ] `[mobile]` Live PR badge right after saving a set
 - [ ] `[mobile]` Rest timer: starts automatically, default per exercise, ±15 s, vibration plus a lock-screen notification (scheduled notification, no JS timer in the background)
 - [ ] `[mobile]` Plate math on the set screen, rounded to the user's own plates

@@ -1,6 +1,8 @@
+import { kg } from "./format";
 import type { Plan, PlanSession, PlanSet, Workout } from "./plan";
 import type { LoggedSet } from "./pr";
 import type { EffortScale } from "./profile";
+import type { SetKind } from "./setKind";
 import type { StoredSet } from "./sync";
 
 // A workout in progress: what to prefill in each set row, and effort shown as RPE or RIR.
@@ -38,6 +40,7 @@ export interface SetDraft {
   weight: number;
   reps: number;
   rir?: number;
+  kind?: SetKind;
 }
 
 /**
@@ -53,9 +56,9 @@ export function prefillRow(planned: readonly PlanSet[], done: readonly LoggedSet
     weight: target?.weight ?? lastDone?.weight ?? prev?.weight ?? earlier ?? bar,
     reps: target?.reps ?? lastDone?.reps ?? prev?.reps ?? 5,
     rir: target?.rir,
+    kind: target?.kind,
   };
 }
-
 
 /** Sets store RPE; RIR is the same effort counted as reps left (RPE 8 = 2 RIR). */
 export const rpeToRir = (rpe: number) => 10 - rpe;
@@ -64,3 +67,7 @@ export const rirToRpe = (rir: number) => 10 - rir;
 export function effortText(rpe: number, scale: EffortScale): string {
   return scale === "rir" ? `${rpeToRir(rpe)} RIR` : `RPE ${rpe}`;
 }
+
+/** "100 × 5" for each set of an exercise the last time it was done, for the PREV column. */
+export const previousLabels = (sets: readonly StoredSet[], exerciseId: string, workoutId = "") =>
+  previousSets(sets, exerciseId, workoutId).map((s) => `${kg(s.weight)} × ${s.reps}`);

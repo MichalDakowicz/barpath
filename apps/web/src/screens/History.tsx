@@ -1,4 +1,4 @@
-import { byDay, dayLabel, effortText, exerciseById, kg, PR_LABEL, prTimeline, timeLabel, type EffortScale } from "@barpath/core";
+import { byDay, dayLabel, effortText, exerciseById, setKindInfo, kg, PR_LABEL, prTimeline, timeLabel, type EffortScale } from "@barpath/core";
 import { useMemo, useState } from "react";
 import { removeSet, useSets, type StoredSet } from "../lib/store";
 
@@ -69,6 +69,7 @@ export function History({ scale }: { scale: EffortScale }) {
                         </span>{" "}
                         <span className="muted">
                           {exerciseById(s.exerciseId)?.name ?? s.exerciseId}
+                          {s.kind && ` · ${setKindInfo(s.kind).name}`}
                           {s.rpe !== undefined && ` · ${effortText(s.rpe, scale)}`}
                         </span>
                       </span>

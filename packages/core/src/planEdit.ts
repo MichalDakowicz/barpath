@@ -54,8 +54,11 @@ export function updateExercise<T extends HasExercises>(s: T, index: number, fn: 
 
 export const removeExercise = <T extends HasExercises>(s: T, index: number): T => ({ ...s, exercises: s.exercises.filter((_, i) => i !== index) });
 
-/** New set copies the last one, the usual case for straight sets. */
-export const addSet = (e: PlanExercise): PlanExercise => ({ ...e, sets: [...e.sets, { ...(e.sets[e.sets.length - 1] ?? { reps: 5 }) }] });
+/** New set copies the last one as a normal set, the usual case for straight sets. */
+export function addSet(e: PlanExercise): PlanExercise {
+  const { kind: _, ...last } = e.sets[e.sets.length - 1] ?? { reps: 5 };
+  return { ...e, sets: [...e.sets, last] };
+}
 
 export const updateSet = (e: PlanExercise, index: number, patch: Partial<PlanSet>): PlanExercise => ({
   ...e,
@@ -69,6 +72,7 @@ function clean(s: PlanSet): PlanSet {
   const out: PlanSet = { reps: s.reps };
   if (s.weight !== undefined) out.weight = s.weight;
   if (s.rir !== undefined) out.rir = s.rir;
+  if (s.kind && s.kind !== "normal") out.kind = s.kind;
   return out;
 }
 
