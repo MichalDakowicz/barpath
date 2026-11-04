@@ -70,53 +70,26 @@
   align-items: start;
 }
 
-.plan-session {
-  grid-template-columns: minmax(0, 1fr);
-  border: var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  padding: 12px 14px 14px;
-  display: grid;
-  gap: 10px;
-  min-width: 0;
-}
-
-.plan-session-head,
 .plan-ex-head {
   display: flex;
   align-items: center;
   gap: 6px;
 }
 
-.plan-pos,
 .plan-set-n {
   font-family: var(--mono);
   font-size: 12px;
   color: var(--muted);
 }
 
-.plan-pos {
-  width: 18px;
-}
-
-.plan-session-name {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font-family: var(--display);
-  font-weight: 800;
-  font-size: 26px;
-  text-transform: uppercase;
-  padding: 2px 0;
-}
-
 .plan-ex {
   display: grid;
-  gap: 6px;
-  padding-top: 10px;
-  border-top: 1.5px solid var(--line);
+  gap: 8px;
+  min-width: 0;
+  border: var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  padding: 12px 14px 10px;
 }
 
 .plan-ex-head strong {
@@ -176,10 +149,7 @@
 
 .plan-add-ex {
   width: 100%;
-}
-
-.plan-add-ex,
-.plan-add-session {
+  max-width: 360px;
   min-height: 44px;
   border: 1.5px dashed var(--edge);
   border-radius: 12px;
@@ -191,11 +161,50 @@
   cursor: pointer;
 }
 
-.plan-add-session {
-  min-height: 120px;
-  border-width: 2px;
-  border-radius: var(--radius);
-  font-size: 17px;
+.plan-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1.5px solid var(--line);
+}
+
+.plan-list li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-bottom: 1.5px solid var(--line);
+}
+
+.plan-list-main {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+  padding: 12px 0;
+  text-decoration: none;
+}
+
+.plan-list-main strong {
+  font-size: 18px;
+}
+
+.plan-list-main span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+}
+
+.plan-list-main:hover strong {
+  text-decoration: underline;
+  text-decoration-color: var(--orange);
+  text-decoration-thickness: 3px;
+}
+
+.plan-new {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
 }
 
 .icon-btn:disabled {

@@ -1,0 +1,87 @@
+import { addExercise, EXERCISES, move, removeExercise, removeSession, updateExercise, updateSession, type Plan, type PlanSession } from "@barpath/core";
+import { savePlan } from "../lib/plans";
+import { ExerciseTable } from "../ui/ExerciseTable";
+
+/** `#/plans/<id>/<session>`: one session's exercises and their planned sets. */
+export function SessionPage({ plan, session }: { plan: Plan; session: PlanSession }) {
+  const save = (next: PlanSession) => savePlan(updateSession(plan, session.id, () => next));
+
+  function remove() {
+    if (!window.confirm(`Delete ${session.name} and its exercises?`)) return;
+    savePlan(removeSession(plan, session.id));
+    window.location.hash = `#/plans/${plan.id}`;
+  }
+
+  return (
+    <>
+      <header className="page-head">
+        <div className="plan-title">
+          <p className="eyebrow">
+            <span>
+              <a href="#/plans">Plans</a>
+            </span>
+            <span>
+              <a href={`#/plans/${plan.id}`}>{plan.name}</a>
+            </span>
+          </p>
+          <input
+            className="title plan-name"
+            aria-label="Session name"
+            key={session.id}
+            defaultValue={session.name}
+            maxLength={40}
+            onBlur={(e) => {
+              const name = e.target.value.trim();
+              if (name && name !== session.name) save({ ...session, name });
+              else e.target.value = session.name;
+            }}
+          />
+        </div>
+      </header>
+
+      <section className="section" aria-labelledby="exercises">
+        <div className="section-head">
+          <h2 className="h2" id="exercises">
+            Exercises
+          </h2>
+          <span>leave kg blank to start from last time</span>
+        </div>
+        {session.exercises.length === 0 ? (
+          <div className="empty">
+            <p>No exercises yet. Add one, then set its reps and weights.</p>
+          </div>
+        ) : (
+          <div className="plan-grid">
+            {session.exercises.map((e, i) => (
+              <ExerciseTable
+                key={`${e.exerciseId}-${i}`}
+                exercise={e}
+                first={i === 0}
+                last={i === session.exercises.length - 1}
+                onChange={(next) => save(updateExercise(session, i, () => next))}
+                onMove={(by) => save({ ...session, exercises: move(session.exercises, i, by) })}
+                onRemove={() => save(removeExercise(session, i))}
+              />
+            ))}
+          </div>
+        )}
+        <select className="plan-add-ex" aria-label="Add exercise" value="" onChange={(e) => e.target.value && save(addExercise(session, e.target.value))}>
+          <option value="">+ Exercise</option>
+          {EXERCISES.map((x) => (
+            <option key={x.id} value={x.id}>
+              {x.name}
+            </option>
+          ))}
+        </select>
+      </section>
+
+      {plan.sessions.length > 1 && (
+        <div>
+          <button className="btn" type="button" onClick={remove}>
+            Delete session
+          </button>
+        </div>
+      )}
+    </>
+  );
+}

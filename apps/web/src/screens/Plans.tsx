@@ -1,23 +1,33 @@
-import { exerciseById, newPlan, setsSummary, WEEKDAYS, type Plan } from "@barpath/core";
-import { savePlan, usePlans, usePlansError } from "../lib/plans";
+import { exerciseById, setsSummary, WEEKDAYS, type Plan } from "@barpath/core";
+import { usePlans, usePlansError } from "../lib/plans";
+import { NewPlan } from "./NewPlan";
 import { PlanEditor } from "./PlanEditor";
+import { SessionPage } from "./SessionPage";
 import "./plans.css";
 
 const days = (p: Plan) => (p.trainingDays.length ? p.trainingDays.map((d) => WEEKDAYS[d - 1]).join(" ") : "Any day");
 
-function create(first: boolean) {
-  const plan = newPlan(crypto.randomUUID(), crypto.randomUUID(), new Date().toISOString());
-  savePlan({ ...plan, active: first });
-  window.location.hash = `#/plans/${plan.id}`;
-}
-
-/** `#/plans` lists plans; `#/plans/<id>` edits one. */
-export function Plans({ planId }: { planId?: string }) {
+/** `#/plans` lists plans; deeper routes open one page per level: new plan, plan, session. */
+export function Plans({ planId, sessionId }: { planId?: string; sessionId?: string }) {
   const plans = [...usePlans()].sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name));
   const error = usePlansError();
   const open = planId ? plans.find((p) => p.id === planId) : undefined;
+  const session = open?.sessions.find((x) => x.id === sessionId);
+  const alert = error && (
+    <p className="alert" role="alert">
+      {error}
+    </p>
+  );
 
-  if (open) return <PlanEditor plan={open} error={error} />;
+  if (planId === "new") return <NewPlan first={plans.length === 0} />;
+  if (open) {
+    return (
+      <>
+        {alert}
+        {session ? <SessionPage plan={open} session={session} /> : <PlanEditor plan={open} />}
+      </>
+    );
+  }
 
   return (
     <>
@@ -29,16 +39,12 @@ export function Plans({ planId }: { planId?: string }) {
           </p>
           <h1 className="title">Your plans</h1>
         </div>
-        <button className="btn primary" type="button" onClick={() => create(plans.length === 0)}>
+        <a className="btn primary" href="#/plans/new">
           New plan
-        </button>
+        </a>
       </header>
 
-      {error && (
-        <p className="alert" role="alert">
-          {error}
-        </p>
-      )}
+      {alert}
 
       {plans.length === 0 ? (
         <div className="empty">
