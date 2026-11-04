@@ -162,8 +162,15 @@ export function useWorkoutSession(workout: Workout, bar: number, scale: EffortSc
       if (b.done > 0 || work === undefined) return;
       const warmups = warmupSets(work, bar, plates);
       if (!warmups.length) return;
-      // Rows shift down, and overrides are keyed by position.
-      setOverrides({});
+      // Rows shift down, and overrides are keyed by position: move this exercise's edits with them.
+      setOverrides((o) =>
+        Object.fromEntries(
+          Object.entries(o).map(([k, v]) => {
+            const [block, row] = k.split(":").map(Number) as [number, number];
+            return [block === b.index ? rowKey(block, row + warmups.length) : k, v];
+          }),
+        ),
+      );
       setFocus(null);
       saveWorkout(updateExercise(workout, b.index, (e) => withWarmups(e, warmups)));
     },
