@@ -1,3 +1,7 @@
 packages:
   - apps/*
   - packages/*
+
+# Flat node_modules: the .pnpm store paths push Android native builds past
+# Windows' 260-character path limit.
+nodeLinker: hoisted
