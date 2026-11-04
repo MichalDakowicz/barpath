@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { signInWithGoogle } from "../lib/auth";
+import { Eyebrow } from "../ui/Bits";
 import { Button } from "../ui/Button";
 import { Logo } from "../ui/Logo";
 import { Mega } from "../ui/Mega";

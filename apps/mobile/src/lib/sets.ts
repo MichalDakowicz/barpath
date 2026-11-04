@@ -43,6 +43,13 @@ export function attachUser(userId: string) {
   void refresh(userId);
 }
 
+/** Signed out: stop showing the user's sets. Their rows and outbox stay on the device. */
+export function detachUser() {
+  owner = null;
+  sets = [];
+  emit();
+}
+
 let pullPending = false;
 let retry: ReturnType<typeof setTimeout> | undefined;
 
