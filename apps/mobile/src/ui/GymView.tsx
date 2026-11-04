@@ -1,4 +1,4 @@
-import { brights, ink, kg, setKindInfo, timeLabel, type ExerciseNote, type PlateStock } from "@barpath/core";
+import { brights, ink, kg, setKindInfo, setName, timeLabel, type ExerciseNote, type PlateStock } from "@barpath/core";
 import { useKeepAwake } from "expo-keep-awake";
 import { useEffect } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -50,7 +50,8 @@ export function GymView({ w, load, notes, restEndsAt, onPeek, onFinish }: GymVie
   const row = b?.rows[b.done];
   const work = b ? b.rows.filter((r) => r.draft.kind !== "warmup").length : 0;
 
-  const title = b && row ? `${b.name} · set ${b.labels[row.index]}${row.draft.kind === "warmup" ? " (warm-up)" : ""}` : "All sets logged";
+  const name = b && row ? setName(b.labels[row.index]!, row.draft.kind) : "";
+  const title = b && row ? `${b.name} · ${name.toLowerCase()}` : "All sets logged";
   const body = row ? `${kg(row.draft.weight)} kg × ${row.draft.reps}${restEndsAt ? ` · rest till ${timeLabel(new Date(restEndsAt).toISOString())}` : ""}` : "Finish the workout in Barpath";
 
   useEffect(() => {
@@ -75,7 +76,7 @@ export function GymView({ w, load, notes, restEndsAt, onPeek, onFinish }: GymVie
 
   return (
     <View style={s.root}>
-      <Eyebrow items={[`Exercise ${bi + 1} of ${w.blocks.length}`, `${b.done} of ${b.rows.length} sets done`, `${work} work sets`]} />
+      <Eyebrow items={[`Exercise ${bi + 1} of ${w.blocks.length}`, `${work} work sets`]} />
       <Pressable accessibilityRole="button" accessibilityHint="Shows your last sessions and setup note" onPress={() => onPeek(b.exerciseId)} onLongPress={() => onPeek(b.exerciseId)}>
         <View style={s.nameRow}>
           <Text style={[s.name, { color: colors.fg }]} numberOfLines={2}>
@@ -89,11 +90,11 @@ export function GymView({ w, load, notes, restEndsAt, onPeek, onFinish }: GymVie
         </View>
         {note && <Text style={[s.note, { color: colors.muted }]}>{note}</Text>}
       </Pressable>
-      <Text style={[s.prev, { color: colors.muted }]}>Set {b.labels[row.index]} · last time {row.prev ?? "–"}</Text>
+      <Text style={[s.prev, { color: colors.muted }]}>{name} · last time {row.prev ?? "–"}</Text>
 
       <Stepper value={kg(row.draft.weight)} unit="kg" label="weight" onStep={nudge("weight")} />
       <Stepper value={String(row.draft.reps)} unit="reps" label="reps" onStep={nudge("reps")} />
-      {b.barbell && <PlateStrip big label={`Set ${b.labels[row.index]}`} weight={row.draft.weight} bar={load.bar} plates={load.plates} />}
+      {b.barbell && <PlateStrip big label={name} weight={row.draft.weight} bar={load.bar} plates={load.plates} />}
 
       <View style={s.spacer} />
       {b.done > 0 && (

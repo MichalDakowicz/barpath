@@ -1,4 +1,4 @@
-import { brights, ink, type EffortScale, type PlateStock } from "@barpath/core";
+import { brights, ink, setName, type EffortScale, type PlateStock } from "@barpath/core";
 import { Pressable, StyleSheet, Text, View, type GestureResponderEvent } from "react-native";
 import type { Block, Field } from "../hooks/useWorkoutRows";
 import { fonts } from "../theme/fonts";
@@ -146,7 +146,7 @@ export function WorkoutExercise(props: WorkoutExerciseProps) {
       })}
 
       {block.barbell && plateRow && (
-        <PlateStrip label={`Set ${block.labels[plateRow.index]}`} weight={plateRow.draft.weight} bar={load.bar} plates={load.plates} />
+        <PlateStrip label={setName(block.labels[plateRow.index]!, plateRow.draft.kind)} weight={plateRow.draft.weight} bar={load.bar} plates={load.plates} />
       )}
 
       <View style={s.actions}>
