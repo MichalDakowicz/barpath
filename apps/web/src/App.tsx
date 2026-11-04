@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { useProfile } from "./lib/profile";
+import { attachPlans, detachPlans } from "./lib/plans";
 import { attachUser, detachUser } from "./lib/store";
 import { supabase } from "./lib/supabase";
 import { useTheme } from "./lib/theme";
 import { History } from "./screens/History";
+import { Plans } from "./screens/Plans";
 import { Login } from "./screens/Login";
 import { Profile } from "./screens/Profile";
 import { Records } from "./screens/Records";
@@ -56,8 +58,13 @@ export function App() {
 
   const userId = session?.user.id;
   useEffect(() => {
-    if (userId) void attachUser(userId);
-    else detachUser();
+    if (userId) {
+      void attachUser(userId);
+      void attachPlans(userId);
+    } else {
+      detachUser();
+      detachPlans();
+    }
   }, [userId]);
 
   const { profile, update, error } = useProfile(userId);
@@ -79,6 +86,7 @@ export function App() {
     { href: "#/", label: "Today", on: page === "" },
     { href: "#/records", label: "Records", on: page === "records" },
     { href: "#/history", label: "History", on: page === "history" },
+    { href: "#/plans", label: "Plans", on: page === "plans" },
   ];
 
   const name = profile.display_name ?? (session?.user.user_metadata.full_name as string | undefined) ?? null;
@@ -100,6 +108,8 @@ export function App() {
       <main>
         {page === "records" ? (
           <Records focus={param} />
+        ) : page === "plans" ? (
+          <Plans planId={param} />
         ) : page === "history" ? (
           <History />
         ) : page === "profile" ? (

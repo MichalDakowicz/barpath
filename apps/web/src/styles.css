@@ -272,8 +272,19 @@ a {
   .topbar .logo span {
     display: none;
   }
+  .topbar {
+    gap: 10px;
+  }
+  .nav {
+    gap: 2px;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
   .nav a {
-    padding: 7px 10px;
+    padding: 7px 9px;
+    font-size: 14px;
+    white-space: nowrap;
   }
 }
 

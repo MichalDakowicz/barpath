@@ -1,0 +1,204 @@
+/* ---------- plans ---------- */
+
+.plan-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.plan-card-sessions {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.plan-card-sessions strong {
+  color: var(--fg);
+}
+
+.plan-title {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.plan-name {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-bottom: 1.5px solid var(--line);
+  background: transparent;
+  color: inherit;
+  padding: 2px 0;
+}
+
+.plan-name:focus {
+  outline: none;
+  border-bottom-color: var(--orange);
+}
+
+.plan-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  max-width: 560px;
+}
+
+.plan-days button {
+  min-height: 44px;
+  border: 1.5px solid var(--edge);
+  border-radius: 10px;
+  background: transparent;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.plan-days button[aria-pressed="true"] {
+  background: var(--orange);
+  border-color: #111;
+  color: var(--on-bright);
+}
+
+.plan-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.plan-session {
+  grid-template-columns: minmax(0, 1fr);
+  border: var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  padding: 12px 14px 14px;
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.plan-session-head,
+.plan-ex-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.plan-pos,
+.plan-set-n {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.plan-pos {
+  width: 18px;
+}
+
+.plan-session-name {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 26px;
+  text-transform: uppercase;
+  padding: 2px 0;
+}
+
+.plan-ex {
+  display: grid;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1.5px solid var(--line);
+}
+
+.plan-ex-head strong {
+  flex: 1;
+  min-width: 0;
+}
+
+.plan-sets {
+  display: grid;
+  gap: 6px;
+}
+
+.plan-set {
+  display: grid;
+  grid-template-columns: 30px repeat(3, minmax(0, 1fr)) 34px;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.plan-set.head {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.num-cell {
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  border: 1.5px solid var(--edge);
+  border-radius: 10px;
+  background: var(--bg);
+  color: inherit;
+  text-align: center;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.num-cell::placeholder {
+  color: var(--muted);
+}
+
+.plan-add-set {
+  justify-self: start;
+  margin-left: 36px;
+  border: 0;
+  background: transparent;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 4px 0;
+}
+
+.plan-add-ex {
+  width: 100%;
+}
+
+.plan-add-ex,
+.plan-add-session {
+  min-height: 44px;
+  border: 1.5px dashed var(--edge);
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+
+.plan-add-session {
+  min-height: 120px;
+  border-width: 2px;
+  border-radius: var(--radius);
+  font-size: 17px;
+}
+
+.icon-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
