@@ -1,4 +1,4 @@
-import type { Plan, SetOp, StoredSet } from "@barpath/core";
+import type { SetOp, StoredSet } from "@barpath/core";
 import { openDatabaseSync } from "expo-sqlite";
 
 // On-device database: the source of truth while training. Calls are synchronous (JSI), so a
@@ -33,6 +33,15 @@ const MIGRATIONS = [
      deleted integer not null default 0
    );
    create index plan_owner on plan (owner);`,
+  `alter table workout_set add column workout_id text;
+   create table workout (
+     id text primary key,
+     owner text not null,
+     data text not null,
+     dirty integer not null default 0,
+     deleted integer not null default 0
+   );
+   create index workout_owner on workout (owner);`,
 ];
 
 db.execSync("pragma journal_mode = wal;");
@@ -51,6 +60,7 @@ interface SetRecord {
   reps: number;
   rpe: number | null;
   performed_at: string;
+  workout_id: string | null;
 }
 
 const fromRecord = (r: SetRecord): StoredSet => ({
@@ -60,12 +70,13 @@ const fromRecord = (r: SetRecord): StoredSet => ({
   reps: r.reps,
   rpe: r.rpe ?? undefined,
   at: r.performed_at,
+  ...(r.workout_id ? { workoutId: r.workout_id } : {}),
 });
 
 function insertSet(owner: string, s: StoredSet) {
   db.runSync(
-    "insert or replace into workout_set (id, owner, exercise_id, weight, reps, rpe, performed_at) values (?, ?, ?, ?, ?, ?, ?)",
-    s.id, owner, s.exerciseId, s.weight, s.reps, s.rpe ?? null, s.at,
+    "insert or replace into workout_set (id, owner, exercise_id, weight, reps, rpe, performed_at, workout_id) values (?, ?, ?, ?, ?, ?, ?, ?)",
+    s.id, owner, s.exerciseId, s.weight, s.reps, s.rpe ?? null, s.at, s.workoutId ?? null,
   );
 }
 
@@ -112,46 +123,48 @@ export function replaceSets(owner: string, sets: StoredSet[]) {
   });
 }
 
-// Plans: one JSON row each. `dirty` marks a local change the server hasn't confirmed;
-// `deleted` keeps a tombstone until the delete is sent.
+// Plans and workouts: one JSON row each. `dirty` marks a local change the server hasn't
+// confirmed; `deleted` keeps a tombstone until the delete is sent.
 
-interface PlanRecord {
+export type DocTable = "plan" | "workout";
+
+interface DocRecord {
   data: string;
   deleted: number;
 }
 
-export function loadPlans(owner: string): Plan[] {
+export function loadDocs<T>(table: DocTable, owner: string): T[] {
   return db
-    .getAllSync<PlanRecord>("select data, deleted from plan where owner = ? and deleted = 0", owner)
-    .map((r) => JSON.parse(r.data) as Plan);
+    .getAllSync<DocRecord>(`select data, deleted from ${table} where owner = ? and deleted = 0`, owner)
+    .map((r) => JSON.parse(r.data) as T);
 }
 
-export function savePlanLocal(owner: string, plan: Plan) {
-  db.runSync("insert or replace into plan (id, owner, data, dirty, deleted) values (?, ?, ?, 1, 0)", plan.id, owner, JSON.stringify(plan));
+export function saveDocLocal(table: DocTable, owner: string, doc: { id: string }) {
+  db.runSync(`insert or replace into ${table} (id, owner, data, dirty, deleted) values (?, ?, ?, 1, 0)`, doc.id, owner, JSON.stringify(doc));
 }
 
-export function deletePlanLocal(owner: string, id: string) {
-  db.runSync("update plan set dirty = 1, deleted = 1 where id = ? and owner = ?", id, owner);
+export function deleteDocLocal(table: DocTable, owner: string, id: string) {
+  db.runSync(`update ${table} set dirty = 1, deleted = 1 where id = ? and owner = ?`, id, owner);
 }
 
-export function loadDirtyPlans(owner: string): { plan: Plan; deleted: boolean; data: string }[] {
+export function loadDirtyDocs<T>(table: DocTable, owner: string): { doc: T; deleted: boolean; data: string }[] {
   return db
-    .getAllSync<PlanRecord>("select data, deleted from plan where owner = ? and dirty = 1", owner)
-    .map((r) => ({ plan: JSON.parse(r.data) as Plan, deleted: r.deleted === 1, data: r.data }));
+    .getAllSync<DocRecord>(`select data, deleted from ${table} where owner = ? and dirty = 1`, owner)
+    .map((r) => ({ doc: JSON.parse(r.data) as T, deleted: r.deleted === 1, data: r.data }));
 }
 
-/** Confirm a sent change, unless the plan was edited again while it was in flight. */
-export function planSent(id: string, data: string, deleted: boolean) {
-  if (deleted) db.runSync("delete from plan where id = ? and deleted = 1", id);
-  else db.runSync("update plan set dirty = 0 where id = ? and data = ? and deleted = 0", id, data);
+/** Confirm a sent change, unless the doc was edited again while it was in flight. */
+export function docSent(table: DocTable, id: string, data: string, deleted: boolean) {
+  if (deleted) db.runSync(`delete from ${table} where id = ? and deleted = 1`, id);
+  else db.runSync(`update ${table} set dirty = 0 where id = ? and data = ? and deleted = 0`, id, data);
 }
 
-/** Server snapshot replaces every plan without unsent local changes. */
-export function replacePlans(owner: string, plans: Plan[]) {
+/** Server snapshot replaces every doc without unsent local changes. */
+export function replaceDocs(table: DocTable, owner: string, docs: { id: string }[]) {
   db.withTransactionSync(() => {
-    db.runSync("delete from plan where owner = ? and dirty = 0", owner);
-    for (const p of plans) {
-      db.runSync("insert or ignore into plan (id, owner, data) values (?, ?, ?)", p.id, owner, JSON.stringify(p));
+    db.runSync(`delete from ${table} where owner = ? and dirty = 0`, owner);
+    for (const d of docs) {
+      db.runSync(`insert or ignore into ${table} (id, owner, data) values (?, ?, ?)`, d.id, owner, JSON.stringify(d));
     }
   });
 }

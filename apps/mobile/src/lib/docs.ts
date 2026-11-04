@@ -1,0 +1,130 @@
+import { useSyncExternalStore } from "react";
+import { AppState } from "react-native";
+import { deleteDocLocal, docSent, loadDirtyDocs, loadDocs, replaceDocs, saveDocLocal, type DocTable } from "./db";
+import { supabase } from "./supabase";
+import { RETRY_MS } from "./sync";
+
+// A synced list of JSON docs (plans, workouts): saved on the device on every edit, pushed to
+// Supabase in the background. Pushes and pulls never overlap, so a pull can't overwrite an
+// edit mid-send.
+
+interface DocStoreOptions<T, R> {
+  table: DocTable;
+  columns: string;
+  fromRow: (r: R) => T;
+  toRow: (d: T) => object;
+  /** Order to push changed docs in, when the server cares (e.g. a unique index). */
+  pushOrder?: (a: T, b: T) => number;
+}
+
+export function createDocStore<T extends { id: string }, R>({ table, columns, fromRow, toRow, pushOrder }: DocStoreOptions<T, R>) {
+  let owner: string | null = null;
+  let docs: T[] = [];
+  let busy = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const listeners = new Set<() => void>();
+
+  const emit = () => listeners.forEach((l) => l());
+  const subscribe = (l: () => void) => {
+    listeners.add(l);
+    return () => listeners.delete(l);
+  };
+
+  function schedule(delay: number) {
+    clearTimeout(timer);
+    if (AppState.currentState === "active") timer = setTimeout(() => void sync(), delay);
+  }
+
+  AppState.addEventListener("change", (state) => {
+    if (state === "active") schedule(0);
+    else clearTimeout(timer);
+  });
+
+  /** Send local changes. Resolves false when something is still unsent. */
+  async function push(): Promise<boolean> {
+    const user = owner;
+    if (!user) return true;
+    const dirty = loadDirtyDocs<T>(table, user);
+    if (pushOrder) dirty.sort((a, b) => pushOrder(a.doc, b.doc));
+    for (const d of dirty) {
+      const { error } = d.deleted
+        ? await supabase.from(table).delete().eq("id", d.doc.id)
+        : await supabase.from(table).upsert(toRow(d.doc));
+      if (error) return false;
+      docSent(table, d.doc.id, d.data, d.deleted);
+      pushes++;
+    }
+    return true;
+  }
+
+  // One push at a time; a flush joins a push already running instead of starting another.
+  let pushing: Promise<boolean> | null = null;
+  let pushes = 0;
+  const pushOnce = () =>
+    (pushing ??= push()
+      .catch(() => false)
+      .finally(() => {
+        pushing = null;
+      }));
+
+  async function sync() {
+    const user = owner;
+    if (!user || busy) return;
+    busy = true;
+    let ok = false;
+    try {
+      ok = await pushOnce();
+      if (ok) {
+        const before = pushes;
+        const { data, error } = await supabase.from(table).select(columns);
+        ok = !error;
+        // A flush sent docs mid-pull, so the snapshot may miss them: pull again instead.
+        if (pushes !== before) schedule(0);
+        else if (data && owner === user) {
+          replaceDocs(table, user, (data as R[]).map(fromRow));
+          docs = loadDocs<T>(table, user);
+          emit();
+        }
+      }
+    } catch {
+      ok = false;
+    } finally {
+      busy = false;
+    }
+    if (!ok) schedule(RETRY_MS);
+    else if (owner === user && loadDirtyDocs(table, user).length) schedule(0);
+  }
+
+  return {
+    attach(userId: string) {
+      if (owner === userId) return;
+      owner = userId;
+      docs = loadDocs<T>(table, userId);
+      emit();
+      schedule(0);
+    },
+    detach() {
+      owner = null;
+      docs = [];
+      emit();
+    },
+    /** Push now, outside the usual schedule; for writes that other rows depend on. */
+    flush: pushOnce,
+    save(changed: T[]) {
+      if (!owner) throw new Error("No signed-in user");
+      for (const d of changed) saveDocLocal(table, owner, d);
+      docs = loadDocs<T>(table, owner);
+      emit();
+      schedule(800);
+    },
+    remove(id: string) {
+      if (!owner) return;
+      deleteDocLocal(table, owner, id);
+      docs = loadDocs<T>(table, owner);
+      emit();
+      schedule(0);
+    },
+    get: () => docs,
+    use: () => useSyncExternalStore(subscribe, () => docs),
+  };
+}

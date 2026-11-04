@@ -27,7 +27,7 @@ export async function pullSets(): Promise<StoredSet[] | null> {
  * Pushes the outbox in batches. Runs only while the app is in the foreground: timers are
  * cleared on background and a flush is tried again when the app comes back.
  */
-export function startSync(getOwner: () => string | null, onStatus: (s: SyncStatus) => void) {
+export function startSync(getOwner: () => string | null, onStatus: (s: SyncStatus) => void, before: () => Promise<boolean>) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let running = false;
   let current: Promise<void> = Promise.resolve();
@@ -48,7 +48,9 @@ export function startSync(getOwner: () => string | null, onStatus: (s: SyncStatu
     const { upserts, deletes } = splitBatch(batch.map((q) => q.op));
     let ok = true;
     try {
-      if (upserts.length) ok = !(await supabase.from("workout_set").upsert(upserts)).error;
+      // Rows the sets point at (their workout) must reach the server first.
+      ok = await before();
+      if (ok && upserts.length) ok = !(await supabase.from("workout_set").upsert(upserts)).error;
       if (ok && deletes.length) ok = !(await supabase.from("workout_set").delete().in("id", deletes)).error;
     } catch {
       ok = false;
