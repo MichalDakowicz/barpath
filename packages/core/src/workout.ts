@@ -36,6 +36,20 @@ export function previousSets<S extends StoredSet>(sets: readonly S[], exerciseId
     .sort((a, b) => a.at.localeCompare(b.at));
 }
 
+/** The last few times an exercise was done before this workout, newest first, sets in order. */
+export function recentSessions<S extends StoredSet>(sets: readonly S[], exerciseId: string, workoutId: string, count = 3): { at: string; sets: S[] }[] {
+  const groups = new Map<string, S[]>();
+  for (const s of [...sets].sort((a, b) => a.at.localeCompare(b.at))) {
+    if (s.exerciseId !== exerciseId || s.workoutId === workoutId) continue;
+    const key = groupKey(s);
+    groups.set(key, [...(groups.get(key) ?? []), s]);
+  }
+  return [...groups.values()]
+    .map((list) => ({ at: list[0]!.at, sets: list }))
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .slice(0, count);
+}
+
 export interface SetDraft {
   weight: number;
   reps: number;

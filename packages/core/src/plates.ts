@@ -22,29 +22,69 @@ export const STANDARD_PLATES: PlateStock[] = [
   { kg: 1.25, count: 2 },
 ];
 
+/** Plate sizes offered in the plate editor, microplates included. */
+export const PLATE_SIZES = [25, 20, 15, 10, 5, 2.5, 2, 1.25, 1, 0.5, 0.25];
+
+const grams = (kg: number) => Math.round(kg * 1000);
+
+/** a beats b: fewer plates, then heavier ones first. */
+function better(a: number[], b: number[]): boolean {
+  if (a.length !== b.length) return a.length < b.length;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i]! > b[i]!;
+  return false;
+}
+
+const cache = new Map<string, [number, number[]][]>();
+
 /**
- * Closest load not above the target that the given plates can build, greedy heaviest-first.
- * Works in grams to avoid float drift (1.25 kg plates).
+ * Every per-side weight the plates can build (in grams, ascending) with the plates for it.
+ * Exact, unlike greedy: 15 + 10 for 25 kg works when there's no 25 left.
  */
-export function plateMath(target: number, bar = 20, stock: PlateStock[] = STANDARD_PLATES): PlateLoad {
-  const perSide: number[] = [];
-  let remaining = Math.round(((target - bar) / 2) * 1000);
-  if (remaining <= 0) return { total: bar, perSide };
-  const sorted = [...stock].sort((a, b) => b.kg - a.kg);
-  for (const p of sorted) {
-    const g = Math.round(p.kg * 1000);
-    let pairs = Math.floor(p.count / 2);
-    while (pairs > 0 && remaining >= g) {
-      perSide.push(p.kg);
-      remaining -= g;
-      pairs--;
+function sideLoads(stock: readonly PlateStock[]): [number, number[]][] {
+  const key = JSON.stringify(stock);
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const pairs = [...stock].sort((a, b) => b.kg - a.kg).flatMap((p) => Array<number>(Math.floor(p.count / 2)).fill(p.kg));
+  const best = new Map<number, number[]>([[0, []]]);
+  for (const kg of pairs) {
+    for (const [sum, plates] of [...best]) {
+      const next = sum + grams(kg);
+      const cand = [...plates, kg];
+      const cur = best.get(next);
+      if (!cur || better(cand, cur)) best.set(next, cand);
     }
   }
-  const sideKg = perSide.reduce((s, k) => s + k, 0);
-  return { total: Math.round((bar + sideKg * 2) * 1000) / 1000, perSide };
+  const out = [...best].sort((a, b) => a[0] - b[0]);
+  cache.set(key, out);
+  return out;
+}
+
+const toLoad = (bar: number, [g, perSide]: [number, number[]]): PlateLoad => ({ total: (grams(bar) + 2 * g) / 1000, perSide });
+
+/** Closest load not above the target that the given plates can build. */
+export function plateMath(target: number, bar = 20, stock: readonly PlateStock[] = STANDARD_PLATES): PlateLoad {
+  const side = (grams(target) - grams(bar)) / 2;
+  const loads = sideLoads(stock);
+  let pick = loads[0]!;
+  for (const l of loads) if (l[0] <= side) pick = l;
+  return toLoad(bar, pick);
 }
 
 /** Round to the nearest achievable barbell load at or below the target. */
-export function roundToPlates(target: number, bar = 20, stock: PlateStock[] = STANDARD_PLATES): number {
+export function roundToPlates(target: number, bar = 20, stock: readonly PlateStock[] = STANDARD_PLATES): number {
   return plateMath(target, bar, stock).total;
+}
+
+/** The plates for exactly this weight, or null when it can't be loaded. */
+export function platesFor(weight: number, bar = 20, stock: readonly PlateStock[] = STANDARD_PLATES): PlateLoad | null {
+  const load = plateMath(weight, bar, stock);
+  return grams(load.total) === grams(weight) ? load : null;
+}
+
+/** Next loadable weight above (1) or below (-1); stays put past the ends. */
+export function stepLoad(weight: number, dir: -1 | 1, bar = 20, stock: readonly PlateStock[] = STANDARD_PLATES): number {
+  const totals = sideLoads(stock).map((l) => grams(bar) + 2 * l[0]);
+  const w = grams(weight);
+  const next = dir === 1 ? totals.find((t) => t > w) : [...totals].reverse().find((t) => t < w);
+  return next === undefined ? weight : next / 1000;
 }
