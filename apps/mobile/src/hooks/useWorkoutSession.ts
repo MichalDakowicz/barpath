@@ -24,6 +24,8 @@ function limits(field: Field, scale: EffortScale): [number, number] {
 export function useWorkoutSession(workout: Workout, bar: number, scale: EffortScale) {
   const [overrides, setOverrides] = useState<Overrides>({});
   const [focus, setFocus] = useState<Focus | null>(null);
+  // The set just logged, for the PR toast; undoing it drops the toast with it.
+  const [fresh, setFresh] = useState<string | null>(null);
   // Digits typed since the field got focus; null until the first key, which replaces the value.
   const [buffer, setBuffer] = useState<string | null>(null);
   const blocks = useWorkoutRows(workout, bar, overrides);
@@ -86,7 +88,7 @@ export function useWorkoutSession(workout: Workout, bar: number, scale: EffortSc
     const row = b.rows[b.done];
     if (!row || row.draft.reps < 1) return;
     const { weight, reps, rir, kind } = row.draft;
-    addSet({
+    const stored = addSet({
       exerciseId: b.exerciseId,
       weight,
       reps,
@@ -95,15 +97,22 @@ export function useWorkoutSession(workout: Workout, bar: number, scale: EffortSc
       ...(rir === undefined ? {} : { rpe: rirToRpe(rir) }),
       ...(kind && kind !== "normal" ? { kind } : {}),
     });
+    setFresh(stored.id);
     setFocus(null);
     setBuffer(null);
   }
+
+  const freshBlock = fresh ? blocks.find((b) => b.rows.some((r) => r.set?.id === fresh)) : undefined;
+  const freshRow = freshBlock?.rows.find((r) => r.set?.id === fresh);
 
   return {
     blocks,
     setCount,
     plannedCount,
     focus,
+    /** Records the set just logged beat; null when it beat none. */
+    newPrs: freshBlock && freshRow?.prs.length ? { id: fresh!, name: freshBlock.name, set: freshRow.set!, prs: freshRow.prs } : null,
+    dismissPrs: () => setFresh(null),
     /** What the focused cell shows: the digits being typed, else the value. */
     display: (b: Block, row: number, field: Field) => {
       const typing = focus?.block === b.index && focus.row === row && focus.field === field && buffer !== null;
@@ -113,6 +122,7 @@ export function useWorkoutSession(workout: Workout, bar: number, scale: EffortSc
     focusField: (block: number, row: number, field: Field) => {
       setFocus({ block, row, field });
       setBuffer(null);
+      setFresh(null);
     },
     hide: () => setFocus(null),
     key,

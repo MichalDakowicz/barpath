@@ -9,6 +9,7 @@ import { Eyebrow } from "../ui/Bits";
 import { AddButton } from "../ui/AddButton";
 import { Chip } from "../ui/Chip";
 import { Keypad } from "../ui/Keypad";
+import { PrToast } from "../ui/PrToast";
 import { Screen } from "../ui/Screen";
 import { SetKindSheet } from "../ui/SetKindSheet";
 import { Title } from "../ui/Type";
@@ -125,6 +126,8 @@ export function WorkoutScreen({ workout, bar, scale, onDone }: { workout: Workou
         }
         onClose={() => setTyping(null)}
       />
+
+      <PrToast prs={w.newPrs} onDone={w.dismissPrs} />
 
       {f && fb && (
         <Keypad

@@ -1,4 +1,4 @@
-import { exerciseById, kg, prefillRow, previousSets, setLabels, type EffortScale, type SetDraft, type StoredSet, type Workout } from "@barpath/core";
+import { exerciseById, kg, prefillRow, previousSets, prsOf, setLabels, type EffortScale, type PrHit, type SetDraft, type StoredSet, type Workout } from "@barpath/core";
 import { useSets } from "../lib/sets";
 
 export type Field = "weight" | "reps" | "effort";
@@ -10,6 +10,8 @@ export interface Row {
   draft: SetDraft;
   /** The logged set once the row is done. */
   set?: StoredSet;
+  /** Records the logged set beat when it was saved. */
+  prs: PrHit[];
 }
 
 export interface Block {
@@ -49,6 +51,7 @@ export function useWorkoutRows(workout: Workout, bar: number, overrides: Overrid
           ? { weight: set.weight, reps: set.reps, rir: set.rpe === undefined ? undefined : 10 - set.rpe, kind: set.kind }
           : { ...base, ...overrides[rowKey(bi, i)] },
         set,
+        prs: set ? prsOf(sets, set) : [],
       });
     }
     const labels = setLabels(rows.map((x) => x.draft));
