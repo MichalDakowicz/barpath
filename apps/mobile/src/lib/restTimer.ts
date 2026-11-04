@@ -47,17 +47,27 @@ void Notifications.setNotificationChannelAsync(CHANNEL, {
   lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
 });
 
-/** Notification permission, then once a nudge to allow exact alarms so the rest ends on time. */
-async function ensurePermissions() {
-  const perm = await Notifications.getPermissionsAsync();
-  if (!perm.granted && perm.canAskAgain) await Notifications.requestPermissionsAsync();
+/** Reschedule the running rest, e.g. once a permission is granted. */
+const reschedule = () => timer && void replace(timer);
+
+/**
+ * Notification permission, then once a nudge to allow exact alarms so the rest ends on time.
+ * True when notifications were just allowed.
+ */
+async function ensurePermissions(): Promise<boolean> {
+  let perm = await Notifications.getPermissionsAsync();
+  const newly = !perm.granted && perm.canAskAgain;
+  if (newly) perm = await Notifications.requestPermissionsAsync();
   const exact = await Notifications.getExactAlarmPermissionsAsync();
-  if (exact.granted || !exact.canAskAgain || localStorage.getItem(ASKED_EXACT)) return;
-  localStorage.setItem(ASKED_EXACT, "1");
-  Alert.alert("Rest timer on time", "Allow alarms so the rest timer goes off on time while your phone is locked.", [
-    { text: "Not now", style: "cancel" },
-    { text: "Allow", onPress: () => void Notifications.requestExactAlarmPermissionsAsync() },
-  ]);
+  if (!exact.granted && exact.canAskAgain && !localStorage.getItem(ASKED_EXACT)) {
+    localStorage.setItem(ASKED_EXACT, "1");
+    Alert.alert("Rest timer on time", "Allow alarms so the rest timer goes off on time while your phone is locked.", [
+      { text: "Not now", style: "cancel" },
+      // An alarm scheduled before the grant is inexact; schedule it again.
+      { text: "Allow", onPress: () => void Notifications.requestExactAlarmPermissionsAsync().then((r) => r.granted && reschedule()) },
+    ]);
+  }
+  return newly && perm.granted;
 }
 
 async function schedule(t: RestTimer): Promise<string | undefined> {
@@ -82,7 +92,8 @@ async function replace(next: RestTimer | null) {
 
 export async function startRestTimer(exerciseId: string, seconds: number) {
   await replace(startRest(exerciseId, seconds, Date.now()));
-  void ensurePermissions();
+  // The first rest asks for notifications, after its schedule was skipped for lack of them.
+  if (await ensurePermissions()) reschedule();
 }
 
 export const adjustRestTimer = (seconds: number) => timer && void replace(adjustRest(timer, seconds, Date.now()));
