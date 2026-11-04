@@ -162,8 +162,8 @@ and tests pass.
   schema v1, web view/manage screens with sync, `apps/mobile` scaffold, mobile design system,
   mobile Google sign-in, mobile local database + sync, mobile Today/Records/History/Profile,
   mobile single-lift set screen, plans schema + scheduling in core,
-  mobile plan builder.
-  Next: web plan builder, then whole-workout logging.
+  mobile and web plan builders.
+  Next: whole-workout logging (Today starts the planned session), RPE/RIR setting.
 
 ## When unsure
 
