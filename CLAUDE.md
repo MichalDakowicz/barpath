@@ -122,7 +122,10 @@ and tests pass.
 - Always test a built `.apk`, never through Expo. Build the APK from the current branch
   locally with Gradle (`expo prebuild`, then `gradlew assembleRelease`), never with EAS.
   The Android SDK is at `C:\Android\sdk` (adb in `platform-tools`, not on PATH); build with
-  JDK 21 (`-Dorg.gradle.java.home=...`), not the system JDK 20. Install it with
+  JDK 21 (`-Dorg.gradle.java.home=...`), not the system JDK 20. After each prebuild, write
+  `android/local.properties` with `sdk.dir=C:/Android/sdk` and
+  `cmake.dir=C:/Android/sdk/cmake/3.31.6`: native paths pass 260 characters, and only that
+  CMake's ninja handles long paths (Windows long paths are enabled). Install it with
   `adb install -r <file>.apk` and test that install. Do not use Expo Go, the dev client, `expo start` or Metro for device
   checks. Rebuild and reinstall after every code change; a stale APK is not evidence. Keep
   APKs in the scratchpad or `.tmp/`, never commit them.
@@ -150,8 +153,8 @@ and tests pass.
 ## Current focus
 
 - Phase 1 (Foundation) in `TASKS.md`. Done: monorepo, `core`, Supabase stack + Google sign-in,
-  schema v1, web view/manage screens with sync, `apps/mobile` scaffold.
-  Next: mobile design system port.
+  schema v1, web view/manage screens with sync, `apps/mobile` scaffold, mobile design system.
+  Next: mobile Google sign-in.
 
 ## When unsure
 
