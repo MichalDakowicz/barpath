@@ -1,5 +1,5 @@
 import type { Session } from "@supabase/supabase-js";
-import { BAR_WEIGHTS, GOAL_OPTIONS, TONE_OPTIONS, type Option, type Profile as ProfileData } from "@barpath/core";
+import { BAR_WEIGHTS, EFFORT_OPTIONS, GOAL_OPTIONS, TONE_OPTIONS, type Option, type Profile as ProfileData } from "@barpath/core";
 import { clearLocalSets, getSets, loadSample, useSyncStatus } from "../lib/store";
 import { supabase } from "../lib/supabase";
 import type { Theme } from "../lib/theme";
@@ -141,6 +141,7 @@ export function Profile(props: {
               ))}
             </select>
           </div>
+          <Segmented label="Effort" value={profile.effort_scale} options={EFFORT_OPTIONS} onChange={(effort_scale) => onUpdate({ effort_scale })} />
         </div>
       </section>
 

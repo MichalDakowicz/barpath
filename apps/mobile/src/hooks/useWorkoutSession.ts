@@ -1,0 +1,129 @@
+import { addExercise, addSet as addPlanSet, kg, removeExercise, rirToRpe, updateExercise, type EffortScale, type SetDraft, type Workout } from "@barpath/core";
+import { useState } from "react";
+import type { KeypadKey } from "../ui/Keypad";
+import { addSet, removeSet, updateSet } from "../lib/sets";
+import { finishWorkout, saveWorkout } from "../lib/workouts";
+import { fromShown, rowKey, toShown, useWorkoutRows, type Block, type Field, type Overrides } from "./useWorkoutRows";
+
+interface Focus {
+  block: number;
+  row: number;
+  field: Field;
+}
+
+const STEP: Record<Field, number> = { weight: 2.5, reps: 1, effort: 0.5 };
+const ORDER: Field[] = ["weight", "reps", "effort"];
+
+function limits(field: Field, scale: EffortScale): [number, number] {
+  if (field === "weight") return [0, 1000];
+  if (field === "reps") return [0, 100];
+  return scale === "rir" ? [0, 9] : [1, 10];
+}
+
+/** A workout in progress: its rows, the keypad's target field and every action on the screen. */
+export function useWorkoutSession(workout: Workout, bar: number, scale: EffortScale) {
+  const [overrides, setOverrides] = useState<Overrides>({});
+  const [focus, setFocus] = useState<Focus | null>(null);
+  // Digits typed since the field got focus; null until the first key, which replaces the value.
+  const [buffer, setBuffer] = useState<string | null>(null);
+  const blocks = useWorkoutRows(workout, bar, overrides);
+  const setCount = blocks.reduce((n, b) => n + b.done, 0);
+  const plannedCount = blocks.reduce((n, b) => n + b.rows.length, 0);
+
+  /** Shown value of a field, in the user's effort scale. */
+  function shown(b: Block, row: number, field: Field): number | undefined {
+    const d = b.rows[row]!.draft;
+    if (field === "effort") return d.rir === undefined ? undefined : toShown(d.rir, scale);
+    return d[field];
+  }
+
+  function write(f: Focus, value: number | undefined) {
+    const b = blocks[f.block]!;
+    const row = b.rows[f.row]!;
+    const patch: Partial<SetDraft> =
+      f.field === "effort" ? { rir: value === undefined ? undefined : fromShown(value, scale) } : { [f.field]: value ?? 0 };
+    if (row.set) {
+      const next = { ...row.draft, ...patch };
+      updateSet({ ...row.set, weight: next.weight, reps: Math.max(1, next.reps), rpe: next.rir === undefined ? undefined : rirToRpe(next.rir) });
+    } else {
+      setOverrides((o) => ({ ...o, [rowKey(f.block, f.row)]: { ...o[rowKey(f.block, f.row)], ...patch } }));
+    }
+  }
+
+  function key(k: KeypadKey) {
+    if (!focus) return;
+    const text = k === "del" ? (buffer ?? "").slice(0, -1) : (buffer ?? "") + k;
+    const [min, max] = limits(focus.field, scale);
+    const v = Number(text);
+    if (text === "" || text === ".") {
+      setBuffer(text);
+      if (focus.field === "effort") write(focus, undefined);
+      return;
+    }
+    if (!Number.isFinite(v) || v > max) return;
+    setBuffer(text);
+    if (v >= min) write(focus, v);
+  }
+
+  function step(dir: -1 | 1) {
+    if (!focus) return;
+    const [min, max] = limits(focus.field, scale);
+    const cur = shown(blocks[focus.block]!, focus.row, focus.field) ?? (focus.field === "effort" ? (scale === "rir" ? 2 : 8) : 0);
+    setBuffer(null);
+    write(focus, Math.min(max, Math.max(min, Math.round((cur + dir * STEP[focus.field]) * 100) / 100)));
+  }
+
+  function next() {
+    if (!focus) return;
+    const i = ORDER.indexOf(focus.field);
+    setBuffer(null);
+    if (i < ORDER.length - 1) return setFocus({ ...focus, field: ORDER[i + 1]! });
+    const rows = blocks[focus.block]!.rows;
+    setFocus(focus.row + 1 < rows.length ? { block: focus.block, row: focus.row + 1, field: "weight" } : null);
+  }
+
+  function log(b: Block) {
+    const row = b.rows[b.done];
+    if (!row || row.draft.reps < 1) return;
+    const { weight, reps, rir } = row.draft;
+    addSet({ exerciseId: b.exerciseId, weight, reps, at: new Date().toISOString(), workoutId: workout.id, ...(rir === undefined ? {} : { rpe: rirToRpe(rir) }) });
+    setFocus(null);
+    setBuffer(null);
+  }
+
+  return {
+    blocks,
+    setCount,
+    plannedCount,
+    focus,
+    /** What the focused cell shows: the digits being typed, else the value. */
+    display: (b: Block, row: number, field: Field) => {
+      const typing = focus?.block === b.index && focus.row === row && focus.field === field && buffer !== null;
+      const v = shown(b, row, field);
+      return typing ? buffer! : v === undefined ? "–" : kg(v);
+    },
+    focusField: (block: number, row: number, field: Field) => {
+      setFocus({ block, row, field });
+      setBuffer(null);
+    },
+    hide: () => setFocus(null),
+    key,
+    step,
+    next,
+    log,
+    undo: (b: Block) => {
+      const last = b.rows[b.done - 1]?.set;
+      if (last) removeSet(last.id);
+    },
+    addRow: (b: Block) => saveWorkout(updateExercise(workout, b.index, addPlanSet)),
+    addExercise: (exerciseId: string) => saveWorkout(addExercise(workout, exerciseId)),
+    removeExercise: (b: Block) => {
+      if (b.done > 0) return;
+      // Overrides are keyed by position, which shifts once an exercise is gone.
+      setOverrides({});
+      setFocus(null);
+      saveWorkout(removeExercise(workout, b.index));
+    },
+    finish: () => finishWorkout(workout, setCount),
+  };
+}

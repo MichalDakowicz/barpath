@@ -1,4 +1,4 @@
-import { BAR_WEIGHTS, brights, GOAL_OPTIONS, ink, TONE_OPTIONS, type Option, type Profile as ProfileData } from "@barpath/core";
+import { BAR_WEIGHTS, brights, EFFORT_OPTIONS, GOAL_OPTIONS, ink, TONE_OPTIONS, type Option, type Profile as ProfileData } from "@barpath/core";
 import { StyleSheet, TextInput, View } from "react-native";
 import { signOut } from "../lib/auth";
 import { useSyncStatus } from "../lib/sets";
@@ -69,6 +69,7 @@ export function Profile(props: {
         <Button label="Plans" onPress={onPlans} />
         <Segmented label="Goal" value={profile.goal} options={GOAL_OPTIONS} onChange={(goal) => onUpdate({ goal })} />
         <Segmented label="Barbell weight" value={String(profile.bar_kg)} options={BARS} onChange={(v) => onUpdate({ bar_kg: Number(v) })} />
+        <Segmented label="Effort" value={profile.effort_scale} options={EFFORT_OPTIONS} onChange={(effort_scale) => onUpdate({ effort_scale })} />
       </Section>
 
       <Section title="Coach" hint="how it talks, not what it decides">
