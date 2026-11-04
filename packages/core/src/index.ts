@@ -12,3 +12,5 @@ export * from "./planEdit";
 export * from "./workout";
 export * from "./setKind";
 export * from "./rest";
+export * from "./warmup";
+export * from "./notes";

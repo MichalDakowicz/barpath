@@ -1,12 +1,16 @@
-import { EXERCISES, normalNumber, type EffortScale, type Workout } from "@barpath/core";
+import { brights, EXERCISES, ink, normalNumber, type EffortScale, type PlateStock, type Workout } from "@barpath/core";
 import { useRef, useState } from "react";
 import { Alert, Pressable, StyleSheet, Text, useWindowDimensions, View, type GestureResponderEvent, type ScrollViewInstance } from "react-native";
 import { useWorkoutSession } from "../hooks/useWorkoutSession";
+import { setGymMode, useGymMode } from "../lib/gymMode";
+import { useNotes } from "../lib/notes";
 import { adjustRestTimer, stopRestTimer, useRestTimer } from "../lib/restTimer";
 import type { Field } from "../hooks/useWorkoutRows";
 import { fonts } from "../theme/fonts";
 import { useTheme } from "../theme/useTheme";
 import { Eyebrow } from "../ui/Bits";
+import { ExercisePeek } from "../ui/ExercisePeek";
+import { GymView } from "../ui/GymView";
 import { AddButton } from "../ui/AddButton";
 import { Chip } from "../ui/Chip";
 import { Keypad } from "../ui/Keypad";
@@ -21,11 +25,22 @@ const KEYPAD_HEIGHT = 300;
 const FIELD_LABEL: Record<Field, string> = { weight: "kg", reps: "reps", effort: "" };
 
 /** The whole workout on one screen: every exercise's set rows, logged with a tap. */
-export function WorkoutScreen({ workout, bar, scale, onDone }: { workout: Workout; bar: number; scale: EffortScale; onDone: () => void }) {
+interface WorkoutScreenProps {
+  workout: Workout;
+  bar: number;
+  plates: PlateStock[];
+  scale: EffortScale;
+  onDone: () => void;
+}
+
+export function WorkoutScreen({ workout, bar, plates, scale, onDone }: WorkoutScreenProps) {
   const { colors } = useTheme();
   const { height } = useWindowDimensions();
-  const w = useWorkoutSession(workout, bar, scale);
+  const w = useWorkoutSession(workout, bar, scale, plates);
+  const notes = useNotes();
+  const [peek, setPeek] = useState<string | null>(null);
   const rest = useRestTimer();
+  const gym = useGymMode();
   const [picking, setPicking] = useState(false);
   const [typing, setTyping] = useState<{ block: number; row: number } | null>(null);
   const scroll = useRef<ScrollViewInstance>(null);
@@ -61,56 +76,90 @@ export function WorkoutScreen({ workout, bar, scale, onDone }: { workout: Workou
   const tb = typing ? w.blocks[typing.block] : undefined;
   const tr = typing && tb ? tb.rows[typing.row] : undefined;
 
+  const openPeek = (exerciseId: string) => {
+    w.hide();
+    setPeek(exerciseId);
+  };
+
+  const head = (
+    <View style={s.head}>
+      <View style={s.headText}>
+        <Eyebrow items={["Workout", `${w.setCount} / ${w.plannedCount} sets`]} />
+        <Title numberOfLines={1}>{workout.name}</Title>
+      </View>
+      <Pressable
+        accessibilityRole="switch"
+        accessibilityState={{ checked: gym }}
+        accessibilityLabel="Gym mode"
+        onPress={() => {
+          w.hide();
+          setGymMode(!gym);
+        }}
+        style={[s.finish, s.mode, { borderColor: colors.edge, backgroundColor: gym ? brights.yellow : "transparent" }]}
+      >
+        <Text style={[s.finishText, { color: gym ? ink.onBright : colors.fg }]}>{gym ? "List" : "Gym"}</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" onPress={finish} style={[s.finish, { backgroundColor: colors.fg }]}>
+        <Text style={[s.finishText, { color: colors.bg }]}>Finish</Text>
+      </Pressable>
+    </View>
+  );
+
   return (
     <View style={s.root}>
-      <Screen ref={scroll} dense onScroll={(e) => (offset.current = e.nativeEvent.contentOffset.y)}>
-        <View style={s.head}>
-          <View style={s.headText}>
-            <Eyebrow items={["Workout", `${w.setCount} / ${w.plannedCount} sets`]} />
-            <Title numberOfLines={1}>{workout.name}</Title>
-          </View>
-          <Pressable accessibilityRole="button" onPress={finish} style={[s.finish, { backgroundColor: colors.fg }]}>
-            <Text style={[s.finishText, { color: colors.bg }]}>Finish</Text>
-          </Pressable>
-        </View>
+      {gym ? (
+        <>
+          <View style={s.gymHead}>{head}</View>
+          <GymView w={w} load={{ bar, plates }} notes={notes} restEndsAt={rest.timer?.endsAt ?? null} onPeek={openPeek} onFinish={finish} />
+        </>
+      ) : (
+        <Screen ref={scroll} dense onScroll={(e) => (offset.current = e.nativeEvent.contentOffset.y)}>
+          {head}
 
-        {w.blocks.map((b) => (
-          <WorkoutExercise
-            key={`${b.exerciseId}-${b.index}`}
-            block={b}
-            scale={scale}
-            focused={f?.block === b.index ? f : null}
-            display={(row, field) => w.display(b, row, field)}
-            onFocus={(row, field, e) => focus(b.index, row, field, e)}
-            onLog={() => w.log(b)}
-            onUndo={() => w.undo(b)}
-            onAddRow={() => w.addRow(b)}
-            onRemove={() => w.removeExercise(b)}
-            onSetType={(row) => {
-              w.hide();
-              setTyping({ block: b.index, row });
-            }}
-          />
-        ))}
+          {w.blocks.map((b) => (
+            <WorkoutExercise
+              key={`${b.exerciseId}-${b.index}`}
+              block={b}
+              scale={scale}
+              focused={f?.block === b.index ? f : null}
+              display={(row, field) => w.display(b, row, field)}
+              onFocus={(row, field, e) => focus(b.index, row, field, e)}
+              onLog={() => w.log(b)}
+              onUndo={() => w.undo(b)}
+              onAddRow={() => w.addRow(b)}
+              onRemove={() => w.removeExercise(b)}
+              onSetType={(row) => {
+                w.hide();
+                setTyping({ block: b.index, row });
+              }}
+              load={{ bar, plates }}
+              note={notes.find((n) => n.id === b.exerciseId)?.note ?? ""}
+              onWarmups={() => w.addWarmups(b)}
+              onPeek={() => openPeek(b.exerciseId)}
+            />
+          ))}
 
-        {picking ? (
-          <View style={s.chips}>
-            {EXERCISES.map((x) => (
-              <Chip
-                key={x.id}
-                label={x.name}
-                on={false}
-                onPress={() => {
-                  w.addExercise(x.id);
-                  setPicking(false);
-                }}
-              />
-            ))}
-          </View>
-        ) : (
-          <AddButton label="Exercise" onPress={() => setPicking(true)} />
-        )}
-      </Screen>
+          {picking ? (
+            <View style={s.chips}>
+              {EXERCISES.map((x) => (
+                <Chip
+                  key={x.id}
+                  label={x.name}
+                  on={false}
+                  onPress={() => {
+                    w.addExercise(x.id);
+                    setPicking(false);
+                  }}
+                />
+              ))}
+            </View>
+          ) : (
+            <AddButton label="Exercise" onPress={() => setPicking(true)} />
+          )}
+        </Screen>
+      )}
+
+      <ExercisePeek exerciseId={peek} workoutId={workout.id} onClose={() => setPeek(null)} />
 
       <SetKindSheet
         kind={tr ? tr.draft.kind : null}
@@ -134,10 +183,10 @@ export function WorkoutScreen({ workout, bar, scale, onDone }: { workout: Workou
 
       <RestBar timer={rest.timer} left={rest.left} done={rest.done} onAdjust={adjustRestTimer} onSkip={stopRestTimer} />
 
-      {f && fb && (
+      {f && fb && !gym && (
         <Keypad
           title={`${fb.name} · set ${f.row + 1} · ${FIELD_LABEL[f.field] || scale.toUpperCase()}`}
-          step={f.field === "weight" ? "2.5" : f.field === "reps" ? "1" : "0.5"}
+          step={w.stepLabel()}
           decimals={f.field !== "reps"}
           onKey={w.key}
           onStep={w.step}
@@ -154,6 +203,8 @@ const s = StyleSheet.create({
   head: { flexDirection: "row", alignItems: "flex-end", gap: 12, paddingTop: 4 },
   headText: { flex: 1, gap: 6 },
   finish: { minHeight: 40, paddingHorizontal: 16, borderRadius: 999, justifyContent: "center" },
+  mode: { borderWidth: 1.5 },
+  gymHead: { paddingHorizontal: 16 },
   finishText: { fontFamily: fonts.bodyBold, fontSize: 15 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
 });

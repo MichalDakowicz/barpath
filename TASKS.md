@@ -34,11 +34,11 @@ Tags: `[mobile]` `[web]` `[core]` (shared logic) `[db]` (Supabase) `[coach]` (LL
 - [x] `[mobile]` + `[web]` Set types (warm-up, normal, failure, drop, cool-down; warm-ups and cool-downs kept out of records) and a PREV column beside each set in the plan editor
 - [x] `[mobile]` Live PR badge right after saving a set
 - [x] `[mobile]` Rest timer: starts automatically, default per exercise, ±15 s, vibration plus a lock-screen notification (scheduled notification, no JS timer in the background)
-- [ ] `[mobile]` Plate math on the set screen, rounded to the user's own plates
-- [ ] `[mobile]` Warm-up set generator (empty bar → working weight, plate math for each set)
-- [ ] `[mobile]` Gym mode: screen stays on, big buttons, one-handed use, persistent notification with the current set and timer
-- [ ] `[mobile]` In-workout history peek: long-press an exercise to see its last 3 sessions, rep PRs and e1RM
-- [ ] `[mobile]` Per-exercise setup notes (seat height, grip, stance)
+- [x] `[mobile]` Plate math on the set screen, rounded to the user's own plates
+- [x] `[mobile]` Warm-up set generator (empty bar → working weight, plate math for each set)
+- [x] `[mobile]` Gym mode: screen stays on, big buttons, one-handed use, persistent notification with the current set and timer
+- [x] `[mobile]` In-workout history peek: long-press an exercise to see its last 3 sessions, rep PRs and e1RM
+- [x] `[mobile]` Per-exercise setup notes (seat height, grip, stance)
 - [ ] `[mobile]` Records screen + e1RM charts, PR feed with filters (exercise, type, period)
 
 ### Data

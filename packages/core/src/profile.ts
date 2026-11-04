@@ -1,3 +1,5 @@
+import { STANDARD_PLATES, type PlateStock } from "./plates";
+
 export type Goal = "strength" | "hypertrophy" | "hybrid";
 export type Tone = "buddy" | "professional";
 export type EffortScale = "rpe" | "rir";
@@ -9,10 +11,12 @@ export interface Profile {
   tone: Tone;
   bar_kg: number;
   effort_scale: EffortScale;
+  /** Plates the user owns or their gym has; plate math and warm-ups round to these. */
+  plates: PlateStock[];
 }
 
-export const PROFILE_DEFAULTS: Profile = { display_name: null, goal: "hybrid", tone: "buddy", bar_kg: 20, effort_scale: "rpe" };
-export const PROFILE_COLUMNS = "display_name, goal, tone, bar_kg, effort_scale";
+export const PROFILE_DEFAULTS: Profile = { display_name: null, goal: "hybrid", tone: "buddy", bar_kg: 20, effort_scale: "rpe", plates: STANDARD_PLATES };
+export const PROFILE_COLUMNS = "display_name, goal, tone, bar_kg, effort_scale, plates";
 
 export interface Option<T extends string> {
   value: T;

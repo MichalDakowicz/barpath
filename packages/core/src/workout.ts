@@ -36,6 +36,20 @@ export function previousSets<S extends StoredSet>(sets: readonly S[], exerciseId
     .sort((a, b) => a.at.localeCompare(b.at));
 }
 
+/** The last few times an exercise was done before this workout, newest first, sets in order. */
+export function recentSessions<S extends StoredSet>(sets: readonly S[], exerciseId: string, workoutId: string, count = 3): { at: string; sets: S[] }[] {
+  const groups = new Map<string, S[]>();
+  for (const s of [...sets].sort((a, b) => a.at.localeCompare(b.at))) {
+    if (s.exerciseId !== exerciseId || s.workoutId === workoutId) continue;
+    const key = groupKey(s);
+    groups.set(key, [...(groups.get(key) ?? []), s]);
+  }
+  return [...groups.values()]
+    .map((list) => ({ at: list[0]!.at, sets: list }))
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .slice(0, count);
+}
+
 export interface SetDraft {
   weight: number;
   reps: number;
@@ -50,8 +64,11 @@ export interface SetDraft {
 export function prefillRow(planned: readonly PlanSet[], done: readonly LoggedSet[], previous: readonly LoggedSet[], index: number, bar: number): SetDraft {
   const target = planned[index];
   const prev = previous[index] ?? previous[previous.length - 1];
-  const lastDone = done[done.length - 1];
-  const earlier = planned.slice(0, index).reverse().find((s) => s.weight !== undefined)?.weight;
+  // Warm-ups only take after warm-ups, and work sets after work sets.
+  const warm = target?.kind === "warmup";
+  const alike = (s: { kind?: SetKind }) => (s.kind === "warmup") === warm;
+  const lastDone = done.filter(alike).at(-1);
+  const earlier = planned.slice(0, index).reverse().find((s) => s.weight !== undefined && alike(s))?.weight;
   return {
     weight: target?.weight ?? lastDone?.weight ?? prev?.weight ?? earlier ?? bar,
     reps: target?.reps ?? lastDone?.reps ?? prev?.reps ?? 5,

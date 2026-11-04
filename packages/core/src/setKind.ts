@@ -34,3 +34,6 @@ export function setLabels(sets: readonly { kind?: SetKind }[]): string[] {
 
 /** The number a set would get as a normal set at this position, for the type sheet's "1" row. */
 export const normalNumber = (labels: readonly string[], index: number) => String(labels.slice(0, index).filter((l) => /\d/.test(l)).length + 1);
+
+/** "Set 2", or the type's name for the lettered sets: "Warm-up set". */
+export const setName = (label: string, kind: SetKind | undefined) => (setKindInfo(kind).letter ? setKindInfo(kind).name : `Set ${label}`);

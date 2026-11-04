@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addSet, bestE1rm, detectPrs, fromRow, repMaxes, setLabels, toRow, type LoggedSet, type StoredSet } from "./index";
+import { addSet, bestE1rm, detectPrs, fromRow, repMaxes, setLabels, setName, toRow, type LoggedSet, type StoredSet } from "./index";
 
 const at = "2026-11-05T10:00:00Z";
 const set = (weight: number, reps: number, kind?: LoggedSet["kind"]): LoggedSet => ({ exerciseId: "squat", weight, reps, at, ...(kind ? { kind } : {}) });
@@ -32,5 +32,12 @@ describe("set kind in plans and sync", () => {
     expect(toRow(s).kind).toBe("drop");
     expect(fromRow(toRow(s))).toEqual(s);
     expect(fromRow(toRow({ ...s, kind: undefined })).kind).toBeUndefined();
+  });
+});
+
+describe("setName", () => {
+  it("numbers normal sets and names the rest", () => {
+    expect(setName("2", undefined)).toBe("Set 2");
+    expect(setName("W", "warmup")).toBe("Warm-up set");
   });
 });
