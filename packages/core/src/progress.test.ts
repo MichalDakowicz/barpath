@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { byDay, daysAgo, e1rmSeries, nextLift, prTimeline, summarize, when, type LoggedSet } from "./index";
+import { byDay, daysAgo, e1rmSeries, nextLift, prsOf, prText, prTimeline, summarize, when, type LoggedSet } from "./index";
 
 const s = (exerciseId: string, at: string, weight: number, reps = 5): LoggedSet => ({ exerciseId, weight, reps, at });
 
@@ -16,6 +16,23 @@ describe("prTimeline / summarize", () => {
     expect(top?.exerciseId).toBe("squat");
     expect(top?.lastPr?.kind).toBe("e1rm");
     expect(second?.lastPr).toBeNull();
+  });
+});
+
+describe("prsOf / prText", () => {
+  const log = [s("squat", "2026-01-01T10:00:00Z", 100), s("squat", "2026-01-08T10:00:00Z", 105), s("squat", "2026-01-15T10:00:00Z", 102.5)];
+
+  it("checks a set only against the sets done before it", () => {
+    expect(prsOf(log, log[0]!)).toEqual([]);
+    expect(prsOf(log, log[1]!).map((h) => h.kind)).toEqual(["rep", "e1rm"]);
+    expect(prsOf(log, log[2]!)).toEqual([]);
+  });
+
+  it("names the record with the old best", () => {
+    const [rep, est] = prsOf(log, log[1]!);
+    expect(prText(rep!)).toBe("5-rep PR · 105 kg · was 100");
+    expect(prText(est!)).toBe("e1RM · 122.5 kg · was 116.5");
+    expect(prText({ kind: "1rm", value: 140, previous: null })).toBe("1RM · 140 kg");
   });
 });
 
