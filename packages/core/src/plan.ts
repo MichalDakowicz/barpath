@@ -1,0 +1,101 @@
+// Hand-built plans: sessions of exercises with per-set targets, and which session is up next.
+
+export interface PlanSet {
+  reps: number;
+  /** Blank: prefilled from the last time this exercise was done. */
+  weight?: number;
+  rir?: number;
+}
+
+export interface PlanExercise {
+  exerciseId: string;
+  sets: PlanSet[];
+}
+
+export interface PlanSession {
+  id: string;
+  name: string;
+  exercises: PlanExercise[];
+}
+
+export interface Plan {
+  id: string;
+  name: string;
+  /** ISO weekdays, 1 = Monday. Empty: no fixed days, the sessions just loop. */
+  trainingDays: number[];
+  active: boolean;
+  sessions: PlanSession[];
+  updatedAt: string;
+}
+
+export interface Workout {
+  id: string;
+  planId?: string;
+  sessionId?: string;
+  name: string;
+  startedAt: string;
+  endedAt?: string;
+}
+
+/** `plan` as Supabase returns it. */
+export interface PlanRow {
+  id: string;
+  name: string;
+  training_days: number[];
+  active: boolean;
+  sessions: PlanSession[];
+  updated_at: string;
+}
+
+export const PLAN_COLUMNS = "id, name, training_days, active, sessions, updated_at";
+
+export const planFromRow = (r: PlanRow): Plan => ({
+  id: r.id,
+  name: r.name,
+  trainingDays: r.training_days,
+  active: r.active,
+  sessions: r.sessions,
+  updatedAt: r.updated_at,
+});
+
+export const planToRow = (p: Plan) => ({
+  id: p.id,
+  name: p.name,
+  training_days: p.trainingDays,
+  active: p.active,
+  sessions: p.sessions,
+});
+
+export const isoWeekday = (d: Date) => ((d.getDay() + 6) % 7) + 1;
+
+/**
+ * The session after the last finished workout of this plan, looping. A missed day doesn't
+ * skip a session: it waits for the next training day.
+ */
+export function nextSession(plan: Plan, workouts: readonly Workout[]): PlanSession | null {
+  if (!plan.sessions.length) return null;
+  let last: Workout | undefined;
+  for (const w of workouts) {
+    if (w.planId === plan.id && w.endedAt && (!last || w.startedAt > last.startedAt)) last = w;
+  }
+  const i = last ? plan.sessions.findIndex((s) => s.id === last.sessionId) : -1;
+  return plan.sessions[(i + 1) % plan.sessions.length]!;
+}
+
+export interface PlanDay {
+  session: PlanSession;
+  /** False on a rest day; the session is still shown so you can train anyway. */
+  training: boolean;
+  /** Days until the next training day; 0 when today is one. */
+  daysUntil: number;
+}
+
+export function planDay(plan: Plan, workouts: readonly Workout[], now = new Date()): PlanDay | null {
+  const session = nextSession(plan, workouts);
+  if (!session) return null;
+  if (!plan.trainingDays.length) return { session, training: true, daysUntil: 0 };
+  const today = isoWeekday(now);
+  let daysUntil = 0;
+  while (daysUntil < 7 && !plan.trainingDays.includes(((today - 1 + daysUntil) % 7) + 1)) daysUntil++;
+  return { session, training: daysUntil === 0, daysUntil };
+}

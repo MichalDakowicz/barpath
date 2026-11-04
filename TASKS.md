@@ -26,7 +26,11 @@ Tags: `[mobile]` `[web]` `[core]` (shared logic) `[db]` (Supabase) `[coach]` (LL
 - [x] `[mobile]` Design system port: tokens, fonts, light/dark, sticker components
 - [x] `[mobile]` Google sign-in (Android OAuth client with SHA-1 from the first build), Supabase session
 - [x] `[mobile]` Local database (SQLite) as the source of truth during a session; batched sync to Supabase; offline training
-- [x] `[mobile]` Workout logging: prefilled from the last session or target, one tap to confirm a set, edit only what differs
+- [x] `[db]` + `[core]` Hand-built plans: `plan` (training weekdays, sessions as jsonb with per-set targets), `workout` table, `workout_set.workout_id`; next session = after the last finished one, a missed day moves it instead of skipping it
+- [ ] `[mobile]` Plan builder: sessions, exercises, per-set rows (reps, optional weight and RIR), training days, active plan
+- [ ] `[web]` Plan builder (same model; quicker to build plans on a big screen)
+- [ ] `[mobile]` Workout logging: Today starts the planned session ("Time to [Push.]"); whole-workout screen with compact rows (set / previous / weight / reps), custom keypad with ±; prefilled from target or last time, one tap to confirm a set
+- [ ] `[mobile]` RPE or RIR display, set on Profile
 - [ ] `[mobile]` Live PR badge right after saving a set
 - [ ] `[mobile]` Rest timer: starts automatically, default per exercise, ±15 s, vibration plus a lock-screen notification (scheduled notification, no JS timer in the background)
 - [ ] `[mobile]` Plate math on the set screen, rounded to the user's own plates
@@ -38,7 +42,7 @@ Tags: `[mobile]` `[web]` `[core]` (shared logic) `[db]` (Supabase) `[coach]` (LL
 
 ### Data
 - [ ] `[db]` Seed exercises from free-exercise-db (873 exercises); add our own `movement_pattern`, `is_compound` and an optional `exercisedb_id` for animations
-- [ ] `[db]` `workout` table (session grouping); `workout_set` gets target vs. actual columns (`target_weight/reps/rir`, `skipped`)
+- [ ] `[db]` `workout_set` gets target vs. actual columns (`target_weight/reps/rir`, `skipped`)
 - [ ] `[db]` `pr` table, or a materialized PR history if computing it on the client gets slow
 - [ ] `[db]` Gym + equipment: `gym`, `gym_item` (bar, plates with counts, microplates, dumbbell range and step, machine stack step)
 - [ ] `[mobile]` Gym templates (commercial, home barbell, dumbbells only, calisthenics), then edit
