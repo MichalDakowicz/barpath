@@ -1,0 +1,67 @@
+import type { LoggedSet } from "./pr";
+
+// Pure pieces of the local-first set sync, shared by the web and mobile stores. Each app owns
+// its own storage and timers; the rules for what gets sent and what wins live here.
+
+export interface StoredSet extends LoggedSet {
+  id: string;
+}
+
+/** A pending change for one set. The outbox keeps at most one per set id. */
+export type SetOp = { kind: "upsert"; set: StoredSet } | { kind: "delete"; id: string };
+
+/** `workout_set` as Supabase returns it; numeric columns may arrive as strings. */
+export interface SetRow {
+  id: string;
+  exercise_id: string;
+  weight: number | string;
+  reps: number;
+  rpe: number | string | null;
+  performed_at: string;
+}
+
+export const SET_COLUMNS = "id, exercise_id, weight, reps, rpe, performed_at";
+
+export const opId = (op: SetOp) => (op.kind === "upsert" ? op.set.id : op.id);
+
+export const toRow = (s: StoredSet) => ({
+  id: s.id,
+  exercise_id: s.exerciseId,
+  weight: s.weight,
+  reps: s.reps,
+  rpe: s.rpe ?? null,
+  performed_at: s.at,
+});
+
+export const fromRow = (r: SetRow): StoredSet => ({
+  id: r.id,
+  exerciseId: r.exercise_id,
+  weight: Number(r.weight),
+  reps: r.reps,
+  rpe: r.rpe === null ? undefined : Number(r.rpe),
+  at: r.performed_at,
+});
+
+/** Add an op, replacing any older op for the same set: only the latest change needs sending. */
+export function queueOp(outbox: readonly SetOp[], op: SetOp): SetOp[] {
+  const id = opId(op);
+  return [...outbox.filter((o) => opId(o) !== id), op];
+}
+
+/** One batch for the server: rows to upsert and ids to delete. */
+export function splitBatch(ops: readonly SetOp[]) {
+  return {
+    upserts: ops.flatMap((o) => (o.kind === "upsert" ? [toRow(o.set)] : [])),
+    deletes: ops.flatMap((o) => (o.kind === "delete" ? [o.id] : [])),
+  };
+}
+
+/** Server rows are the truth, except for changes still waiting in the outbox. Sorted by time. */
+export function mergeServer(rows: readonly StoredSet[], outbox: readonly SetOp[]): StoredSet[] {
+  const byId = new Map(rows.map((s) => [s.id, s]));
+  for (const op of outbox) {
+    if (op.kind === "upsert") byId.set(op.set.id, op.set);
+    else byId.delete(op.id);
+  }
+  return [...byId.values()].sort((a, b) => a.at.localeCompare(b.at));
+}
