@@ -1,36 +1,17 @@
-import { addSet, exerciseById, removeSet, updateSet, type PlanExercise } from "@barpath/core";
+import { addSet, removeSet, updateSet, type PlanExercise } from "@barpath/core";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { fonts } from "../theme/fonts";
 import { useTheme } from "../theme/useTheme";
 import { IconButton } from "./IconButton";
 import { NumField } from "./NumField";
 
-interface ExerciseBlockProps {
-  exercise: PlanExercise;
-  first: boolean;
-  last: boolean;
-  onChange: (e: PlanExercise) => void;
-  onMove: (by: -1 | 1) => void;
-  onRemove: () => void;
-}
-
-/** One exercise in a plan session: a row per set with reps, optional weight and RIR. */
-export function ExerciseBlock({ exercise, first, last, onChange, onMove, onRemove }: ExerciseBlockProps) {
+/** An exercise's planned sets: a row each with reps, optional weight and RIR. */
+export function SetTable({ exercise, onChange }: { exercise: PlanExercise; onChange: (e: PlanExercise) => void }) {
   const { colors } = useTheme();
-  const name = exerciseById(exercise.exerciseId)?.name ?? exercise.exerciseId;
   const head = [s.col, { color: colors.muted }];
 
   return (
-    <View style={[s.block, { borderColor: colors.line }]}>
-      <View style={s.top}>
-        <Text style={[s.name, { color: colors.fg }]} numberOfLines={1}>
-          {name}
-        </Text>
-        <IconButton icon="↑" label={`Move ${name} up`} disabled={first} onPress={() => onMove(-1)} />
-        <IconButton icon="↓" label={`Move ${name} down`} disabled={last} onPress={() => onMove(1)} />
-        <IconButton icon="✕" label={`Remove ${name}`} onPress={onRemove} />
-      </View>
-
+    <View style={s.block}>
       <View style={s.row}>
         <Text style={[s.num, { color: colors.muted }]}>Set</Text>
         <Text style={head}>Reps</Text>
@@ -55,12 +36,10 @@ export function ExerciseBlock({ exercise, first, last, onChange, onMove, onRemov
 }
 
 const s = StyleSheet.create({
-  block: { gap: 6, paddingVertical: 10, borderTopWidth: 1.5 },
-  top: { flexDirection: "row", alignItems: "center", gap: 6 },
-  name: { flex: 1, fontFamily: fonts.bodyBold, fontSize: 16 },
+  block: { gap: 8 },
   row: { flexDirection: "row", alignItems: "center", gap: 6 },
   num: { width: 30, fontFamily: fonts.mono, fontSize: 11, letterSpacing: 0.5, textTransform: "uppercase", textAlign: "center" },
   col: { flex: 1, fontFamily: fonts.mono, fontSize: 11, letterSpacing: 0.5, textTransform: "uppercase", textAlign: "center" },
   spacer: { width: 34 },
-  add: { fontFamily: fonts.bodySemi, fontSize: 14, paddingVertical: 4, paddingLeft: 36 },
+  add: { fontFamily: fonts.bodySemi, fontSize: 16, paddingVertical: 8, paddingLeft: 36 },
 });

@@ -1,7 +1,6 @@
-import { newPlan, WEEKDAYS, type Plan } from "@barpath/core";
-import { randomUUID } from "expo-crypto";
+import { WEEKDAYS, type Plan } from "@barpath/core";
 import { Pressable, StyleSheet, View } from "react-native";
-import { savePlan, usePlans } from "../lib/plans";
+import { usePlans } from "../lib/plans";
 import { useTheme } from "../theme/useTheme";
 import { Badge, Empty, Eyebrow } from "../ui/Bits";
 import { Button } from "../ui/Button";
@@ -11,15 +10,10 @@ import { Body, H2, Label, Title } from "../ui/Type";
 const days = (p: Plan) => (p.trainingDays.length ? p.trainingDays.map((d) => WEEKDAYS[d - 1]).join(" ") : "Any day");
 
 /** Your plans, the active one first. */
-export function Plans({ onOpen }: { onOpen: (id: string) => void }) {
+export function Plans({ onOpen, onNew }: { onOpen: (id: string) => void; onNew: () => void }) {
   const { colors } = useTheme();
   const plans = [...usePlans()].sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name));
 
-  function create() {
-    const plan = newPlan(randomUUID(), randomUUID(), new Date().toISOString());
-    savePlan({ ...plan, active: plans.length === 0 });
-    onOpen(plan.id);
-  }
 
   return (
     <Screen>
@@ -56,7 +50,7 @@ export function Plans({ onOpen }: { onOpen: (id: string) => void }) {
         </View>
       )}
 
-      <Button variant="primary" label="New plan" onPress={create} />
+      <Button variant="primary" label="New plan" onPress={onNew} />
     </Screen>
   );
 }

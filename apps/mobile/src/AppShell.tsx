@@ -4,7 +4,8 @@ import { BackHandler, View } from "react-native";
 import { useProfile } from "./hooks/useProfile";
 import { activeWorkout, useWorkouts } from "./lib/workouts";
 import { History } from "./screens/History";
-import { PlanEditor } from "./screens/PlanEditor";
+import { NewPlan } from "./screens/NewPlan";
+import { PlanFlow, planRouteUp, type PlanRoute } from "./screens/PlanFlow";
 import { Plans } from "./screens/Plans";
 import { Profile } from "./screens/Profile";
 import { Records } from "./screens/Records";
@@ -13,7 +14,7 @@ import { WorkoutScreen } from "./screens/WorkoutScreen";
 import { Header } from "./ui/Header";
 import { TabBar, type Tab } from "./ui/TabBar";
 
-type Page = "today" | "records" | "history" | "profile" | "workout" | "plans" | "plan";
+type Page = "today" | "records" | "history" | "profile" | "workout" | "plans" | "newPlan" | "plan";
 
 const TABS: Tab<Page>[] = [
   { key: "today", label: "Today" },
@@ -22,31 +23,33 @@ const TABS: Tab<Page>[] = [
 ];
 
 /** The tab a page lives under; Profile and the plan screens have none. */
-const tabFor = (p: Page): Page | null => (p === "profile" || p === "plans" || p === "plan" ? null : p);
+const tabFor = (p: Page): Page | null => (p === "profile" || p === "plans" || p === "newPlan" || p === "plan" ? null : p);
 
 /**
- * Signed-in app: header, the current page, bottom nav. Android back returns to Today (a plan
- * goes back to the plan list). The workout screen hides the nav to leave room for the keypad.
+ * Signed-in app: header, the current page, bottom nav. Android back returns to Today; inside
+ * a plan it goes up one page at a time. The workout screen hides the nav to leave room for the keypad.
  */
 export function AppShell({ user }: { user: User }) {
   const [page, setPage] = useState<Page>("today");
   const [focus, setFocus] = useState<string | null>(null);
-  const [planId, setPlanId] = useState<string | null>(null);
+  const [planRoute, setPlanRoute] = useState<PlanRoute | null>(null);
   const { profile, update, error } = useProfile(user.id);
   const workout = activeWorkout(useWorkouts());
 
   useEffect(() => {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
       if (page === "today") return false;
-      setPage(page === "plan" ? "plans" : "today");
+      const up = page === "plan" && planRoute ? planRouteUp(planRoute) : null;
+      if (up) setPlanRoute(up);
+      else setPage(page === "plan" || page === "newPlan" ? "plans" : "today");
       return true;
     });
     return () => sub.remove();
-  }, [page]);
+  }, [page, planRoute]);
 
   const meta = user.user_metadata as { full_name?: string; avatar_url?: string };
   const openPlan = (id: string) => {
-    setPlanId(id);
+    setPlanRoute({ planId: id });
     setPage("plan");
   };
   const openLift = (id: string) => {
@@ -72,9 +75,11 @@ export function AppShell({ user }: { user: User }) {
         ) : page === "history" ? (
           <History scale={profile.effort_scale} />
         ) : page === "plans" ? (
-          <Plans onOpen={openPlan} />
-        ) : page === "plan" && planId ? (
-          <PlanEditor planId={planId} onDone={() => setPage("plans")} />
+          <Plans onOpen={openPlan} onNew={() => setPage("newPlan")} />
+        ) : page === "newPlan" ? (
+          <NewPlan onCreated={openPlan} />
+        ) : page === "plan" && planRoute ? (
+          <PlanFlow route={planRoute} onRoute={setPlanRoute} onExit={() => setPage("plans")} />
         ) : page === "profile" ? (
           <Profile email={user.email} profile={profile} error={error} onUpdate={(p) => void update(p)} onPlans={() => setPage("plans")} />
         ) : (
