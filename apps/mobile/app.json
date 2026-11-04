@@ -46,7 +46,10 @@
             "../../node_modules/@expo-google-fonts/caveat/700Bold/Caveat_700Bold.ttf"
           ]
         }
-      ]
+      ],
+      "./plugins/withUploadSigning",
+      "@react-native-google-signin/google-signin",
+      "expo-sqlite"
     ]
   }
 }
