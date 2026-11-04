@@ -3,3 +3,7 @@ export * from "./plates";
 export * from "./pr";
 export * from "./theme";
 export * from "./sync";
+export * from "./exercises";
+export * from "./format";
+export * from "./profile";
+export * from "./progress";
