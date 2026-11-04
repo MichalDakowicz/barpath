@@ -14,6 +14,8 @@ export interface PlanSet {
 export interface PlanExercise {
   exerciseId: string;
   sets: PlanSet[];
+  /** Rest after each set, in seconds; omitted: the exercise's default. */
+  rest?: number;
 }
 
 export interface PlanSession {

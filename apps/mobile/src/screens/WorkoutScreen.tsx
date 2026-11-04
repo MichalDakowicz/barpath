@@ -2,6 +2,7 @@ import { EXERCISES, normalNumber, type EffortScale, type Workout } from "@barpat
 import { useRef, useState } from "react";
 import { Alert, Pressable, StyleSheet, Text, useWindowDimensions, View, type GestureResponderEvent, type ScrollViewInstance } from "react-native";
 import { useWorkoutSession } from "../hooks/useWorkoutSession";
+import { adjustRestTimer, stopRestTimer, useRestTimer } from "../lib/restTimer";
 import type { Field } from "../hooks/useWorkoutRows";
 import { fonts } from "../theme/fonts";
 import { useTheme } from "../theme/useTheme";
@@ -10,6 +11,7 @@ import { AddButton } from "../ui/AddButton";
 import { Chip } from "../ui/Chip";
 import { Keypad } from "../ui/Keypad";
 import { PrToast } from "../ui/PrToast";
+import { REST_BAR_HEIGHT, RestBar } from "../ui/RestBar";
 import { Screen } from "../ui/Screen";
 import { SetKindSheet } from "../ui/SetKindSheet";
 import { Title } from "../ui/Type";
@@ -23,6 +25,7 @@ export function WorkoutScreen({ workout, bar, scale, onDone }: { workout: Workou
   const { colors } = useTheme();
   const { height } = useWindowDimensions();
   const w = useWorkoutSession(workout, bar, scale);
+  const rest = useRestTimer();
   const [picking, setPicking] = useState(false);
   const [typing, setTyping] = useState<{ block: number; row: number } | null>(null);
   const scroll = useRef<ScrollViewInstance>(null);
@@ -127,7 +130,9 @@ export function WorkoutScreen({ workout, bar, scale, onDone }: { workout: Workou
         onClose={() => setTyping(null)}
       />
 
-      <PrToast prs={w.newPrs} onDone={w.dismissPrs} />
+      <PrToast prs={w.newPrs} bottom={20 + (rest.timer || rest.done ? REST_BAR_HEIGHT : 0)} onDone={w.dismissPrs} />
+
+      <RestBar timer={rest.timer} left={rest.left} done={rest.done} onAdjust={adjustRestTimer} onSkip={stopRestTimer} />
 
       {f && fb && (
         <Keypad

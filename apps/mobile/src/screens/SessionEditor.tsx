@@ -1,4 +1,4 @@
-import { exerciseById, move, previousLabels, removeExercise, removeSession, updateExercise, updateSession, type PlanSession } from "@barpath/core";
+import { exerciseById, move, previousLabels, removeExercise, removeSession, restFor, updateExercise, updateSession, type PlanSession } from "@barpath/core";
 import { Alert, StyleSheet, Text, TextInput, View } from "react-native";
 import { savePlan, usePlans } from "../lib/plans";
 import { useSets } from "../lib/sets";
@@ -8,6 +8,7 @@ import { AddButton } from "../ui/AddButton";
 import { Empty, Eyebrow } from "../ui/Bits";
 import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
+import { RestStepper } from "../ui/RestStepper";
 import { Screen } from "../ui/Screen";
 import { SetTable } from "../ui/SetTable";
 import { Body } from "../ui/Type";
@@ -73,6 +74,7 @@ export function SessionEditor({ planId, sessionId, onAddExercise, onDone }: Sess
                     onPress={() => confirm("Remove exercise?", `${name} and its sets.`, "Remove", () => save(removeExercise(session, i)))}
                   />
                 </View>
+                <RestStepper name={name} seconds={restFor(e)} onChange={(rest) => save(updateExercise(session, i, (x) => ({ ...x, rest })))} />
                 <SetTable exercise={e} previous={previousLabels(sets, e.exerciseId)} onChange={(next) => save(updateExercise(session, i, () => next))} />
               </View>
             );

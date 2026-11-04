@@ -7,16 +7,18 @@ export interface Exercise {
   /** Word that goes on the sticker in "Time to squat." */
   short: string;
   accent: Accent;
+  /** Default rest after a set, in seconds. */
+  rest: number;
 }
 
 /** Starter list until free-exercise-db is seeded into Postgres. */
 export const EXERCISES: Exercise[] = [
-  { id: "squat", name: "Back squat", short: "squat", accent: "red" },
-  { id: "bench", name: "Bench press", short: "bench", accent: "blue" },
-  { id: "deadlift", name: "Deadlift", short: "deadlift", accent: "yellow" },
-  { id: "ohp", name: "Overhead press", short: "press", accent: "green" },
-  { id: "row", name: "Barbell row", short: "row", accent: "orange" },
-  { id: "pullup", name: "Weighted pull-up", short: "pull-ups", accent: "pink" },
+  { id: "squat", name: "Back squat", short: "squat", accent: "red", rest: 180 },
+  { id: "bench", name: "Bench press", short: "bench", accent: "blue", rest: 180 },
+  { id: "deadlift", name: "Deadlift", short: "deadlift", accent: "yellow", rest: 180 },
+  { id: "ohp", name: "Overhead press", short: "press", accent: "green", rest: 150 },
+  { id: "row", name: "Barbell row", short: "row", accent: "orange", rest: 120 },
+  { id: "pullup", name: "Weighted pull-up", short: "pull-ups", accent: "pink", rest: 120 },
 ];
 
 export const exerciseById = (id: string) => EXERCISES.find((e) => e.id === id);

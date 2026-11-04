@@ -163,8 +163,8 @@ and tests pass.
   mobile Google sign-in, mobile local database + sync, mobile Today/Records/History/Profile,
   mobile single-lift set screen, plans schema + scheduling in core,
   mobile and web plan builders, whole-workout logging with keypad, RPE/RIR setting, set types,
-  live PR badge.
-  Next: rest timer.
+  live PR badge, rest timer.
+  Next: plate math on the set screen.
 
 ## When unsure
 

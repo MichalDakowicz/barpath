@@ -1,6 +1,7 @@
-import { addExercise, addSet as addPlanSet, kg, removeExercise, removeSet as removePlanSet, rirToRpe, updateExercise, type EffortScale, type SetDraft, type SetKind, type Workout } from "@barpath/core";
+import { addExercise, addSet as addPlanSet, kg, removeExercise, removeSet as removePlanSet, restFor, rirToRpe, updateExercise, type EffortScale, type SetDraft, type SetKind, type Workout } from "@barpath/core";
 import { useState } from "react";
 import type { KeypadKey } from "../ui/Keypad";
+import { startRestTimer, stopRestTimer } from "../lib/restTimer";
 import { addSet, removeSet, updateSet } from "../lib/sets";
 import { finishWorkout, saveWorkout } from "../lib/workouts";
 import { fromShown, rowKey, toShown, useWorkoutRows, type Block, type Field, type Overrides } from "./useWorkoutRows";
@@ -98,6 +99,7 @@ export function useWorkoutSession(workout: Workout, bar: number, scale: EffortSc
       ...(kind && kind !== "normal" ? { kind } : {}),
     });
     setFresh(stored.id);
+    void startRestTimer(b.exerciseId, restFor(workout.exercises[b.index]!));
     setFocus(null);
     setBuffer(null);
   }
@@ -131,7 +133,9 @@ export function useWorkoutSession(workout: Workout, bar: number, scale: EffortSc
     log,
     undo: (b: Block) => {
       const last = b.rows[b.done - 1]?.set;
-      if (last) removeSet(last.id);
+      if (!last) return;
+      removeSet(last.id);
+      stopRestTimer();
     },
     addRow: (b: Block) => saveWorkout(updateExercise(workout, b.index, addPlanSet)),
     /** Change a set's type: the logged set itself, or the row still to log. */
@@ -155,6 +159,9 @@ export function useWorkoutSession(workout: Workout, bar: number, scale: EffortSc
       setFocus(null);
       saveWorkout(removeExercise(workout, b.index));
     },
-    finish: () => finishWorkout(workout, setCount),
+    finish: () => {
+      stopRestTimer();
+      finishWorkout(workout, setCount);
+    },
   };
 }

@@ -9,11 +9,13 @@ const SHOW_MS = 4500;
 interface PrToastProps {
   /** The set just logged and the records it beat; null hides the toast. */
   prs: { id: string; name: string; set: StoredSet; prs: PrHit[] } | null;
+  /** Distance from the bottom of the screen, to sit above the rest bar. */
+  bottom: number;
   onDone: () => void;
 }
 
 /** Yellow card that pops up from the bottom when a logged set beats a record. Tap to close. */
-export function PrToast({ prs, onDone }: PrToastProps) {
+export function PrToast({ prs, bottom, onDone }: PrToastProps) {
   const pop = useRef(new Animated.Value(0)).current;
   const id = prs?.id;
 
@@ -33,7 +35,7 @@ export function PrToast({ prs, onDone }: PrToastProps) {
   ];
 
   return (
-    <Animated.View accessibilityLiveRegion="polite" style={[s.wrap, { transform }]}>
+    <Animated.View accessibilityLiveRegion="polite" style={[s.wrap, { bottom, transform }]}>
       <Pressable accessibilityRole="button" accessibilityLabel={`New record: ${prs.prs.map(prText).join(", ")}. Close`} onPress={onDone} style={s.card}>
         <Sticker accent="orange" style={s.sticker}>
           PR!
@@ -54,7 +56,7 @@ export function PrToast({ prs, onDone }: PrToastProps) {
 }
 
 const s = StyleSheet.create({
-  wrap: { position: "absolute", left: 16, right: 16, bottom: 20 },
+  wrap: { position: "absolute", left: 16, right: 16 },
   card: {
     flexDirection: "row",
     alignItems: "center",
