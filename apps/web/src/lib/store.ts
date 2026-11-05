@@ -186,8 +186,13 @@ export function updateSet(set: StoredSet) {
 }
 
 export function removeSet(id: string) {
-  commit(sets.filter((s) => s.id !== id));
-  enqueue({ kind: "delete", id });
+  removeSets([id]);
+}
+
+export function removeSets(ids: readonly string[]) {
+  const gone = new Set(ids);
+  commit(sets.filter((s) => !gone.has(s.id)));
+  for (const id of ids) enqueue({ kind: "delete", id });
 }
 
 /** Local mode only: wipe the browser copy. Signed-in data is managed per set. */

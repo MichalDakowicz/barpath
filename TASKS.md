@@ -52,7 +52,7 @@ Tags: `[mobile]` `[web]` `[core]` (shared logic) `[db]` (Supabase) `[coach]` (LL
 - [ ] `[mobile]` Gym templates (commercial, home barbell, dumbbells only, calisthenics), then edit
 - [ ] `[web]` Manage gyms and equipment
 - [ ] `[db]` `exercise_pref` (like / dislike / avoid); `[web]` + `[mobile]` UI for it
-- [ ] `[web]` Edit a logged set (not just delete); bulk delete per day (PR rows on Records and the PR feed can already be edited and deleted)
+- [x] `[web]` Edit a logged set (not just delete); bulk delete per day
 - [ ] `[web]` Production hosting + domain, then add the prod origin to OAuth and the Supabase `SITE_URL`
 - [ ] Full export / import (JSON with everything, no LLM keys) + CSV export of sets
 - [ ] Import from Strong / Hevy CSV, LiftLog, wger (map exercise names, confirm uncertain matches)
