@@ -1,4 +1,4 @@
-import { brights, ink, setName, type EffortScale, type PlateStock } from "@barpath/core";
+import { brights, ink, kg, setName, type EffortScale, type PlateStock } from "@barpath/core";
 import { Pressable, StyleSheet, Text, View, type GestureResponderEvent } from "react-native";
 import type { Block, Field } from "../hooks/useWorkoutRows";
 import { fonts } from "../theme/fonts";
@@ -17,6 +17,8 @@ interface WorkoutExerciseProps {
   onFocus: (row: number, field: Field, e: GestureResponderEvent) => void;
   onLog: () => void;
   onUndo: () => void;
+  /** Tap on the load suggestion tile. */
+  onHint: () => void;
   onAddRow: () => void;
   onRemove: () => void;
   /** Tap on the set column: opens the set type sheet. */
@@ -56,7 +58,7 @@ function Cell({ label, value, on, done, wide, onPress }: CellProps) {
 
 /** One exercise in a workout: set / previous / kg / reps / effort / ✓, one compact row per set. */
 export function WorkoutExercise(props: WorkoutExerciseProps) {
-  const { block, scale, focused, display, onFocus, onLog, onUndo, onAddRow, onRemove, onSetType, load, note, onWarmups, onPeek } = props;
+  const { block, scale, focused, display, onFocus, onLog, onUndo, onHint, onAddRow, onRemove, onSetType, load, note, onWarmups, onPeek } = props;
   const { colors } = useTheme();
   const head = [s.head, { color: colors.muted }];
   // Plates for the row being edited, else the next one to lift.
@@ -78,6 +80,13 @@ export function WorkoutExercise(props: WorkoutExerciseProps) {
         </Pressable>
         {block.done === 0 && <IconButton icon="✕" label={`Remove ${block.name}`} onPress={onRemove} />}
       </View>
+
+      {block.hint && (
+        <Pressable accessibilityRole="button" accessibilityLabel={`Use ${block.hint.weight} kilograms`} onPress={onHint} style={[s.hint, { borderColor: colors.edge, backgroundColor: colors.tint }]}>
+          <Text style={[s.hintText, { color: colors.fg }]}>{block.hint.text}</Text>
+          <Text style={[s.hintUse, { color: brights.orange }]}>USE {kg(block.hint.weight)} KG</Text>
+        </Pressable>
+      )}
 
       <View style={s.row}>
         <Text style={[...head, s.n]}>Set</Text>
@@ -166,6 +175,9 @@ const s = StyleSheet.create({
   nameBox: { flex: 1, gap: 2 },
   name: { fontFamily: fonts.display, fontSize: 24, textTransform: "uppercase" },
   note: { fontFamily: fonts.body, fontSize: 13 },
+  hint: { gap: 4, borderWidth: 2, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, marginVertical: 4 },
+  hintText: { fontFamily: fonts.body, fontSize: 14, lineHeight: 19 },
+  hintUse: { fontFamily: fonts.mono, fontSize: 12, letterSpacing: 0.6 },
   actions: { flexDirection: "row", gap: 16 },
   row: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 4 },
   setRow: { minHeight: 46, borderRadius: 10 },

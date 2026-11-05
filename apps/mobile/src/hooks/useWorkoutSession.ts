@@ -31,7 +31,7 @@ export function useWorkoutSession(workout: Workout, bar: number, scale: EffortSc
   const [fresh, setFresh] = useState<string | null>(null);
   // Digits typed since the field got focus; null until the first key, which replaces the value.
   const [buffer, setBuffer] = useState<string | null>(null);
-  const blocks = useWorkoutRows(workout, bar, overrides);
+  const blocks = useWorkoutRows(workout, bar, overrides, plates, scale);
   // Sets actually done; skipped rows are logged but don't count.
   const setCount = blocks.reduce((n, b) => n + b.rows.filter((r) => r.set && !r.set.skipped).length, 0);
   const plannedCount = blocks.reduce((n, b) => n + b.rows.length, 0);
@@ -151,6 +151,19 @@ export function useWorkoutSession(workout: Workout, bar: number, scale: EffortSc
       if (!last) return;
       removeSet(last.id);
       stopRestTimer();
+    },
+    /** Put a suggested weight on every work row not logged yet, from the hint's row on. */
+    applyHint: (b: Block) => {
+      const hint = b.hint;
+      if (!hint) return;
+      setOverrides((o) => {
+        const next = { ...o };
+        for (const r of b.rows) {
+          if (r.index < hint.fromRow || r.set || r.draft.kind === "warmup") continue;
+          next[rowKey(b.index, r.index)] = { ...next[rowKey(b.index, r.index)], weight: hint.weight };
+        }
+        return next;
+      });
     },
     addRow: (b: Block) => saveWorkout(updateExercise(workout, b.index, addPlanSet)),
     /** Change a set's type: the logged set itself, or the row still to log. */

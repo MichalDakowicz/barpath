@@ -97,8 +97,8 @@ Tags: `[mobile]` `[web]` `[core]` (shared logic) `[db]` (Supabase) `[coach]` (LL
 ### Plans
 - [ ] `[db]` `plan` → `block` → `plan_session` (prescription jsonb)
 - [x] `[coach]` Plan generator for the Strength / Size / Hybrid modes (`core/coach/generate.ts`: 2–6 day splits, exercises by slot from the active gym and preferences, main-lift loads from e1RM rounded to plates; coach tool `generate_plan` proposes it as a new plan card, undo restores the previous active plan). Weeks and blocks come with the block schema below
-- [x] `[core]` Session-to-session loads (RPE table: ≤6.5 → +5%, 7–7.5 → +2.5%, 8 → per plan, 8.5–9 → same weight, ≥9.5 → −5%): `nextLoad` in `core/progression.ts`, rounded to the plates; not yet suggested in the workout or plan screens
-- [x] `[core]` Live correction within a session (`liveAdjustment`, `applyAdjustment`; offline, no LLM) and the 3-session trend rule (`planTrend`); the workout screen does not show the hint yet
+- [x] `[core]` Session-to-session loads (RPE table: ≤6.5 → +5%, 7–7.5 → +2.5%, 8 → per plan, 8.5–9 → same weight, ≥9.5 → −5%): `nextLoad` in `core/progression.ts`, rounded to the plates; suggested in the workout screen before the first set (tile above the sets: "Last time 100 × 5 at RPE 6: up 5% → 105 kg", tap to use)
+- [x] `[core]` Live correction within a session (`liveAdjustment`, `applyAdjustment`; offline, no LLM) and the 3-session trend rule (`planTrend`); shown in the workout after each set that felt much easier or harder than the plan's RIR (`core/hints.ts`; tile, tap to apply; checked on the phone for the before-first-set tile, the after-set tile is covered by tests only)
 - [ ] `[core]` Strength blocks: accumulation → deload → intensification → realization → test → deload
 - [x] `[core]` + `[web]` + `[mobile]` "Try a PR?" on Records: verdict from manual sleep hours / sleep score and rest since the lift, max-day attempts with plates, when-to-try guide (from Brief)
 - [ ] `[core]` Max day: opener 90–92%, second 97–100%, third (the PR attempt) only if the second was RPE ≤ 8.5; adjust after the warm-ups (static plan done; live adjustment after warm-ups still open)

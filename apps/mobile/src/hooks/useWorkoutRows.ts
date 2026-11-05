@@ -1,4 +1,4 @@
-import { exerciseById, kg, prefillRow, previousSets, prsOf, setLabels, type EffortScale, type PrHit, type SetDraft, type StoredSet, type Workout } from "@barpath/core";
+import { exerciseById, kg, liveHint, prefillRow, previousSets, prsOf, setLabels, startHint, type EffortScale, type LoadHint, type PlateStock, type PrHit, type SetDraft, type StoredSet, type Workout } from "@barpath/core";
 import { useSets } from "../lib/sets";
 
 export type Field = "weight" | "reps" | "effort";
@@ -25,6 +25,8 @@ export interface Block {
   barbell: boolean;
   /** Sets logged so far; only the next row can be logged and only the last one undone. */
   done: number;
+  /** A suggested weight for the rows from `fromRow` on, to accept with a tap. */
+  hint: (LoadHint & { fromRow: number }) | null;
 }
 
 export type Overrides = Record<string, Partial<SetDraft>>;
@@ -35,7 +37,7 @@ export const toShown = (rir: number, scale: EffortScale) => (scale === "rir" ? r
 export const fromShown = (v: number, scale: EffortScale) => (scale === "rir" ? v : 10 - v);
 
 /** Set rows for every exercise in the workout: logged sets first, then prefilled ones. */
-export function useWorkoutRows(workout: Workout, bar: number, overrides: Overrides): Block[] {
+export function useWorkoutRows(workout: Workout, bar: number, overrides: Overrides, plates: PlateStock[], scale: EffortScale): Block[] {
   const sets = useSets();
   return workout.exercises.map((e, bi) => {
     const logged = sets.filter((s) => s.workoutId === workout.id && s.exerciseId === e.exerciseId);
@@ -58,6 +60,16 @@ export function useWorkoutRows(workout: Workout, bar: number, overrides: Overrid
     }
     const labels = setLabels(rows.map((x) => x.draft));
     const ex = exerciseById(e.exerciseId);
-    return { index: bi, exerciseId: e.exerciseId, name: ex?.name ?? e.exerciseId, barbell: ex?.barbell ?? false, rows, labels, done: logged.length };
+    const barbell = ex?.barbell ?? false;
+    const ctx = { scale, ...(barbell && { bar, plates }) };
+    let hint: Block["hint"] = null;
+    const next = rows[logged.length];
+    if (next && !next.set && next.draft.kind !== "warmup") {
+      const last = logged.at(-1);
+      // Before the first work set: from the last session, unless the plan fixed the weight.
+      const found = last ? (last.skipped ? null : liveHint(last, e.sets[logged.length - 1]?.rir, next.draft.weight, ctx)) : e.sets[next.index]?.weight === undefined ? startHint(previous, next.draft.weight, ctx) : null;
+      if (found) hint = { ...found, fromRow: next.index };
+    }
+    return { index: bi, exerciseId: e.exerciseId, name: ex?.name ?? e.exerciseId, barbell, rows, labels, done: logged.length, hint };
   });
 }
