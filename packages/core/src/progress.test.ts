@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { byDay, bySet, daysAgo, e1rmSeries, nextLift, prsOf, prText, prTimeline, summarize, when, type LoggedSet } from "./index";
+import { byDay, bySet, daySummary, daysAgo, e1rmSeries, nextLift, prsOf, prText, prTimeline, summarize, when, type LoggedSet } from "./index";
 
 // Sets done in a workout: the first one at a rep count has nothing to beat.
 const s = (exerciseId: string, at: string, weight: number, reps = 5): LoggedSet => ({ exerciseId, weight, reps, at, workoutId: "w" });
@@ -83,5 +83,17 @@ describe("bySet", () => {
     const groups = bySet(prTimeline([own]).reverse());
     expect(groups).toHaveLength(1);
     expect(groups[0]!.hits.map((h) => h.kind)).toEqual(["1rm", "e1rm"]);
+  });
+});
+
+describe("daySummary", () => {
+  it("counts done sets and work volume, and notes skipped ones", () => {
+    const at = "2026-11-05T10:00:00Z";
+    const day: LoggedSet[] = [
+      { exerciseId: "squat", weight: 60, reps: 5, at, kind: "warmup" },
+      { exerciseId: "squat", weight: 100, reps: 5, at },
+      { exerciseId: "squat", weight: 100, reps: 5, at, skipped: true },
+    ];
+    expect(daySummary(day)).toBe("2 sets · 500 kg · 1 skipped");
   });
 });

@@ -100,3 +100,13 @@ export function bySet<S extends LoggedSet>(events: readonly PrEvent<S>[]): PrGro
   for (const g of out) g.hits.sort((a, b) => Number(a.kind === "e1rm") - Number(b.kind === "e1rm"));
   return out;
 }
+
+/** Tonnage of the work sets: warm-ups, cool-downs and skipped sets don't count. */
+export const volumeOf = (sets: readonly LoggedSet[]) => sets.reduce((t, s) => (isWorkSet(s) ? t + s.weight * s.reps : t), 0);
+
+/** "5 sets · 2,350 kg", plus how many were skipped. */
+export function daySummary(sets: readonly LoggedSet[]): string {
+  const skipped = sets.filter((s) => s.skipped).length;
+  const done = sets.length - skipped;
+  return `${done} set${done === 1 ? "" : "s"} · ${kg(volumeOf(sets))} kg${skipped ? ` · ${skipped} skipped` : ""}`;
+}

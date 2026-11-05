@@ -12,11 +12,13 @@ interface SetKindSheetProps {
   onPick: (kind: SetKind) => void;
   /** Omit to hide "Remove set" (a set already logged is undone with its ✓ instead). */
   onRemove?: () => void;
+  /** Shown for the next set to log: save it as skipped. */
+  onSkip?: () => void;
   onClose: () => void;
 }
 
 /** Bottom sheet from the set column: warm-up, normal, failure, drop, cool-down, or remove. */
-export function SetKindSheet({ kind, number, onPick, onRemove, onClose }: SetKindSheetProps) {
+export function SetKindSheet({ kind, number, onPick, onRemove, onSkip, onClose }: SetKindSheetProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const current = kind === null ? null : setKindInfo(kind).kind;
@@ -38,6 +40,12 @@ export function SetKindSheet({ kind, number, onPick, onRemove, onClose }: SetKin
             <Text style={[s.name, { color: colors.fg }]}>{k.name}</Text>
           </Pressable>
         ))}
+        {onSkip && (
+          <Pressable accessibilityRole="button" onPress={onSkip} style={s.row}>
+            <Text style={[s.letter, { color: colors.muted }]}>–</Text>
+            <Text style={[s.name, { color: colors.fg }]}>Skip set</Text>
+          </Pressable>
+        )}
         {onRemove && (
           <Pressable accessibilityRole="button" onPress={onRemove} style={s.row}>
             <Text style={[s.letter, { color: brights.red }]}>✕</Text>

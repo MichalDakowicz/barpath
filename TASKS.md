@@ -46,7 +46,7 @@ Tags: `[mobile]` `[web]` `[core]` (shared logic) `[db]` (Supabase) `[coach]` (LL
 
 ### Data
 - [x] `[db]` Seed exercises from free-exercise-db (876 exercises); add our own `movement_pattern`, `is_compound` and an optional `exercisedb_id` for animations; library cached in both apps with search in Log a PR, plan builders and the workout screen
-- [ ] `[db]` `workout_set` gets target vs. actual columns (`target_weight/reps/rir`, `skipped`)
+- [x] `[db]` `workout_set` gets target vs. actual columns (`target_weight/reps/rir`, `skipped`); the phone saves the plan's target per set, "Skip set" in the set sheet, unlogged planned sets saved as skipped on finish; History shows target vs. actual
 - [ ] `[db]` `pr` table, or a materialized PR history if computing it on the client gets slow
 - [ ] `[db]` Gym + equipment: `gym`, `gym_item` (bar, plates with counts, microplates, dumbbell range and step, machine stack step)
 - [ ] `[mobile]` Gym templates (commercial, home barbell, dumbbells only, calisthenics), then edit

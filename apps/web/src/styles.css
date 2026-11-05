@@ -1435,3 +1435,8 @@ td.hot {
   flex-direction: column;
   gap: 12px;
 }
+
+.sets .w.skipped {
+  color: var(--muted);
+  text-decoration: line-through;
+}

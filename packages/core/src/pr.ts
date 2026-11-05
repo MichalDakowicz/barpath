@@ -17,6 +17,16 @@ export interface LoggedSet {
   videoUrl?: string;
   /** Plates loaded per side, heaviest first. */
   plates?: number[];
+  /** What the plan asked for, when logged in a workout. */
+  target?: SetTarget;
+  /** Planned but not done: logged with the planned numbers, kept out of records and volume. */
+  skipped?: boolean;
+}
+
+export interface SetTarget {
+  weight?: number;
+  reps?: number;
+  rir?: number;
 }
 
 export type PrKind = "1rm" | "e1rm" | "rep";
