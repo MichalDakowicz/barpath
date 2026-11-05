@@ -114,7 +114,7 @@ export function App() {
         ) : page === "plans" ? (
           <Plans planId={param} sessionId={sub} />
         ) : page === "history" ? (
-          <History scale={profile.effort_scale} />
+          <History profile={profile} />
         ) : page === "profile" ? (
           <Profile
             session={session}

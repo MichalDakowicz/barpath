@@ -1,13 +1,15 @@
-import { byDay, dayLabel, effortText, exerciseById, setKindInfo, kg, PR_LABEL, prTimeline, timeLabel, type EffortScale } from "@barpath/core";
+import { byDay, dayLabel, effortText, exerciseById, setKindInfo, kg, PR_LABEL, prTimeline, timeLabel, type Profile } from "@barpath/core";
 import { useMemo, useState } from "react";
-import { removeSet, useSets, type StoredSet } from "../lib/store";
+import { removeSet, removeSets, useSets, type StoredSet } from "../lib/store";
+import { LogPr } from "../ui/LogPr";
 
 const PAGE = 14;
 
-
-export function History({ scale }: { scale: EffortScale }) {
+export function History({ profile }: { profile: Profile }) {
   const sets = useSets();
+  const scale = profile.effort_scale;
   const [shown, setShown] = useState(PAGE);
+  const [editing, setEditing] = useState<StoredSet | null>(null);
   const prsBySet = useMemo(() => {
     const m = new Map<string, string[]>();
     for (const p of prTimeline(sets)) {
@@ -25,6 +27,15 @@ export function History({ scale }: { scale: EffortScale }) {
     if (window.confirm(`Delete ${name} ${kg(s.weight)} kg × ${s.reps}? This can't be undone.`)) removeSet(s.id);
   }
 
+  function delDay(day: string, daySets: StoredSet[]) {
+    if (window.confirm(`Delete all ${daySets.length} sets from ${dayLabel(day)}? This can't be undone.`)) removeSets(daySets.map((s) => s.id));
+  }
+
+  function edit(s: StoredSet) {
+    setEditing(s);
+    window.scrollTo(0, 0);
+  }
+
   return (
     <>
       <header className="page-head">
@@ -37,6 +48,8 @@ export function History({ scale }: { scale: EffortScale }) {
           <h1 className="title">Every set you've logged</h1>
         </div>
       </header>
+
+      {editing && <LogPr key={editing.id} lift={editing.exerciseId} profile={profile} editing={editing} onSaved={() => {}} onClose={() => setEditing(null)} />}
 
       {list.length === 0 ? (
         <section className="empty">
@@ -53,8 +66,11 @@ export function History({ scale }: { scale: EffortScale }) {
             <section key={day} className="section" aria-label={day}>
               <div className="section-head">
                 <h2 className="h2">{dayLabel(day)}</h2>
-                <span>
+                <span className="day-meta">
                   {ordered.length} sets · {kg(volume)} kg
+                  <button type="button" className="link-btn" onClick={() => delDay(day, ordered)}>
+                    Delete day
+                  </button>
                 </span>
               </div>
               <ol className="sets">
@@ -79,6 +95,9 @@ export function History({ scale }: { scale: EffortScale }) {
                             {h}
                           </span>
                         ))}
+                        <button className="icon-btn" type="button" onClick={() => edit(s)} aria-label="Edit set">
+                          ✎
+                        </button>
                         <button className="icon-btn" type="button" onClick={() => del(s)} aria-label="Delete set">
                           ✕
                         </button>
