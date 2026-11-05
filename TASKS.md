@@ -57,7 +57,7 @@ Tags: `[mobile]` `[web]` `[core]` (shared logic) `[db]` (Supabase) `[coach]` (LL
 - [x] Full export / import (JSON with everything, no LLM keys) + CSV export of sets (web, Profile → Your data)
 - [x] Import from Strong / Hevy CSV (map exercise names, confirm uncertain matches; each session becomes a workout)
 - [ ] Import from LiftLog and wger
-- [ ] Account deletion (offer an export first; deletes everything, including the encrypted key)
+- [x] Account deletion (offer an export first; deletes everything, including the encrypted key: `llm_credential` must cascade from `auth.users`)
 
 ### Performance budget (mobile, measured)
 - [ ] Back from background to the set screen < 300 ms

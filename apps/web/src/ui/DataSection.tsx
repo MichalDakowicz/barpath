@@ -109,7 +109,7 @@ export function DataSection({ profile, signedIn, onUpdate }: { profile: Profile;
         )}
         <p className="muted" style={{ margin: 0, fontSize: 14 }}>
           {signedIn
-            ? "The export has your sets, plans, workouts, gyms, exercise preferences, notes and settings. AI keys are never exported."
+            ? "The export has your sets, plans, workouts, gyms, exercise preferences, notes and settings. AI keys are never exported. Deleting your account is under Account."
             : "Sample data adds 8 weeks of made-up sets so you can look around."}
         </p>
       </div>
