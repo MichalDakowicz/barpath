@@ -14,6 +14,7 @@ import { GymView } from "../ui/GymView";
 import { AddButton } from "../ui/AddButton";
 import { Chip } from "../ui/Chip";
 import { Keypad } from "../ui/Keypad";
+import { LiftSearch } from "../ui/LiftSearch";
 import { PrToast } from "../ui/PrToast";
 import { REST_BAR_HEIGHT, RestBar } from "../ui/RestBar";
 import { Screen } from "../ui/Screen";
@@ -140,6 +141,13 @@ export function WorkoutScreen({ workout, bar, plates, scale, onDone }: WorkoutSc
           ))}
 
           {picking ? (
+            <View style={s.adding}>
+            <LiftSearch
+              onPick={(x) => {
+                w.addExercise(x.id);
+                setPicking(false);
+              }}
+            />
             <View style={s.chips}>
               {EXERCISES.map((x) => (
                 <Chip
@@ -152,6 +160,7 @@ export function WorkoutScreen({ workout, bar, plates, scale, onDone }: WorkoutSc
                   }}
                 />
               ))}
+            </View>
             </View>
           ) : (
             <AddButton label="Exercise" onPress={() => setPicking(true)} />
@@ -207,4 +216,5 @@ const s = StyleSheet.create({
   gymHead: { paddingHorizontal: 16 },
   finishText: { fontFamily: fonts.bodyBold, fontSize: 15 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  adding: { gap: 12 },
 });

@@ -1,4 +1,4 @@
-import { bestE1rm, bySet, daysAgo, e1rmSeries, EXERCISES, kg, kgHalf, PR_LABEL, prTimeline, repMaxes, when, type Profile, type StoredSet } from "@barpath/core";
+import { bestE1rm, bySet, daysAgo, e1rmSeries, EXERCISES, kg, liftsIn, kgHalf, PR_LABEL, prTimeline, repMaxes, when, type Profile, type StoredSet } from "@barpath/core";
 import { useRef, useState } from "react";
 import { StyleSheet, View, type ScrollViewInstance } from "react-native";
 import { useSets } from "../lib/sets";
@@ -27,7 +27,7 @@ export function Records({ focus, onFocus, profile }: RecordsProps) {
   const [form, setForm] = useState<"new" | StoredSet | null>(null);
   const page = useRef<ScrollViewInstance>(null);
   const timeline = prTimeline(sets);
-  const logged = EXERCISES.filter((e) => sets.some((s) => s.exerciseId === e.id));
+  const logged = liftsIn(sets);
   const current = logged.find((e) => e.id === focus) ?? logged[0];
 
   // Same slot in both layouts, so the result survives the switch from the empty state.

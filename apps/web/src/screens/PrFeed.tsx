@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { bySet, EXERCISES, filterPrs, PERIODS, PR_LABEL, prTimeline, type Period, type PrKind, type Profile, type StoredSet } from "@barpath/core";
+import { bySet, filterPrs, liftsIn, PERIODS, PR_LABEL, prTimeline, type Period, type PrKind, type Profile, type StoredSet } from "@barpath/core";
 import { useSets } from "../lib/store";
 import { LiftPicker } from "../ui/LiftPicker";
 import { LogPr } from "../ui/LogPr";
@@ -17,7 +17,7 @@ const KINDS: { id: KindFilter; label: string }[] = [
 export function PrFeed({ exercise, profile }: { exercise?: string; profile: Profile }) {
   const sets = useSets();
   const timeline = prTimeline(sets);
-  const lifts = EXERCISES.filter((e) => timeline.some((p) => p.set.exerciseId === e.id));
+  const lifts = liftsIn(timeline.map((p) => p.set));
   const [lift, setLift] = useState(exercise && lifts.some((e) => e.id === exercise) ? exercise : undefined);
   const [kind, setKind] = useState<KindFilter>("any");
   const [period, setPeriod] = useState<Period>("all");

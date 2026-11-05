@@ -3,6 +3,7 @@ import { EXERCISES, exerciseById, kg, loadOf, localDay, prDraft, prEntry, prOutc
 import { addSet, getSets, removeSet, updateSet } from "../lib/store";
 import { DatePicker } from "./DatePicker";
 import { LiftPicker } from "./LiftPicker";
+import { LiftSearch } from "./LiftSearch";
 import { LogPrResult } from "./LogPrResult";
 import { PlateInput } from "./PlateInput";
 
@@ -67,6 +68,7 @@ export function LogPr({ lift, profile, editing, onSaved, onClose }: LogPrProps) 
           {exerciseById(form.exerciseId)?.name}
         </span>
         <LiftPicker lifts={EXERCISES} value={form.exerciseId} onPick={(exerciseId) => set({ exerciseId })} />
+        <LiftSearch label="Other exercise" onPick={(e) => set({ exerciseId: e.id })} />
       </div>
       <div className="log-pr-grid">
         <label>

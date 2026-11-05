@@ -1377,3 +1377,61 @@ td.hot {
   text-decoration: underline;
   cursor: pointer;
 }
+
+/* ---------- exercise search ---------- */
+
+.lift-search {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 480px;
+}
+
+.lift-search .text-input {
+  max-width: none;
+}
+
+.lift-hits {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  border: 1.5px solid var(--edge);
+  border-radius: 12px;
+  background: var(--surface);
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.lift-hits button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  --ko: var(--surface);
+}
+
+.lift-hits button:hover,
+.lift-hits button:focus-visible {
+  background: var(--line);
+}
+
+.lift-hits li.muted {
+  padding: 8px 10px;
+}
+
+.lift-hits .muted {
+  margin-left: auto;
+  font-size: 13px;
+}
+
+.add-exercise {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}

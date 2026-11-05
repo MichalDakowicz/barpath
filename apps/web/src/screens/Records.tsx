@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { bestE1rm, bySet, daysAgo, e1rmSeries, EXERCISES, kg, kgHalf, PERIODS, PR_LABEL, pointsIn, prTimeline, repMaxes, when, type Period, type Profile, type StoredSet } from "@barpath/core";
+import { bestE1rm, bySet, daysAgo, e1rmSeries, EXERCISES, kg, kgHalf, liftsIn, PERIODS, PR_LABEL, pointsIn, prTimeline, repMaxes, when, type Period, type Profile, type StoredSet } from "@barpath/core";
 import { useSets } from "../lib/store";
 import { LiftPicker } from "../ui/LiftPicker";
 import { LogPr } from "../ui/LogPr";
@@ -17,7 +17,7 @@ export function Records({ focus, profile }: { focus?: string; profile: Profile }
   /** "new" logs a PR; a set means editing it. */
   const [form, setForm] = useState<"new" | StoredSet | null>(null);
   const timeline = prTimeline(sets);
-  const logged = EXERCISES.filter((e) => sets.some((s) => s.exerciseId === e.id));
+  const logged = liftsIn(sets);
   const current = logged.find((e) => e.id === focus) ?? logged[0];
 
   const logForm = form && (
