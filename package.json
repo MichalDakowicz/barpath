@@ -6,7 +6,8 @@
     "dev": "turbo run dev",
     "build": "turbo run build",
     "test": "turbo run test",
-    "typecheck": "turbo run typecheck"
+    "typecheck": "turbo run typecheck",
+    "deploy:web": "powershell -NoProfile -ExecutionPolicy Bypass -File deploy/web/deploy.ps1"
   },
   "devDependencies": {
     "turbo": "^2.11.10",
