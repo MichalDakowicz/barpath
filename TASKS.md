@@ -95,7 +95,7 @@ Tags: `[mobile]` `[web]` `[core]` (shared logic) `[db]` (Supabase) `[coach]` (LL
 
 ### Plans
 - [ ] `[db]` `plan` → `block` → `plan_session` (prescription jsonb)
-- [ ] `[coach]` Plan generator for the Strength / Size / Hybrid modes (equipment, days per week, current maxes)
+- [x] `[coach]` Plan generator for the Strength / Size / Hybrid modes (`core/coach/generate.ts`: 2–6 day splits, exercises by slot from the active gym and preferences, main-lift loads from e1RM rounded to plates; coach tool `generate_plan` proposes it as a new plan card, undo restores the previous active plan). Weeks and blocks come with the block schema below
 - [x] `[core]` Session-to-session loads (RPE table: ≤6.5 → +5%, 7–7.5 → +2.5%, 8 → per plan, 8.5–9 → same weight, ≥9.5 → −5%): `nextLoad` in `core/progression.ts`, rounded to the plates; not yet suggested in the workout or plan screens
 - [x] `[core]` Live correction within a session (`liveAdjustment`, `applyAdjustment`; offline, no LLM) and the 3-session trend rule (`planTrend`); the workout screen does not show the hint yet
 - [ ] `[core]` Strength blocks: accumulation → deload → intensification → realization → test → deload

@@ -48,5 +48,23 @@ export function parseSessions(input: unknown): { sessions: PlanSession[] } | { e
   return { sessions };
 }
 
+/** A whole new plan the coach proposed (a plan change with no `planId`; its `before` is `{ activePlanId }`, the plan to bring back on undo): its name, days and sessions. */
+export interface NewPlanDraft {
+  name: string;
+  trainingDays: number[];
+  sessions: PlanSession[];
+}
+
+export function newPlanOf(after: unknown): NewPlanDraft | null {
+  if (!isObj(after) || typeof after.name !== "string" || !Array.isArray(after.trainingDays)) return null;
+  const days = after.trainingDays;
+  if (!days.every((d) => Number.isInteger(d) && d >= 1 && d <= 7)) return null;
+  const parsed = parseSessions(after.sessions);
+  return "sessions" in parsed ? { name: after.name, trainingDays: days as number[], sessions: parsed.sessions } : null;
+}
+
+/** The plan that was active when a new plan was proposed, to reactivate if it is undone. */
+export const previousActiveOf = (before: unknown): string | null => (isObj(before) && typeof before.activePlanId === "string" ? before.activePlanId : null);
+
 /** Every exercise id used in the sessions. */
 export const exerciseIdsIn = (sessions: readonly PlanSession[]): string[] => [...new Set(sessions.flatMap((s) => s.exercises.map((e) => e.exerciseId)))];

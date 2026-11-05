@@ -84,6 +84,18 @@ describe("parseSessions", () => {
   });
 });
 
+import { newPlanOf } from "./change";
+
+describe("newPlanOf", () => {
+  const sessions = [{ id: "a", name: "A", exercises: [{ exerciseId: "squat", sets: [{ reps: 5 }] }] }];
+  it("reads a proposal for a new plan and rejects anything else", () => {
+    expect(newPlanOf({ name: "P", trainingDays: [1, 3], sessions })).toEqual({ name: "P", trainingDays: [1, 3], sessions });
+    expect(newPlanOf(sessions)).toBeNull();
+    expect(newPlanOf({ name: "P", trainingDays: [9], sessions })).toBeNull();
+    expect(newPlanOf({ name: "P", trainingDays: [1], sessions: [] })).toBeNull();
+  });
+});
+
 describe("COACH_TOOLS", () => {
   it("has unique names the providers accept", () => {
     const names = COACH_TOOLS.map((t) => t.name);

@@ -4,7 +4,7 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import {
   BadToolArgs, COACH_TOOLS, EXERCISE_COLUMNS, GYM_COLUMNS, PLAN_COLUMNS, PROFILE_COLUMNS, PROFILE_DEFAULTS, SET_COLUMNS,
-  exerciseFromRow, exerciseIdsIn, fromRow, gymFromRow, parseSessions, planFromRow, repMaxes, runCalcTool, setLibrary, summarize, withGym,
+  exerciseFromRow, exerciseIdsIn, generatePlan, setsText, fromRow, gymFromRow, parseSessions, planFromRow, repMaxes, runCalcTool, setLibrary, summarize, withGym,
 } from "../_shared/core.js";
 
 export const tools = COACH_TOOLS;
@@ -99,6 +99,41 @@ export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(
         if ((count ?? 0) >= MAX_NOTES) throw new BadToolArgs("too many notes; the lifter must delete some first");
         must(await db.from("coach_note").insert({ note }));
         return { saved: true };
+      }
+      case "generate_plan": {
+        const days = args.days_per_week;
+        if (typeof days !== "number") throw new BadToolArgs("days_per_week is required");
+        const [p, gym, prefRows, all] = await Promise.all([profile(), activeGym(), db.from("exercise_pref").select("id, pref"), sets({ limit: 20_000 })]);
+        const prefs = must(prefRows) as { id: string; pref: string }[];
+        const e1rms = Object.fromEntries(summarize(all).map((l: { exerciseId: string; e1rm: number }) => [l.exerciseId, l.e1rm]));
+        const made = generatePlan({
+          goal: p.goal,
+          daysPerWeek: days,
+          gym,
+          bar: p.bar_kg,
+          e1rms,
+          avoid: new Set(prefs.filter((r) => r.pref === "avoid").map((r) => r.id)),
+          liked: new Set(prefs.filter((r) => r.pref === "like").map((r) => r.id)),
+          newId: () => crypto.randomUUID(),
+          name: typeof args.name === "string" ? args.name : undefined,
+        });
+        if ("error" in made) throw new BadToolArgs(made.error);
+        const ids = exerciseIdsIn(made.sessions);
+        const names = new Map((must(await db.from("exercise").select("id, name").in("id", ids)) as { id: string; name: string }[]).map((r) => [r.id, r.name]));
+        const missing = ids.filter((i) => !names.has(i));
+        if (missing.length) throw new Error(`generator used unknown exercises: ${missing.join(", ")}`);
+        const current = must(await db.from("plan").select("id").eq("active", true).maybeSingle()) as { id: string } | null;
+        const summary = `New plan: ${made.name}, ${made.sessions.length} sessions a week`;
+        const row = must(await db.from("change_log").insert({ kind: "plan", status: "proposed", summary, plan_id: null, before: { activePlanId: current?.id ?? null }, after: { name: made.name, trainingDays: made.trainingDays, sessions: made.sessions } }).select("id").single()) as { id: string };
+        return {
+          change_id: row.id,
+          status: "proposed",
+          name: made.name,
+          training_weekdays: made.trainingDays,
+          sessions: made.sessions.map((s: { name: string; exercises: { exerciseId: string; sets: never[] }[] }) => ({ name: s.name, exercises: s.exercises.map((e) => `${names.get(e.exerciseId)}: ${setsText(e.sets)}`) })),
+          notes: made.notes,
+          note: "The lifter sees a card and decides. Do not say it is applied.",
+        };
       }
       case "update_profile": {
         const patch: Record<string, string> = {};
