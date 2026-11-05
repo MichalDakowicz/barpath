@@ -1026,8 +1026,8 @@ td.hot {
 }
 
 .lift-picker button {
-  width: 48px;
-  height: 48px;
+  width: 52px;
+  height: 52px;
   display: grid;
   place-items: center;
   border: 1.5px solid var(--edge);
@@ -1042,34 +1042,32 @@ td.hot {
   transform: translateY(-2px);
 }
 
+.lift-picker button {
+  --ko: var(--surface);
+}
+
 .lift-picker button.on {
-  background: var(--fg);
   border: 2px solid #111;
   box-shadow: 0 3px 0 #111;
+  color: var(--on-bright);
   transform: rotate(-6deg);
 }
 
-.plate-icon .rim {
-  stroke: #111;
-  stroke-width: 1.5;
+.lift-picker .on.red { --ko: var(--red); background: var(--red); color: var(--on-deep); }
+.lift-picker .on.blue { --ko: var(--blue); background: var(--blue); color: var(--on-deep); }
+.lift-picker .on.yellow { --ko: var(--yellow); background: var(--yellow); }
+.lift-picker .on.green { --ko: var(--green); background: var(--green); }
+.lift-picker .on.orange { --ko: var(--orange); background: var(--orange); }
+.lift-picker .on.pink { --ko: var(--pink); background: var(--pink); }
+
+.lift-icon .ko {
+  stroke: var(--ko);
+  stroke-width: 1.4;
 }
 
-.plate-icon .hole {
-  fill: var(--surface);
-  stroke: #111;
-  stroke-width: 1.5;
+.lift-icon .hole {
+  fill: var(--ko);
 }
-
-.lift-picker .on .plate-icon .hole {
-  fill: var(--fg);
-}
-
-.plate-icon.red .rim { fill: var(--red); }
-.plate-icon.blue .rim { fill: var(--blue); }
-.plate-icon.yellow .rim { fill: var(--yellow); }
-.plate-icon.green .rim { fill: var(--green); }
-.plate-icon.orange .rim { fill: var(--orange); }
-.plate-icon.pink .rim { fill: var(--pink); }
 
 .filters .chips {
   align-items: center;

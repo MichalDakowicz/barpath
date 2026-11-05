@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, addPlate, loadOf, MAX_PLATES_PER_SIDE, monthGrid, prEntry, shiftMonth, topBarbell, STANDARD_PLATES, type LoggedSet, type PrEntryInput } from "./index";
+import { addDays, addPlate, liftIcon, loadOf, MAX_PLATES_PER_SIDE, monthGrid, prEntry, shiftMonth, topBarbell, STANDARD_PLATES, type LoggedSet, type PrEntryInput } from "./index";
 
 const NOW = new Date(2026, 10, 5, 18, 30);
 const base: PrEntryInput = { exerciseId: "squat", weight: 140, reps: 1, scale: "rpe", day: "2026-11-05" };
@@ -76,3 +76,10 @@ describe("calendar", () => {
   });
 });
 
+
+describe("liftIcon", () => {
+  it("draws the bar as a plate and falls back to a lone plate", () => {
+    expect(liftIcon("squat").plate?.r).toBeGreaterThan(liftIcon("squat").head!.r);
+    expect(liftIcon("unknown")).toMatchObject({ d: "", head: null, plate: { cx: 12, cy: 12 } });
+  });
+});
