@@ -177,7 +177,8 @@ and tests pass.
   Web is live at https://barpath.dakowicz.xyz (deploy: `pnpm deploy:web`). Work is web-first for now (faster to test).
   Done since: export / import, Strong / Hevy import, account deletion, hosting.
   Done since: mobile Records port, performance budget (set save, charts on view, FlashList, startup), BYOK key storage (llm-key Edge Function).
-  Next: Phase 2 (coach): the OpenAI-compatible adapter and key settings UI, then the coach engine.
+  Done since: OpenAI-compatible adapter, key settings on web and mobile Profile (Coach section).
+  Next: Phase 2 (coach engine): system prompt, read and deterministic tools, the `coach` Edge Function proxy.
 
 ## When unsure
 

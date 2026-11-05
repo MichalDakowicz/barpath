@@ -1,0 +1,61 @@
+import type { LlmKeyInfo, LlmTestResult } from "./llm";
+
+/** The slice of a Supabase client these calls use, so core does not depend on the library. */
+export interface LlmBackend {
+  functions: { invoke(name: string, options: { body: Record<string, unknown> }): Promise<{ data: unknown; error: unknown }> };
+  rpc(name: string, args?: Record<string, unknown>): PromiseLike<{ data: unknown; error: unknown }>;
+}
+
+/** A failed call; `code` is the server's error code when it sent one (see `llmErrorMessage`). */
+export class LlmCallError extends Error {
+  readonly code: string | undefined;
+
+  constructor(code?: string) {
+    super(code ?? "llm call failed");
+    this.code = code;
+  }
+}
+
+async function codeOf(error: unknown): Promise<string | undefined> {
+  const response = (error as { context?: { json?: () => Promise<unknown> } } | null)?.context;
+  try {
+    const body = (await response?.json?.()) as { error?: unknown } | undefined;
+    return typeof body?.error === "string" ? body.error : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Calls for a user's own AI key. The key goes to the `llm-key` Edge Function once and is never
+ * read back: the list holds only the provider, model and last 4 characters.
+ */
+export function createLlmClient(backend: LlmBackend | null) {
+  async function invoke<T>(body: Record<string, unknown>): Promise<T> {
+    if (!backend) throw new LlmCallError("not_signed_in");
+    const { data, error } = await backend.functions.invoke("llm-key", { body });
+    if (error) throw new LlmCallError(await codeOf(error));
+    return data as T;
+  }
+
+  return {
+    async list(): Promise<LlmKeyInfo[]> {
+      if (!backend) return [];
+      const { data, error } = await backend.rpc("my_llm_keys");
+      if (error) throw new LlmCallError();
+      return (data ?? []) as LlmKeyInfo[];
+    },
+
+    async save(f: { provider: string; baseUrl: string; model: string; key: string }): Promise<void> {
+      await invoke({ action: "save", provider: f.provider, base_url: f.baseUrl, model: f.model.trim(), key: f.key.trim() });
+    },
+
+    test: (provider: string) => invoke<LlmTestResult>({ action: "test", provider }),
+
+    async remove(provider: string): Promise<void> {
+      if (!backend) return;
+      const { error } = await backend.rpc("delete_llm_key", { p_provider: provider });
+      if (error) throw new LlmCallError();
+    },
+  };
+}
