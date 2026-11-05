@@ -1,27 +1,48 @@
 import { useState } from "react";
-import { bestE1rm, daysAgo, e1rmSeries, EXERCISES, exerciseById, kg, kgHalf, PERIODS, PR_LABEL, pointsIn, prTimeline, repMaxes, when, type Period } from "@barpath/core";
+import { bestE1rm, daysAgo, e1rmSeries, EXERCISES, exerciseById, kg, kgHalf, PERIODS, PR_LABEL, pointsIn, prTimeline, repMaxes, when, type EffortScale, type Period } from "@barpath/core";
 import { useSets } from "../lib/store";
+import { LogPr } from "../ui/LogPr";
 import { Pills } from "../ui/Pills";
 import { PrRow } from "../ui/PrRow";
 import { TrendChart } from "../ui/TrendChart";
 
 const REPS = Array.from({ length: 12 }, (_, i) => i + 1);
 
-export function Records({ focus }: { focus?: string }) {
+export function Records({ focus, scale }: { focus?: string; scale: EffortScale }) {
   const sets = useSets();
   const [period, setPeriod] = useState<Period>("6m");
+  const [logging, setLogging] = useState(false);
   const timeline = prTimeline(sets);
   const logged = EXERCISES.filter((e) => sets.some((s) => s.exerciseId === e.id));
   const current = exerciseById(focus ?? "") ?? logged[0];
 
+  const logForm = logging && (
+    <LogPr
+      lift={current?.id ?? EXERCISES[0]!.id}
+      scale={scale}
+      onSaved={(id) => (window.location.hash = `#/records/${id}`)}
+      onClose={() => setLogging(false)}
+    />
+  );
+  const logButton = !logging && (
+    <button className="btn primary" type="button" onClick={() => setLogging(true)}>
+      Log a PR
+    </button>
+  );
+
   if (!current) {
     return (
-      <section className="empty">
-        <h1 className="title">No records yet</h1>
-        <p className="muted" style={{ margin: 0 }}>
-          Every set you log in the Barpath phone app is checked for a PR the moment you save it.
-        </p>
-      </section>
+      <>
+        <section className="empty">
+          <h1 className="title">No records yet</h1>
+          <p className="muted" style={{ margin: 0 }}>
+            Every set you log in the Barpath phone app is checked for a PR the moment you save it. Got a max from before? Log it
+            here.
+          </p>
+          {logButton && <div>{logButton}</div>}
+        </section>
+        {logForm}
+      </>
     );
   }
 
@@ -32,6 +53,7 @@ export function Records({ focus }: { focus?: string }) {
   const prs = timeline.filter((p) => p.set.exerciseId === current.id);
   const prDays = new Set(prs.map((p) => p.set.at.slice(0, 10)));
   const lastPr = prs[prs.length - 1];
+  const points = pointsIn(e1rmSeries(own), period);
 
   return (
     <>
@@ -41,7 +63,10 @@ export function Records({ focus }: { focus?: string }) {
             <span>Records</span>
             <span>{prs.length} PRs total</span>
           </p>
-          <h1 className="title">{current.name}</h1>
+          <div className="title-row">
+            <h1 className="title">{current.name}</h1>
+            {logButton}
+          </div>
         </div>
         <div className="chips" role="group" aria-label="Exercise">
           {logged.map((e) => (
@@ -51,6 +76,8 @@ export function Records({ focus }: { focus?: string }) {
           ))}
         </div>
       </header>
+
+      {logForm}
 
       <section className="stats" aria-label="Summary">
         <div className={`card ${current.accent}`}>
@@ -88,8 +115,8 @@ export function Records({ focus }: { focus?: string }) {
           <Pills label="Period" options={PERIODS} value={period} onChange={setPeriod} />
         </div>
         <div className="chart">
-          <TrendChart points={pointsIn(e1rmSeries(own), period)} prDays={prDays} />
-          <p className="chart-key">orange = new PR</p>
+          <TrendChart points={points} prDays={prDays} />
+          {points.length > 1 && <p className="chart-key">orange = new PR</p>}
         </div>
       </section>
 

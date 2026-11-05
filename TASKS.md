@@ -3,7 +3,7 @@
 Built from the [Barpath spec](https://claude.ai/artifact/G7k4AHaNzVtS2uRwp9LoMd) (written in Polish), adjusted for decisions made since:
 
 - The **phone app (Expo) is the central platform**. It does everything: training, entering PRs, viewing.
-- The **web app is for viewing and managing only**: dashboards, records, history, profile and settings, and plans later. No set logging on the web.
+- The **web app is for viewing and managing only**: dashboards, records, history, profile and settings, and plans later. No workout or set logging on the web; the one exception is logging a standalone PR (a max test or an old PR) from Records.
 - The UI is in English, with dark mode on both platforms.
 
 Tags: `[mobile]` `[web]` `[core]` (shared logic) `[db]` (Supabase) `[coach]` (LLM)
@@ -41,6 +41,7 @@ Tags: `[mobile]` `[web]` `[core]` (shared logic) `[db]` (Supabase) `[coach]` (LL
 - [x] `[mobile]` Per-exercise setup notes (seat height, grip, stance)
 - [x] `[web]` + `[core]` Records: e1RM chart over real time with periods and a hover readout, PR feed with filters (exercise, type, period)
 - [ ] `[mobile]` Records screen + e1RM charts, PR feed with filters (exercise, type, period)
+- [x] `[mobile]` + `[web]` Log a PR outside a workout (lift, weight, reps, optional RPE/RIR, date incl. past PRs); says which records it beat
 
 ### Data
 - [ ] `[db]` Seed exercises from free-exercise-db (873 exercises); add our own `movement_pattern`, `is_compound` and an optional `exercisedb_id` for animations

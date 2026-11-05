@@ -17,7 +17,7 @@ the working task list is `TASKS.md`.
 - **The phone is the central platform and does everything:** training, logging sets, entering
   PRs, and all viewing. **The web is for viewing and managing only:** dashboards, records,
   history (fix or delete entries), profile and settings, and plans. Never add set logging or
-  workout UI to the web.
+  workout UI to the web. The one exception is the standalone "Log a PR" form on Records.
 - The UI language is **English**. **Dark mode is required** on every screen (system default
   plus a manual setting on the Profile page, never in the header).
 - Create `apps/mobile/` when the mobile work starts, not before.
@@ -164,7 +164,7 @@ and tests pass.
   mobile single-lift set screen, plans schema + scheduling in core,
   mobile and web plan builders, whole-workout logging with keypad, RPE/RIR setting, set types,
   live PR badge, rest timer, plate math + plate sizes, warm-ups, gym mode, history peek, setup notes,
-  web Records charts + PR feed. Work is web-first for now (faster to test).
+  web Records charts + PR feed, logging a PR without a workout (web + mobile). Work is web-first for now (faster to test).
   Next: the Data section, with the mobile Records port when mobile work resumes.
 
 ## When unsure
