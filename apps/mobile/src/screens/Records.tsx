@@ -13,7 +13,8 @@ import { Screen } from "../ui/Screen";
 import { StatCard } from "../ui/StatCard";
 import { TopBarbell } from "../ui/TopBarbell";
 import { Pills } from "../ui/Pills";
-import { TrendChart } from "../ui/TrendChart";
+import { TREND_BOX, TrendChart } from "../ui/TrendChart";
+import { WhenVisible } from "../ui/WhenVisible";
 import { Body, Title } from "../ui/Type";
 
 interface RecordsProps {
@@ -106,7 +107,11 @@ export function Records({ focus, onFocus, onFeed, profile }: RecordsProps) {
 
       <Section title="Strength trend" hint="orange = new PR">
         <Pills label="Period" options={PERIODS} value={period} onChange={setPeriod} />
-        {points.length < 2 ? <Body>Not enough sessions in this period for a chart.</Body> : <TrendChart points={points} prDays={prDays} />}
+        {points.length < 2 ? <Body>Not enough sessions in this period for a chart.</Body> : (
+          <WhenVisible height={TREND_BOX}>
+            <TrendChart points={points} prDays={prDays} />
+          </WhenVisible>
+        )}
       </Section>
 
       <Section title="Rep maxes" hint="best kg for N reps">
