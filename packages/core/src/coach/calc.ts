@@ -1,0 +1,50 @@
+import { e1rm, loadFor } from "../e1rm";
+import { plateMath, STANDARD_PLATES, type PlateStock } from "../plates";
+import type { LoggedSet } from "../pr";
+import { isWorkSet } from "../setKind";
+import { exerciseById } from "../exercises";
+
+const round = (n: number, step: number) => Math.round(n / step) * step;
+const clean = (n: number) => Math.round(n * 100) / 100;
+
+/** e1RM of one set, to 0.1 kg. `rir` is reps in reserve; it is turned into RPE for the formula. */
+export function calcE1rm(a: { weight: number; reps: number; rir?: number }): { e1rm: number } {
+  const rpe = a.rir === undefined ? undefined : 10 - a.rir;
+  return { e1rm: Math.round(e1rm(a.weight, a.reps, rpe) * 10) / 10 };
+}
+
+/**
+ * Weight for a target of reps at a reps-in-reserve, from an e1RM, rounded to the plates the
+ * lifter has when a bar is given, otherwise to `step` kg (default 2.5).
+ */
+export function calcLoad(a: { e1rm: number; reps: number; rir?: number; step?: number; bar?: number; plates?: readonly PlateStock[] }) {
+  const raw = loadFor(a.e1rm, a.reps, a.rir ?? 0);
+  if (a.bar !== undefined) {
+    const load = plateMath(raw, a.bar, a.plates ?? STANDARD_PLATES);
+    return { weight: load.total, perSide: load.perSide };
+  }
+  return { weight: clean(round(raw, a.step ?? 2.5)) };
+}
+
+/** Plates per side for a weight, rounded down to what the plates can build. */
+export function calcPlates(a: { weight: number; bar?: number; plates?: readonly PlateStock[] }) {
+  const load = plateMath(a.weight, a.bar ?? 20, a.plates ?? STANDARD_PLATES);
+  return { total: load.total, perSide: load.perSide, exact: load.total === a.weight };
+}
+
+export interface MuscleVolume {
+  muscle: string;
+  /** Hard sets: work sets (no warm-up, cool-down or skipped) in the window. */
+  sets: number;
+}
+
+/** Hard sets per primary muscle between two ISO timestamps, most-trained first. */
+export function weeklyVolume(sets: readonly LoggedSet[], from: string, to: string): MuscleVolume[] {
+  const counts = new Map<string, number>();
+  for (const s of sets) {
+    if (s.at < from || s.at >= to || !isWorkSet(s)) continue;
+    const muscles = exerciseById(s.exerciseId)?.muscles;
+    for (const m of muscles?.length ? [muscles[0]!] : ["unknown"]) counts.set(m, (counts.get(m) ?? 0) + 1);
+  }
+  return [...counts].map(([muscle, n]) => ({ muscle, sets: n })).sort((a, b) => b.sets - a.sets || a.muscle.localeCompare(b.muscle));
+}

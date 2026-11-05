@@ -83,10 +83,10 @@ Tags: `[mobile]` `[web]` `[core]` (shared logic) `[db]` (Supabase) `[coach]` (LL
 - [ ] `[mobile]` Local providers (Ollama, LM Studio): key stays on the device, coach loop runs in the app from `core`
 
 ### Coach engine
-- [ ] `[coach]` `packages/core/coach/coach.md` system prompt (versioned), with buddy / professional tone blocks
+- [x] `[coach]` System prompt in `packages/core/src/coach/prompt.ts` (versioned, buddy / professional tone blocks; a TS string so web, mobile and the Edge Function share it)
 - [ ] `[coach]` Edge Function proxy: streams replies and calls tools with the user's JWT, so RLS applies
 - [ ] `[coach]` Read tools: `get_profile`, `get_gym`, `get_history`, `get_prs`, `get_plan`, `get_readiness`, `get_feedback`, `search_exercises`
-- [ ] `[coach]` Deterministic tools: `calc_load`, `calc_e1rm`, `weekly_volume`, `plate_math` (the model chooses, code calculates)
+- [x] `[coach]` Deterministic tools: `calc_load`, `calc_e1rm`, `weekly_volume`, `plate_math` (`core/coach/calc.ts` + `tools.ts`: the model chooses, code calculates)
 - [ ] `[coach]` Write tools: `propose_plan_change` (returns a diff to accept), `update_profile`, `save_note`
 - [ ] `[db]` `chat_message`, `coach_note`, `change_log` (with undo)
 - [ ] `[mobile]` + `[web]` Chat with the coach; plan-change diff cards (accept / edit / reject)

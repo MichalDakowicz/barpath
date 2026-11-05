@@ -1,0 +1,76 @@
+import { calcE1rm, calcLoad, calcPlates, weeklyVolume } from "./calc";
+import type { LoggedSet } from "../pr";
+import type { PlateStock } from "../plates";
+
+/** A tool as the model sees it (OpenAI function format, same shape as the adapter's ToolSpec). */
+export interface CoachToolSpec {
+  name: string;
+  description: string;
+  parameters: Record<string, unknown>;
+}
+
+const num = (description: string, extra: Record<string, unknown> = {}) => ({ type: "number", description, ...extra });
+const obj = (properties: Record<string, unknown>, required: string[] = []) => ({ type: "object", properties, required, additionalProperties: false });
+
+/** Calculated by code, not by the model: the model chooses, the code does the maths. */
+export const CALC_TOOLS: CoachToolSpec[] = [
+  {
+    name: "calc_e1rm",
+    description: "Estimated one-rep max from a set. rir is reps left in the tank (optional).",
+    parameters: obj({ weight: num("Weight in kg", { exclusiveMinimum: 0 }), reps: num("Reps done", { minimum: 1 }), rir: num("Reps in reserve", { minimum: 0 }) }, ["weight", "reps"]),
+  },
+  {
+    name: "calc_load",
+    description: "Weight to lift for a number of reps at a reps-in-reserve, from an e1RM. Rounds to the lifter's plates when bar_kg is given.",
+    parameters: obj(
+      { e1rm: num("Estimated 1RM in kg", { exclusiveMinimum: 0 }), reps: num("Target reps", { minimum: 1 }), rir: num("Target reps in reserve", { minimum: 0 }), bar_kg: num("Bar weight; set for barbell lifts") },
+      ["e1rm", "reps"],
+    ),
+  },
+  {
+    name: "plate_math",
+    description: "Plates per side for a barbell weight, using the lifter's active gym.",
+    parameters: obj({ weight: num("Target weight in kg", { exclusiveMinimum: 0 }) }, ["weight"]),
+  },
+  {
+    name: "weekly_volume",
+    description: "Hard sets per primary muscle in the last N days (default 7). Warm-ups, cool-downs and skipped sets do not count.",
+    parameters: obj({ days: num("Window length in days", { minimum: 1, maximum: 90 }) }),
+  },
+];
+
+export interface CalcContext {
+  sets: readonly LoggedSet[];
+  bar: number;
+  plates: readonly PlateStock[];
+  now: Date;
+}
+
+type Args = Record<string, unknown>;
+const pos = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v > 0;
+const nonNeg = (v: unknown): v is number | undefined => v === undefined || (typeof v === "number" && Number.isFinite(v) && v >= 0);
+
+export class BadToolArgs extends Error {}
+
+/** Runs a calc tool; throws BadToolArgs (the model gets the message back) for unusable arguments. Null for a name that is not a calc tool. */
+export function runCalcTool(name: string, a: Args, ctx: CalcContext): unknown | null {
+  switch (name) {
+    case "calc_e1rm":
+      if (!pos(a.weight) || !pos(a.reps) || !nonNeg(a.rir)) throw new BadToolArgs("weight and reps must be positive numbers");
+      return calcE1rm({ weight: a.weight, reps: a.reps, rir: a.rir as number | undefined });
+    case "calc_load":
+      if (!pos(a.e1rm) || !pos(a.reps) || !nonNeg(a.rir) || !nonNeg(a.bar_kg)) throw new BadToolArgs("e1rm and reps must be positive numbers");
+      return calcLoad({ e1rm: a.e1rm, reps: a.reps, rir: a.rir as number | undefined, bar: a.bar_kg as number | undefined, plates: ctx.plates });
+    case "plate_math":
+      if (!pos(a.weight)) throw new BadToolArgs("weight must be a positive number");
+      return calcPlates({ weight: a.weight, bar: ctx.bar, plates: ctx.plates });
+    case "weekly_volume": {
+      const days = a.days === undefined ? 7 : a.days;
+      if (typeof days !== "number" || !Number.isFinite(days) || days < 1 || days > 90) throw new BadToolArgs("days must be between 1 and 90");
+      const to = ctx.now.toISOString();
+      return { days, muscles: weeklyVolume(ctx.sets, new Date(ctx.now.getTime() - days * 86_400_000).toISOString(), to) };
+    }
+    default:
+      return null;
+  }
+}
