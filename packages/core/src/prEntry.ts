@@ -1,5 +1,5 @@
 import { exerciseById } from "./exercises";
-import { loadOf } from "./plates";
+import { loadOf, MAX_PLATES_PER_SIDE } from "./plates";
 import { detectPrs, type LoggedSet } from "./pr";
 import type { EffortScale } from "./profile";
 import { prsOf, prText } from "./progress";
@@ -44,6 +44,7 @@ export function prEntry(input: PrEntryInput, now = new Date()): PrEntryResult {
   const ex = exerciseById(input.exerciseId);
   if (!ex) return { ok: false, error: "Pick a lift." };
   const plates = ex.barbell && input.plates?.length ? [...input.plates].sort((a, b) => b - a) : undefined;
+  if (plates && plates.length > MAX_PLATES_PER_SIDE) return { ok: false, error: `At most ${MAX_PLATES_PER_SIDE} plates per side.` };
   const weight = plates ? loadOf(plates, input.bar ?? 20) : input.weight;
   const { reps, effort, bodyweight } = input;
   if (weight === undefined || !(weight > 0) || weight > 1000) return { ok: false, error: "Enter the weight in kg." };

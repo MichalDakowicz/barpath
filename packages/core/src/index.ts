@@ -17,4 +17,3 @@ export * from "./notes";
 export * from "./records";
 export * from "./prEntry";
 export * from "./calendar";
-export * from "./liftIcons";

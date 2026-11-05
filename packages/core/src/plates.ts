@@ -33,8 +33,12 @@ const grams = (kg: number) => Math.round(kg * 1000);
 /** Bar plus plates on both sides. */
 export const loadOf = (perSide: readonly number[], bar: number) => (grams(bar) + 2 * perSide.reduce((t, p) => t + grams(p), 0)) / 1000;
 
-/** Add a plate to one side, keeping heaviest first (the order they go on the bar). */
-export const addPlate = (perSide: readonly number[], kg: number) => [...perSide, kg].sort((a, b) => b - a);
+/** More than fits on a sleeve with standard plates. */
+export const MAX_PLATES_PER_SIDE = 12;
+
+/** Add a plate to one side, keeping heaviest first (the order they go on the bar). A full side stays as is. */
+export const addPlate = (perSide: readonly number[], kg: number) =>
+  perSide.length >= MAX_PLATES_PER_SIDE ? [...perSide] : [...perSide, kg].sort((a, b) => b - a);
 
 /** Competition colours for the big plates; the small ones stay plain. */
 export const PLATE_ACCENT: Partial<Record<number, Accent>> = { 25: "red", 20: "blue", 15: "yellow", 10: "green" };

@@ -1,14 +1,16 @@
 import { useState } from "react";
-import { bestE1rm, daysAgo, e1rmSeries, EXERCISES, exerciseById, kg, kgHalf, PERIODS, PR_LABEL, pointsIn, prTimeline, repMaxes, when, type EffortScale, type Period } from "@barpath/core";
+import { bestE1rm, daysAgo, e1rmSeries, EXERCISES, exerciseById, kg, kgHalf, PERIODS, PR_LABEL, pointsIn, prTimeline, repMaxes, when, type Period, type Profile } from "@barpath/core";
 import { useSets } from "../lib/store";
+import { LiftPicker } from "../ui/LiftPicker";
 import { LogPr } from "../ui/LogPr";
 import { Pills } from "../ui/Pills";
 import { PrRow } from "../ui/PrRow";
+import { TopBarbell } from "../ui/TopBarbell";
 import { TrendChart } from "../ui/TrendChart";
 
 const REPS = Array.from({ length: 12 }, (_, i) => i + 1);
 
-export function Records({ focus, scale }: { focus?: string; scale: EffortScale }) {
+export function Records({ focus, profile }: { focus?: string; profile: Profile }) {
   const sets = useSets();
   const [period, setPeriod] = useState<Period>("6m");
   const [logging, setLogging] = useState(false);
@@ -19,7 +21,7 @@ export function Records({ focus, scale }: { focus?: string; scale: EffortScale }
   const logForm = logging && (
     <LogPr
       lift={current?.id ?? EXERCISES[0]!.id}
-      scale={scale}
+      profile={profile}
       onSaved={(id) => (window.location.hash = `#/records/${id}`)}
       onClose={() => setLogging(false)}
     />
@@ -68,16 +70,12 @@ export function Records({ focus, scale }: { focus?: string; scale: EffortScale }
             {logButton}
           </div>
         </div>
-        <div className="chips" role="group" aria-label="Exercise">
-          {logged.map((e) => (
-            <a key={e.id} className="chip" href={`#/records/${e.id}`} aria-pressed={e.id === current.id}>
-              {e.name}
-            </a>
-          ))}
-        </div>
+        <LiftPicker lifts={logged} value={current.id} onPick={(id) => (window.location.hash = `#/records/${id}`)} />
       </header>
 
       {logForm}
+
+      {current.barbell && <TopBarbell sets={own} profile={profile} />}
 
       <section className="stats" aria-label="Summary">
         <div className={`card ${current.accent}`}>

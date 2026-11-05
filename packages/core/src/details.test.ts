@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, addPlate, liftIcon, loadOf, monthGrid, prEntry, shiftMonth, topBarbell, STANDARD_PLATES, type LoggedSet, type PrEntryInput } from "./index";
+import { addDays, addPlate, loadOf, MAX_PLATES_PER_SIDE, monthGrid, prEntry, shiftMonth, topBarbell, STANDARD_PLATES, type LoggedSet, type PrEntryInput } from "./index";
 
 const NOW = new Date(2026, 10, 5, 18, 30);
 const base: PrEntryInput = { exerciseId: "squat", weight: 140, reps: 1, scale: "rpe", day: "2026-11-05" };
@@ -34,6 +34,12 @@ describe("plates", () => {
     expect(addPlate([20, 5], 10)).toEqual([20, 10, 5]);
     expect(loadOf([25, 20, 1.25], 20)).toBe(112.5);
     expect(loadOf([], 15)).toBe(15);
+  });
+
+  it("stops adding when the sleeve is full, and the entry rejects more", () => {
+    const full = Array<number>(MAX_PLATES_PER_SIDE).fill(20);
+    expect(addPlate(full, 5)).toEqual(full);
+    expect(prEntry({ ...base, plates: [...full, 5], bar: 20 }, NOW)).toEqual({ ok: false, error: `At most ${MAX_PLATES_PER_SIDE} plates per side.` });
   });
 });
 
@@ -70,9 +76,3 @@ describe("calendar", () => {
   });
 });
 
-describe("liftIcon", () => {
-  it("falls back to a plain loaded bar", () => {
-    expect(liftIcon("squat").plates).toHaveLength(2);
-    expect(liftIcon("unknown").head.r).toBe(0);
-  });
-});
