@@ -1166,13 +1166,31 @@ td.hot {
   max-width: 420px;
 }
 
-.pr-video {
+.pr-links {
   flex-basis: 100%;
+  display: flex;
+  gap: 16px;
+}
+
+.pr-links a,
+.pr-links button {
   font-family: var(--mono);
   font-size: 12px;
   letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--fg);
+  background: none;
+  border: 0;
+  padding: 2px 0;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.pr-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
 }
 
 .date-picker {

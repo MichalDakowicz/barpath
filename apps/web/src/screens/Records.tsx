@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { bestE1rm, daysAgo, e1rmSeries, EXERCISES, exerciseById, kg, kgHalf, PERIODS, PR_LABEL, pointsIn, prTimeline, repMaxes, when, type Period, type Profile } from "@barpath/core";
+import { bestE1rm, bySet, daysAgo, e1rmSeries, EXERCISES, kg, kgHalf, PERIODS, PR_LABEL, pointsIn, prTimeline, repMaxes, when, type Period, type Profile, type StoredSet } from "@barpath/core";
 import { useSets } from "../lib/store";
 import { LiftPicker } from "../ui/LiftPicker";
 import { LogPr } from "../ui/LogPr";
@@ -13,21 +13,28 @@ const REPS = Array.from({ length: 12 }, (_, i) => i + 1);
 export function Records({ focus, profile }: { focus?: string; profile: Profile }) {
   const sets = useSets();
   const [period, setPeriod] = useState<Period>("6m");
-  const [logging, setLogging] = useState(false);
+  /** "new" logs a PR; a set means editing it. */
+  const [form, setForm] = useState<"new" | StoredSet | null>(null);
   const timeline = prTimeline(sets);
   const logged = EXERCISES.filter((e) => sets.some((s) => s.exerciseId === e.id));
-  const current = exerciseById(focus ?? "") ?? logged[0];
+  const current = logged.find((e) => e.id === focus) ?? logged[0];
 
-  const logForm = logging && (
+  const logForm = form && (
     <LogPr
+      key={form === "new" ? "new" : form.id}
       lift={current?.id ?? EXERCISES[0]!.id}
       profile={profile}
+      editing={form === "new" ? undefined : form}
       onSaved={(id) => (window.location.hash = `#/records/${id}`)}
-      onClose={() => setLogging(false)}
+      onClose={() => setForm(null)}
     />
   );
-  const logButton = !logging && (
-    <button className="btn primary" type="button" onClick={() => setLogging(true)}>
+  const edit = (s: StoredSet) => {
+    setForm(s);
+    window.scrollTo(0, 0);
+  };
+  const logButton = !form && (
+    <button className="btn primary" type="button" onClick={() => setForm("new")}>
       Log a PR
     </button>
   );
@@ -54,7 +61,9 @@ export function Records({ focus, profile }: { focus?: string; profile: Profile }
   const tested = reps.get(1);
   const prs = timeline.filter((p) => p.set.exerciseId === current.id);
   const prDays = new Set(prs.map((p) => p.set.at.slice(0, 10)));
-  const lastPr = prs[prs.length - 1];
+  const groups = bySet(prs);
+  const lastGroup = groups[groups.length - 1];
+  const lastPr = lastGroup && { set: lastGroup.set, ...lastGroup.hits[0]! };
   const points = pointsIn(e1rmSeries(own), period);
 
   return (
@@ -63,7 +72,7 @@ export function Records({ focus, profile }: { focus?: string; profile: Profile }
         <div>
           <p className="eyebrow">
             <span>Records</span>
-            <span>{prs.length} PRs total</span>
+            <span>{groups.length === 1 ? "1 PR" : `${groups.length} PRs`} total</span>
           </p>
           <div className="title-row">
             <h1 className="title">{current.name}</h1>
@@ -162,13 +171,13 @@ export function Records({ focus, profile }: { focus?: string; profile: Profile }
           </h2>
           <a href={`#/records/prs/${current.id}`}>All PRs →</a>
         </div>
-        {prs.length ? (
+        {groups.length ? (
           <ol className="sets pr-list">
-            {prs
+            {groups
               .slice(-8)
               .reverse()
-              .map((p) => (
-                <PrRow key={`${p.set.id}-${p.kind}`} pr={p} />
+              .map((g) => (
+                <PrRow key={g.set.id} pr={g} onEdit={edit} />
               ))}
           </ol>
         ) : (

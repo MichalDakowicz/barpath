@@ -1,6 +1,6 @@
-import { bestE1rm, daysAgo, e1rmSeries, EXERCISES, exerciseById, kg, kgHalf, PR_LABEL, prTimeline, repMaxes, when, type Profile } from "@barpath/core";
-import { useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { bestE1rm, bySet, daysAgo, e1rmSeries, EXERCISES, kg, kgHalf, PR_LABEL, prTimeline, repMaxes, when, type Profile, type StoredSet } from "@barpath/core";
+import { useRef, useState } from "react";
+import { StyleSheet, View, type ScrollViewInstance } from "react-native";
 import { useSets } from "../lib/sets";
 import { Empty, Eyebrow, Section } from "../ui/Bits";
 import { Button } from "../ui/Button";
@@ -22,16 +22,29 @@ interface RecordsProps {
 
 export function Records({ focus, onFocus, profile }: RecordsProps) {
   const sets = useSets();
-  const [logging, setLogging] = useState(false);
+  /** "new" logs a PR; a set means editing it. */
+  const [form, setForm] = useState<"new" | StoredSet | null>(null);
+  const page = useRef<ScrollViewInstance>(null);
   const timeline = prTimeline(sets);
   const logged = EXERCISES.filter((e) => sets.some((s) => s.exerciseId === e.id));
-  const current = exerciseById(focus ?? "") ?? logged[0];
+  const current = logged.find((e) => e.id === focus) ?? logged[0];
 
   // Same slot in both layouts, so the result survives the switch from the empty state.
-  const logForm = logging ? (
-    <LogPr lift={current?.id ?? EXERCISES[0]!.id} profile={profile} onSaved={onFocus} onClose={() => setLogging(false)} />
+  const logForm = form ? (
+    <LogPr
+      key={form === "new" ? "new" : form.id}
+      lift={current?.id ?? EXERCISES[0]!.id}
+      profile={profile}
+      editing={form === "new" ? undefined : form}
+      onSaved={onFocus}
+      onClose={() => setForm(null)}
+    />
   ) : null;
-  const logButton = logging ? null : <Button label="Log a PR" variant="primary" onPress={() => setLogging(true)} />;
+  const logButton = form ? null : <Button label="Log a PR" variant="primary" onPress={() => setForm("new")} />;
+  const edit = (set: StoredSet) => {
+    setForm(set);
+    page.current?.scrollTo({ y: 0, animated: true });
+  };
 
   if (!current) {
     return (
@@ -51,14 +64,16 @@ export function Records({ focus, onFocus, profile }: RecordsProps) {
   const tested = reps.get(1);
   const prs = timeline.filter((p) => p.set.exerciseId === current.id);
   const prDays = new Set(prs.map((p) => p.set.at.slice(0, 10)));
-  const lastPr = prs[prs.length - 1];
+  const groups = bySet(prs);
+  const lastGroup = groups[groups.length - 1];
+  const lastPr = lastGroup && { set: lastGroup.set, ...lastGroup.hits[0]! };
   const points = e1rmSeries(own);
   const hot = new Set(prs.filter((p) => p.kind !== "e1rm" && daysAgo(p.set.at) <= 7).map((p) => p.set.reps));
 
   return (
-    <Screen>
+    <Screen ref={page}>
       <View style={s.head}>
-        <Eyebrow items={["Records", `${prs.length} PRs total`]} />
+        <Eyebrow items={["Records", `${groups.length} PR${groups.length === 1 ? "" : "s"} total`]} />
         <View style={s.titleRow}>
           <Title>{current.name}</Title>
           {logButton}
@@ -91,8 +106,8 @@ export function Records({ focus, onFocus, profile }: RecordsProps) {
         <RepMaxGrid reps={reps} hot={hot} />
       </Section>
 
-      <Section title="Recent PRs" hint={`last ${Math.min(8, prs.length)}`}>
-        <PrList prs={prs} />
+      <Section title="Recent PRs" hint={`last ${Math.min(8, groups.length)}`}>
+        <PrList groups={groups} onEdit={edit} />
       </Section>
     </Screen>
   );

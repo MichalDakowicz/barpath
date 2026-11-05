@@ -6,7 +6,6 @@ import type { SetKind } from "./setKind";
 
 export interface StoredSet extends LoggedSet {
   id: string;
-  workoutId?: string;
 }
 
 /** A pending change for one set. The outbox keeps at most one per set id. */

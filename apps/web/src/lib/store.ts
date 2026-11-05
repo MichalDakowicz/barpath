@@ -180,6 +180,11 @@ export function addSet(set: LoggedSet): StoredSet {
   return stored;
 }
 
+export function updateSet(set: StoredSet) {
+  commit(sets.map((s) => (s.id === set.id ? set : s)));
+  enqueue({ kind: "upsert", set });
+}
+
 export function removeSet(id: string) {
   commit(sets.filter((s) => s.id !== id));
   enqueue({ kind: "delete", id });

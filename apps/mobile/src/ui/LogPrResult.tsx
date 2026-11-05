@@ -8,7 +8,7 @@ import { Sticker } from "./Sticker";
 import { Body, Label } from "./Type";
 
 /** After saving a PR entry: what it beat, or that it's the new bar to beat. */
-export function LogPrResult({ outcome, text, onAgain, onClose }: { outcome: PrOutcome; text: string; onAgain: () => void; onClose: () => void }) {
+export function LogPrResult({ outcome, text, onAgain, onClose }: { outcome: PrOutcome; text: string; onAgain?: () => void; onClose: () => void }) {
   const { colors } = useTheme();
   return (
     <Card style={s.card}>
@@ -21,10 +21,10 @@ export function LogPrResult({ outcome, text, onAgain, onClose }: { outcome: PrOu
           </Text>
         ))
       ) : (
-        <Body>{outcome.kind === "baseline" ? "First set at this rep count. That's the bar to beat." : "Not a record this time. Logged anyway."}</Body>
+        <Body>Not a record this time. Logged anyway.</Body>
       )}
       <View style={s.buttons}>
-        <Button label="Log another" variant="primary" onPress={onAgain} />
+        {onAgain && <Button label="Log another" variant="primary" onPress={onAgain} />}
         <Button label="Done" onPress={onClose} />
       </View>
     </Card>

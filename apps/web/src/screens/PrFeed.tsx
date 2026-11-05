@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { EXERCISES, filterPrs, PERIODS, PR_LABEL, prTimeline, type Period, type PrKind } from "@barpath/core";
+import { bySet, EXERCISES, filterPrs, PERIODS, PR_LABEL, prTimeline, type Period, type PrKind, type Profile, type StoredSet } from "@barpath/core";
 import { useSets } from "../lib/store";
 import { LiftPicker } from "../ui/LiftPicker";
+import { LogPr } from "../ui/LogPr";
 import { Pills } from "../ui/Pills";
 import { PrRow } from "../ui/PrRow";
 
@@ -13,14 +14,15 @@ const KINDS: { id: KindFilter; label: string }[] = [
 ];
 
 /** Every PR across lifts, filtered by lift, record type and period. */
-export function PrFeed({ exercise }: { exercise?: string }) {
+export function PrFeed({ exercise, profile }: { exercise?: string; profile: Profile }) {
   const sets = useSets();
   const timeline = prTimeline(sets);
   const lifts = EXERCISES.filter((e) => timeline.some((p) => p.set.exerciseId === e.id));
   const [lift, setLift] = useState(exercise && lifts.some((e) => e.id === exercise) ? exercise : undefined);
   const [kind, setKind] = useState<KindFilter>("any");
   const [period, setPeriod] = useState<Period>("all");
-  const prs = filterPrs(timeline, { exerciseId: lift, kind: kind === "any" ? undefined : kind, period });
+  const prs = bySet(filterPrs(timeline, { exerciseId: lift, kind: kind === "any" ? undefined : kind, period }));
+  const [editing, setEditing] = useState<StoredSet | null>(null);
 
   return (
     <>
@@ -30,11 +32,13 @@ export function PrFeed({ exercise }: { exercise?: string }) {
             <span>
               <a href={lift ? `#/records/${lift}` : "#/records"}>Records</a>
             </span>
-            <span>{timeline.length} PRs total</span>
+            <span>{bySet(timeline).length === 1 ? "1 PR" : `${bySet(timeline).length} PRs`} total</span>
           </p>
           <h1 className="title">PR feed</h1>
         </div>
       </header>
+
+      {editing && <LogPr key={editing.id} lift={editing.exerciseId} profile={profile} editing={editing} onSaved={() => {}} onClose={() => setEditing(null)} />}
 
       <section className="filters" aria-label="Filters">
         <div className="chips" role="group" aria-label="Lift">
@@ -52,7 +56,15 @@ export function PrFeed({ exercise }: { exercise?: string }) {
       {prs.length ? (
         <ol className="sets pr-list" aria-label={`${prs.length} PRs`}>
           {prs.map((p) => (
-            <PrRow key={`${p.set.id}-${p.kind}`} pr={p} showLift={lift === undefined} />
+            <PrRow
+              key={p.set.id}
+              pr={p}
+              showLift={lift === undefined}
+              onEdit={(s) => {
+                setEditing(s);
+                window.scrollTo(0, 0);
+              }}
+            />
           ))}
         </ol>
       ) : (

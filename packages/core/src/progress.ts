@@ -1,6 +1,6 @@
 import { e1rm } from "./e1rm";
 import { kg, kgHalf } from "./format";
-import { beatenPrs, bestE1rm, type LoggedSet, type PrHit } from "./pr";
+import { bestE1rm, setRecords, type LoggedSet, type PrHit } from "./pr";
 import { isWorkSet } from "./setKind";
 
 // Derived views of the set log that the apps' screens show: PR history, per-lift summaries,
@@ -15,13 +15,13 @@ export function prTimeline<S extends LoggedSet>(sets: S[]): PrEvent<S>[] {
   const sorted = [...sets].sort((a, b) => a.at.localeCompare(b.at));
   const out: PrEvent<S>[] = [];
   sorted.forEach((s, i) => {
-    for (const hit of beatenPrs(sorted.slice(0, i), s)) out.push({ ...hit, set: s });
+    for (const hit of setRecords(sorted.slice(0, i), s)) out.push({ ...hit, set: s });
   });
   return out;
 }
 
 /** The records a logged set beat when it was done, against the sets before it. */
-export const prsOf = (sets: readonly LoggedSet[], set: LoggedSet) => beatenPrs(sets.filter((s) => s.at < set.at), set);
+export const prsOf = (sets: readonly LoggedSet[], set: LoggedSet) => setRecords(sets.filter((s) => s.at < set.at), set);
 
 export interface LiftSummary {
   exerciseId: string;
@@ -81,4 +81,22 @@ export function byDay<S extends LoggedSet>(sets: S[]): [day: string, sets: S[]][
     days.set(day, [...(days.get(day) ?? []), s]);
   }
   return [...days.entries()].map(([day, list]) => [day, list.reverse()]);
+}
+
+export interface PrGroup<S extends LoggedSet = LoggedSet> {
+  set: S;
+  /** Records the set holds, the weight record (1RM or rep PR) first. */
+  hits: PrHit[];
+}
+
+/** One entry per set: a heavy single is often a 1RM and an e1RM at once. Keeps the events' order. */
+export function bySet<S extends LoggedSet>(events: readonly PrEvent<S>[]): PrGroup<S>[] {
+  const out: PrGroup<S>[] = [];
+  for (const { set, ...hit } of events) {
+    const last = out[out.length - 1];
+    if (last?.set === set) last.hits.push(hit);
+    else out.push({ set, hits: [hit] });
+  }
+  for (const g of out) g.hits.sort((a, b) => Number(a.kind === "e1rm") - Number(b.kind === "e1rm"));
+  return out;
 }

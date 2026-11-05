@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { filterPrs, inPeriod, pointsIn, prTimeline, type LoggedSet } from "./index";
 
 const NOW = Date.parse("2026-06-30T12:00:00Z");
-const s = (exerciseId: string, at: string, weight: number, reps = 5): LoggedSet => ({ exerciseId, weight, reps, at });
+// Sets done in a workout: the first one at a rep count has nothing to beat.
+const s = (exerciseId: string, at: string, weight: number, reps = 5): LoggedSet => ({ exerciseId, weight, reps, at, workoutId: "w" });
 
 describe("inPeriod / pointsIn", () => {
   it("keeps everything for all and cuts the rest by days back from now", () => {
