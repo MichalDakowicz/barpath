@@ -39,6 +39,7 @@ Tags: `[mobile]` `[web]` `[core]` (shared logic) `[db]` (Supabase) `[coach]` (LL
 - [x] `[mobile]` Gym mode: screen stays on, big buttons, one-handed use, persistent notification with the current set and timer
 - [x] `[mobile]` In-workout history peek: long-press an exercise to see its last 3 sessions, rep PRs and e1RM
 - [x] `[mobile]` Per-exercise setup notes (seat height, grip, stance)
+- [x] `[web]` + `[core]` Records: e1RM chart over real time with periods and a hover readout, PR feed with filters (exercise, type, period)
 - [ ] `[mobile]` Records screen + e1RM charts, PR feed with filters (exercise, type, period)
 
 ### Data

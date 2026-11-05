@@ -14,3 +14,4 @@ export * from "./setKind";
 export * from "./rest";
 export * from "./warmup";
 export * from "./notes";
+export * from "./records";

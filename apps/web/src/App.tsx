@@ -8,6 +8,7 @@ import { useTheme } from "./lib/theme";
 import { History } from "./screens/History";
 import { Plans } from "./screens/Plans";
 import { Login } from "./screens/Login";
+import { PrFeed } from "./screens/PrFeed";
 import { Profile } from "./screens/Profile";
 import { Records } from "./screens/Records";
 import { Today } from "./screens/Today";
@@ -106,7 +107,9 @@ export function App() {
         <Avatar name={name} photo={photo} active={page === "profile"} />
       </header>
       <main>
-        {page === "records" ? (
+        {page === "records" && param === "prs" ? (
+          <PrFeed exercise={sub} />
+        ) : page === "records" ? (
           <Records focus={param} />
         ) : page === "plans" ? (
           <Plans planId={param} sessionId={sub} />
