@@ -11,6 +11,7 @@ import { supabase } from "./lib/supabase";
 import { useTheme } from "./lib/theme";
 import { History } from "./screens/History";
 import { Plans } from "./screens/Plans";
+import { Coach } from "./screens/Coach";
 import { Login } from "./screens/Login";
 import { PrFeed } from "./screens/PrFeed";
 import { Profile } from "./screens/Profile";
@@ -100,6 +101,7 @@ export function App() {
     { href: "#/records", label: "Records", on: page === "records" },
     { href: "#/history", label: "History", on: page === "history" },
     { href: "#/plans", label: "Plans", on: page === "plans" },
+    { href: "#/coach", label: "Coach", on: page === "coach" },
   ];
 
   const name = profile.display_name ?? (session?.user.user_metadata.full_name as string | undefined) ?? null;
@@ -125,6 +127,8 @@ export function App() {
           <Records focus={param} profile={live} />
         ) : page === "plans" ? (
           <Plans planId={param} sessionId={sub} />
+        ) : page === "coach" ? (
+          <Coach signedIn={!!session} />
         ) : page === "history" ? (
           <History profile={live} />
         ) : page === "profile" ? (

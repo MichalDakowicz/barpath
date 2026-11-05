@@ -43,7 +43,7 @@ export async function* runCoach(p: Provider, run: CoachRun, fetchImpl: typeof fe
     messages.push({
       role: "assistant",
       content: result.text || null,
-      tool_calls: result.toolCalls.map((c) => ({ id: c.id, type: "function", function: { name: c.name, arguments: c.rawArguments || "{}" } })),
+      tool_calls: result.toolCalls.map((c) => ({ id: c.id, type: "function", function: { name: c.name, arguments: c.rawArguments || "{}" }, ...(c.extra !== undefined && { extra_content: c.extra }) })),
     });
     for (const call of result.toolCalls) {
       yield { type: "tool", name: call.name };

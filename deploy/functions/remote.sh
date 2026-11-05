@@ -26,4 +26,6 @@ fi
 if ! docker exec sb-barpath-edge-functions sh -c '[ -n "$LLM_KEY_SECRET" ] && [ -n "$LLM_PRIVATE_ORIGINS" ]'; then
   docker compose up -d functions
 fi
+# The runtime keeps the code it first loaded for each function, so new files only take effect after a restart.
+docker restart sb-barpath-edge-functions >/dev/null
 echo "Functions ready."
