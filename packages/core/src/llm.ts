@@ -1,0 +1,119 @@
+/** AI providers a user can connect with their own key (all OpenAI-compatible). Local ones (Ollama, LM Studio) stay on the device and are not listed here. */
+export interface LlmProvider {
+  /** Stored as `provider` in `llm_credential`: lowercase letters, digits, - and _. */
+  id: string;
+  label: string;
+  /** Null for a provider the user types in. */
+  baseUrl: string | null;
+  /** A starting point; any model the provider offers works. */
+  model: string;
+  keyUrl: string | null;
+  steps: string[];
+  /** Shown next to the provider when its terms touch the user's data. */
+  warning?: string;
+}
+
+export const GEMINI_FREE_TIER_WARNING =
+  "Google's free Gemini tier may use what you send to improve its models. The coach sees your training history, and later your sleep and HRV. Use a key with billing turned on if you would rather it didn't.";
+
+export const LLM_PROVIDERS: LlmProvider[] = [
+  {
+    id: "gemini",
+    label: "Gemini",
+    baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
+    model: "gemini-2.5-flash",
+    keyUrl: "https://aistudio.google.com/apikey",
+    steps: ["Open Google AI Studio and sign in with a Google account.", "Choose Create API key (a new project is fine) and copy it.", "Paste it below and save, then press Test."],
+    warning: GEMINI_FREE_TIER_WARNING,
+  },
+  {
+    id: "openrouter",
+    label: "OpenRouter",
+    baseUrl: "https://openrouter.ai/api/v1",
+    model: "google/gemini-2.5-flash",
+    keyUrl: "https://openrouter.ai/keys",
+    steps: ["Open OpenRouter and sign in.", "Create a key under Keys and copy it.", "Paste it below and save, then press Test."],
+  },
+  {
+    id: "groq",
+    label: "Groq",
+    baseUrl: "https://api.groq.com/openai/v1",
+    model: "llama-3.3-70b-versatile",
+    keyUrl: "https://console.groq.com/keys",
+    steps: ["Open the Groq console and sign in.", "Create an API key and copy it.", "Paste it below and save, then press Test."],
+  },
+  {
+    id: "custom",
+    label: "Other",
+    baseUrl: null,
+    model: "",
+    keyUrl: null,
+    steps: ["Use any provider that speaks the OpenAI chat API over https.", "The base URL is the part before /chat/completions, e.g. https://api.example.com/v1.", "Paste the key below and save, then press Test."],
+  },
+];
+
+export const DEFAULT_LLM_PROVIDER = "gemini";
+
+export const llmProvider = (id: string) => LLM_PROVIDERS.find((p) => p.id === id);
+export const llmProviderLabel = (id: string) => llmProvider(id)?.label ?? id;
+
+/** What `my_llm_keys()` returns: everything about a saved key except the key. */
+export interface LlmKeyInfo {
+  provider: string;
+  base_url: string;
+  model: string;
+  key_last4: string;
+  updated_at: string;
+}
+
+export interface LlmKeyForm {
+  provider: string;
+  baseUrl: string;
+  model: string;
+  key: string;
+}
+
+/** The first thing wrong with the form, in words for the user, or null. The server checks again. */
+export function checkLlmForm(f: LlmKeyForm): string | null {
+  if (!/^\S{8,512}$/.test(f.key.trim())) return "Paste the whole key, without spaces.";
+  const model = f.model.trim();
+  if (model.length < 1 || model.length > 100) return "Enter a model name.";
+  if (llmProvider(f.provider)?.baseUrl === null) {
+    try {
+      if (new URL(f.baseUrl.trim()).protocol !== "https:") throw new Error();
+    } catch {
+      return "The base URL must be a full address starting with https://.";
+    }
+  }
+  return null;
+}
+
+const SAVE_ERRORS: Record<string, string> = {
+  bad_key: "That key doesn't look right. Paste the whole key, without spaces.",
+  bad_model: "Enter a model name.",
+  bad_base_url: "That base URL isn't allowed. It has to be a public https address.",
+  bad_provider: "Unknown provider.",
+  rate_limited: "Too many tries. Wait a minute and try again.",
+  not_signed_in: "Sign in again, then retry.",
+  not_configured: "Keys can't be saved yet: the server isn't set up for it.",
+  no_key: "No key saved for that provider yet.",
+  cannot_decrypt: "The saved key can't be read any more. Save it again.",
+};
+
+export const llmErrorMessage = (code: string | undefined) => (code && SAVE_ERRORS[code]) || "Something went wrong. Check your connection and try again.";
+
+export interface LlmTestResult {
+  ok: boolean;
+  status: number;
+  reply?: string;
+  detail?: string;
+}
+
+export function llmTestMessage(r: LlmTestResult): string {
+  if (r.ok) return "Works. The model answered.";
+  if (r.status === 401 || r.status === 403) return "The provider refused this key. Check that you copied all of it.";
+  if (r.status === 404) return r.detail ? `The provider says: ${r.detail}` : "The provider doesn't know that model or address.";
+  if (r.status === 429) return "The provider says you're out of quota or going too fast. Try again later.";
+  if (r.status === 0) return "Couldn't reach the provider.";
+  return r.detail ? `The provider answered ${r.status}: ${r.detail}` : `The provider answered ${r.status}.`;
+}
