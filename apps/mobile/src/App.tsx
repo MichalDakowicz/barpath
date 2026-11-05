@@ -4,6 +4,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AppShell } from "./AppShell";
 import { useSession } from "./hooks/useSession";
 import { loadLibrary, useLibraryVersion } from "./lib/exercises";
+import { bundleStart } from "./lib/startup";
 import { attachGyms, detachGyms } from "./lib/gyms";
 import { attachPrefs, detachPrefs } from "./lib/prefs";
 import { attachNotes, detachNotes } from "./lib/notes";
@@ -24,7 +25,11 @@ export function App() {
   useLibraryVersion();
 
   useEffect(() => {
-    if (session !== undefined) void SplashScreen.hideAsync();
+    if (session === undefined) return;
+    void SplashScreen.hideAsync();
+    // Startup budget check (TASKS: cold start < 1.5 s). Native start before the bundle isn't in this
+    // number; time the whole launch from `am start` to this line in logcat.
+    console.info(`[barpath] first screen ${Date.now() - bundleStart} ms after the bundle started`);
   }, [session]);
 
   useEffect(() => {
