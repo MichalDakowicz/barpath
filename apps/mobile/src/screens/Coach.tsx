@@ -60,10 +60,10 @@ export function Coach() {
     void load();
   }, [load]);
 
-  async function send() {
-    const text = draft.trim();
+  async function send(answer?: string) {
+    const text = (answer ?? draft).trim();
     if (!text || reply !== null) return;
-    setDraft("");
+    if (answer === undefined) setDraft("");
     setError(null);
     setReply("");
     setMessages((m) => [...m, { id: `local-${Date.now()}`, role: "user", content: text, at: new Date().toISOString() }]);
@@ -81,7 +81,7 @@ export function Coach() {
     setReply(null);
     setTool(null);
     await load();
-    if (failed) setDraft(text);
+    if (failed && answer === undefined) setDraft(text);
   }
 
   async function clear() {
@@ -105,11 +105,24 @@ export function Coach() {
         {messages.length === 0 && reply === null && (
           <Label>Ask about your next session, a load for today, or how to move your bench. The coach reads your history, records and plan, and never changes a plan without your OK.</Label>
         )}
-        {messages.map((m) => (
-          <View key={m.id} style={bubble(m.role)}>
-            <Body>{m.content}</Body>
-          </View>
-        ))}
+        {messages.map((m, i) =>
+          m.options && i === messages.length - 1 && reply === null ? (
+            <View key={m.id} style={[s.ask, { borderColor: colors.edge, backgroundColor: colors.surface }]}>
+              <Body style={s.question}>{m.content}</Body>
+              <View style={s.tiles}>
+                {m.options.map((o) => (
+                  <Pressable key={o} accessibilityRole="button" onPress={() => void send(o)} style={[s.tile, { borderColor: colors.edge, backgroundColor: colors.tint }]}>
+                    <Text style={[s.tileText, { color: colors.fg }]}>{o}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+          ) : (
+            <View key={m.id} style={bubble(m.role)}>
+              <Body>{m.content}</Body>
+            </View>
+          ),
+        )}
         {reply !== null && (
           <View style={bubble("assistant")}>
             {reply ? <Body>{reply}</Body> : <Label>{tool ? (TOOL_LABEL[tool] ?? "Working it out") : "Thinking"}…</Label>}
@@ -159,6 +172,11 @@ const s = StyleSheet.create({
   user: { alignSelf: "flex-end" },
   assistant: { alignSelf: "flex-start" },
   alert: { backgroundColor: brights.yellow, color: ink.onBright, borderWidth: 2, borderColor: ink.outline, borderRadius: 12, padding: 12, fontSize: 15 },
+  ask: { borderWidth: 2, borderRadius: radius.card, padding: 14, gap: 12 },
+  question: { fontFamily: fonts.bodySemi },
+  tiles: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  tile: { minHeight: 52, minWidth: 96, paddingHorizontal: 18, borderWidth: 2, borderRadius: radius.button, alignItems: "center", justifyContent: "center" },
+  tileText: { fontFamily: fonts.bodyBold, fontSize: 16 },
   clear: { alignSelf: "center", padding: 10 },
   bar: { flexDirection: "row", alignItems: "flex-end", gap: 8, paddingHorizontal: 16, paddingVertical: 10, borderTopWidth: 1 },
   input: { flex: 1, minHeight: 48, maxHeight: 140, borderWidth: 2, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontFamily: fonts.body, fontSize: 16 },

@@ -98,3 +98,17 @@ describe("coachEventMessage", () => {
     expect(coachEventMessage(err(400, "Request contains an invalid argument"))).toMatch(/couldn't answer/);
   });
 });
+
+describe("history", () => {
+  it("returns messages oldest first and keeps a question's options", async () => {
+    const rows = [
+      { id: "2", role: "assistant", content: "How many days?", created_at: "t2", ask: { question: "How many days?", options: ["3 days", "4 days"] } },
+      { id: "1", role: "user", content: "plan please", created_at: "t1", ask: null },
+    ];
+    const chain = { select: () => chain, order: () => chain, limit: async () => ({ data: rows, error: null }) };
+    const msgs = await createCoachClient({ ...backend(new Response("")), from: () => chain }).history();
+    expect(msgs.map((m) => m.id)).toEqual(["1", "2"]);
+    expect(msgs[0]).not.toHaveProperty("options");
+    expect(msgs[1]!.options).toEqual(["3 days", "4 days"]);
+  });
+});

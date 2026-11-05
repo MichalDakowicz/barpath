@@ -3,7 +3,13 @@
 
 import { chatStream, type Message, type Provider, type ToolSpec } from "./llm.ts";
 
-export type CoachEvent = { type: "text"; delta: string } | { type: "tool"; name: string } | { type: "done"; text: string };
+/** A question the lifter answers by tapping one of the options. */
+export interface Ask {
+  question: string;
+  options: string[];
+}
+
+export type CoachEvent = { type: "text"; delta: string } | { type: "tool"; name: string } | { type: "done"; text: string; ask?: Ask };
 
 export interface CoachRun {
   system: string;
@@ -28,6 +34,7 @@ const asText = (v: unknown) => {
 export async function* runCoach(p: Provider, run: CoachRun, fetchImpl: typeof fetch = fetch): AsyncGenerator<CoachEvent> {
   const messages: Message[] = [{ role: "system", content: run.system }, ...run.history];
   const known = new Set(run.tools.map((t) => t.name));
+  const isAsk = (v: unknown): v is { ask: Ask } => !!v && typeof v === "object" && "ask" in v && typeof (v as { ask: Ask }).ask?.question === "string";
 
   for (let step = 0; step < (run.maxSteps ?? 6); step++) {
     let result;
@@ -45,6 +52,7 @@ export async function* runCoach(p: Provider, run: CoachRun, fetchImpl: typeof fe
       content: result.text || null,
       tool_calls: result.toolCalls.map((c) => ({ id: c.id, type: "function", function: { name: c.name, arguments: c.rawArguments || "{}" }, ...(c.extra !== undefined && { extra_content: c.extra }) })),
     });
+    let asked: Ask | undefined;
     for (const call of result.toolCalls) {
       yield { type: "tool", name: call.name };
       let out: unknown;
@@ -58,6 +66,12 @@ export async function* runCoach(p: Provider, run: CoachRun, fetchImpl: typeof fe
         }
       }
       messages.push({ role: "tool", tool_call_id: call.id, content: asText(out) });
+      if (isAsk(out)) asked = out.ask;
+    }
+    // A question ends the turn: the lifter's tap is the next message.
+    if (asked) {
+      yield { type: "done", text: asked.question, ask: asked };
+      return;
     }
   }
   yield { type: "text", delta: FALLBACK };

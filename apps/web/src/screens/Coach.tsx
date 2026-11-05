@@ -45,10 +45,10 @@ export function Coach({ signedIn }: { signedIn: boolean }) {
     end.current?.scrollIntoView({ block: "end" });
   }, [messages, reply, tool, changes]);
 
-  async function send() {
-    const text = draft.trim();
+  async function send(answer?: string) {
+    const text = (answer ?? draft).trim();
     if (!text || reply !== null) return;
-    setDraft("");
+    if (answer === undefined) setDraft("");
     setError(null);
     setReply("");
     setMessages((m) => [...m, { id: `local-${Date.now()}`, role: "user", content: text, at: new Date().toISOString() }]);
@@ -66,7 +66,7 @@ export function Coach({ signedIn }: { signedIn: boolean }) {
     setReply(null);
     setTool(null);
     await load();
-    if (failed) setDraft(text);
+    if (failed && answer === undefined) setDraft(text);
   }
 
   async function clear() {
@@ -108,11 +108,24 @@ export function Coach({ signedIn }: { signedIn: boolean }) {
             Ask about your next session, a load for today, or how to move your bench. The coach reads your history, records and plan, and never changes a plan without your OK.
           </p>
         )}
-        {messages.map((m) => (
-          <p key={m.id} className={`bubble ${m.role}`}>
-            {m.content}
-          </p>
-        ))}
+        {messages.map((m, i) =>
+          m.options && i === messages.length - 1 && reply === null ? (
+            <div key={m.id} className="ask">
+              <p className="ask-question">{m.content}</p>
+              <div className="tiles">
+                {m.options.map((o) => (
+                  <button key={o} className="tile" onClick={() => void send(o)}>
+                    {o}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <p key={m.id} className={`bubble ${m.role}`}>
+              {m.content}
+            </p>
+          ),
+        )}
         {reply !== null && (reply ? <p className="bubble assistant">{reply}</p> : <p className="bubble assistant working">{tool ? working(tool) : "Thinking"}…</p>)}
         {changes.map((c) => (
           <ChangeCard key={c.id} change={c} onDone={() => void load()} />

@@ -127,6 +127,7 @@ export function WorkoutScreen({ workout, bar, plates, scale, onDone }: WorkoutSc
               onFocus={(row, field, e) => focus(b.index, row, field, e)}
               onLog={() => w.log(b)}
               onUndo={() => w.undo(b)}
+              onHint={() => w.applyHint(b)}
               onAddRow={() => w.addRow(b)}
               onRemove={() => w.removeExercise(b)}
               onSetType={(row) => {

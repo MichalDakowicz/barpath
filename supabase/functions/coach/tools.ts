@@ -100,6 +100,15 @@ export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(
         must(await db.from("coach_note").insert({ note }));
         return { saved: true };
       }
+      case "ask_user": {
+        const question = typeof args.question === "string" ? args.question.trim() : "";
+        const options = Array.isArray(args.options) ? args.options.map((o) => (typeof o === "string" ? o.trim() : "")) : [];
+        if (!question || question.length > 300) throw new BadToolArgs("question must be 1 to 300 characters");
+        if (options.length < 2 || options.length > 6 || options.some((o) => !o || o.length > 40) || new Set(options).size !== options.length) {
+          throw new BadToolArgs("options must be 2 to 6 different answers of up to 40 characters");
+        }
+        return { ask: { question, options }, note: "Shown to the lifter as tiles. Stop here and wait for their tap; do not write more." };
+      }
       case "generate_plan": {
         const days = args.days_per_week;
         if (typeof days !== "number") throw new BadToolArgs("days_per_week is required");
