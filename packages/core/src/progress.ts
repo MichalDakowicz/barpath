@@ -1,6 +1,6 @@
 import { e1rm } from "./e1rm";
 import { kg, kgHalf } from "./format";
-import { bestE1rm, setRecords, type LoggedSet, type PrHit } from "./pr";
+import { bestE1rm, recordTracker, setRecords, type LoggedSet, type PrHit } from "./pr";
 import { isWorkSet } from "./setKind";
 
 // Derived views of the set log that the apps' screens show: PR history, per-lift summaries,
@@ -14,9 +14,11 @@ export interface PrEvent<S extends LoggedSet = LoggedSet> extends PrHit {
 export function prTimeline<S extends LoggedSet>(sets: S[]): PrEvent<S>[] {
   const sorted = [...sets].sort((a, b) => a.at.localeCompare(b.at));
   const out: PrEvent<S>[] = [];
-  sorted.forEach((s, i) => {
-    for (const hit of setRecords(sorted.slice(0, i), s)) out.push({ ...hit, set: s });
-  });
+  const records = recordTracker();
+  for (const s of sorted) {
+    for (const hit of records.check(s)) out.push({ ...hit, set: s });
+    records.add(s);
+  }
   return out;
 }
 

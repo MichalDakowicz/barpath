@@ -92,5 +92,47 @@ export function detectPrs(history: LoggedSet[], set: LoggedSet): PrHit[] {
  * has nothing to beat, so it's not one. A lift logged on its own is a PR by intent: its first
  * mark at a rep count is a record too.
  */
-export const setRecords = (history: LoggedSet[], set: LoggedSet) =>
-  detectPrs(history, set).filter((h) => h.previous !== null || set.workoutId === undefined);
+export const setRecords = (history: LoggedSet[], set: LoggedSet) => detectPrs(history, set).filter((h) => counts(h, set));
+
+const counts = (h: PrHit, set: LoggedSet) => h.previous !== null || set.workoutId === undefined;
+
+/**
+ * The same records as setRecords, kept up to date one set at a time: feed sets in time order
+ * and each is checked against running bests instead of the whole history (linear, not quadratic).
+ */
+export function recordTracker() {
+  const reps = new Map<string, Map<number, number>>();
+  const est = new Map<string, number>();
+  return {
+    /** Records this set holds over everything added so far. */
+    check(set: LoggedSet): PrHit[] {
+      if (!isWorkSet(set)) return [];
+      const own = reps.get(set.exerciseId);
+      const hits: PrHit[] = [];
+      if (set.reps >= 1 && set.reps <= 12) {
+        const prev = own?.get(set.reps) ?? null;
+        if (prev === null || set.weight > prev) {
+          hits.push(set.reps === 1 ? { kind: "1rm", value: set.weight, previous: prev } : { kind: "rep", value: set.weight, previous: prev, reps: set.reps });
+        }
+      }
+      if (set.reps <= 10) {
+        const prev = est.get(set.exerciseId) ?? null;
+        const v = e1rm(set.weight, set.reps, set.rpe);
+        if (prev === null || v > prev) hits.push({ kind: "e1rm", value: v, previous: prev });
+      }
+      return hits.filter((h) => counts(h, set));
+    },
+    add(set: LoggedSet) {
+      if (!isWorkSet(set)) return;
+      if (set.reps >= 1 && set.reps <= 12) {
+        const own = reps.get(set.exerciseId) ?? new Map<number, number>();
+        if (set.weight > (own.get(set.reps) ?? -Infinity)) own.set(set.reps, set.weight);
+        reps.set(set.exerciseId, own);
+      }
+      if (set.reps <= 10) {
+        const v = e1rm(set.weight, set.reps, set.rpe);
+        if (v > (est.get(set.exerciseId) ?? -Infinity)) est.set(set.exerciseId, v);
+      }
+    },
+  };
+}
