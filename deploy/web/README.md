@@ -1,7 +1,8 @@
 # Web hosting
 
 The web app is a static build served by a small nginx container (`barpath-web`) on the home
-server, behind the existing public gateway and Cloudflare tunnel, at **https://barpath.dakowicz.xyz**.
+server at `127.0.0.1:18105`. The Cloudflare tunnel sends **https://barpath.dakowicz.xyz** straight
+to it, the same way as the other static sites (`dakowicz.xyz`, `dashboard.dakowicz.xyz`).
 
 ## Deploy
 
@@ -10,19 +11,34 @@ bash deploy/web/deploy.sh
 ```
 
 Builds `apps/web` with `apps/web/.env.local`, copies it to `~/barpath-web/dist` on the server,
-and (re)starts the container on `127.0.0.1:8105`.
+and (re)starts the container.
 
-## One-time setup (needs the owner)
+## One-time setup (owner)
 
-1. **Gateway**: add a server block for `barpath.dakowicz.xyz` to
-   `~/supabase-hosting/public-gateway/default.conf` that proxies to `http://host.docker.internal:8105`
-   (or the host IP the gateway already uses for the Supabase stacks), then
-   `docker exec supabase-public-gateway-api-proxy-1 nginx -s reload`.
-2. **Tunnel**: add `barpath.dakowicz.xyz` to the tunnel's `tunnel.yml` ingress and add the DNS
-   route (`cloudflared tunnel route dns <tunnel> barpath.dakowicz.xyz`), then
-   `sudo systemctl restart cloudflared`.
-3. **Google OAuth** (GCP project `barpath-513710`, client "Barpath web (Supabase)"): add
+The container is running (`barpath-web`, `127.0.0.1:18105`). To put it online:
+
+1. Tunnel ingress, DNS route and restart, on the server:
+
+   ```bash
+   cd ~/supabase-hosting/public-gateway && cp tunnel.yml tunnel.yml.before-barpath-web
+   # Add before the final "- service: http_status:404" line:
+   #   - hostname: barpath.dakowicz.xyz
+   #     service: http://127.0.0.1:18105
+   #     originRequest:
+   #       httpHostHeader: barpath.dakowicz.xyz
+   ~/supabase-hosting/bin/cloudflared tunnel ingress validate --config tunnel.yml
+   ~/supabase-hosting/bin/cloudflared tunnel route dns 4f6f1882-41b2-4a47-8bb0-f2f1a9233639 barpath.dakowicz.xyz
+   sudo systemctl restart cloudflared
+   ```
+
+2. Supabase auth redirects, in `~/supabase-hosting/projects/barpath/.env` (keep localhost for development):
+
+   ```
+   SITE_URL=https://barpath.dakowicz.xyz
+   ADDITIONAL_REDIRECT_URLS=https://barpath.dakowicz.xyz,https://barpath.dakowicz.xyz/**,http://localhost:5173,http://localhost:5173/**
+   ```
+
+   then restart auth: `docker restart sb-barpath-auth`.
+
+3. Google Cloud console, project `barpath-513710`, OAuth client "Barpath web (Supabase)": add
    `https://barpath.dakowicz.xyz` to Authorized JavaScript origins.
-4. **Supabase auth**: in `~/supabase-hosting/projects/barpath/.env` set
-   `SITE_URL=https://barpath.dakowicz.xyz` and add it to `ADDITIONAL_REDIRECT_URLS`
-   (keep `http://localhost:5173` for development), then restart the auth container.
