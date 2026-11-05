@@ -1,16 +1,18 @@
-import { diffSessions, isStale, sessionsOf, withSessions, type CoachChange, type Plan } from "@barpath/core";
+import { diffSessions, exerciseById, isStale, newPlanOf, previousActiveOf, sessionsOf, toPlan, withSessions, type CoachChange, type Plan } from "@barpath/core";
 import { useState } from "react";
 import { coach } from "../lib/coach";
-import { getPlans, savePlan } from "../lib/plans";
+import { deletePlan, getPlans, savePlan, setActivePlan } from "../lib/plans";
 
 /** A coach change: a plan proposal to accept or reject, or a change already made that can be undone. */
 export function ChangeCard({ change, onDone }: { change: CoachChange; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const plan: Plan | undefined = getPlans().find((p) => p.id === change.planId);
+  const isNew = change.kind === "plan" && change.planId === null;
+  const draft = isNew ? newPlanOf(change.after) : null;
   const proposed = change.status === "proposed";
   const before = sessionsOf(change.before);
-  const lines = change.kind === "plan" ? diffSessions(before, sessionsOf(change.after)) : [];
+  const lines = change.kind === "plan" && !isNew ? diffSessions(before, sessionsOf(change.after)) : [];
   const stale = change.kind === "plan" && !!plan && (proposed ? isStale(before, plan) : false);
 
   async function run(action: () => Promise<void>) {
@@ -26,6 +28,20 @@ export function ChangeCard({ change, onDone }: { change: CoachChange; onDone: ()
     }
   }
 
+  // A new plan takes the change's id, so undoing it can find and remove it.
+  const create = async () => {
+    if (!draft) throw new Error("draft");
+    savePlan(toPlan({ ...draft, notes: [] }, change.id, new Date().toISOString()));
+    setActivePlan(change.id);
+    await coach.setStatus(change.id, "applied");
+  };
+  const remove = async () => {
+    const back = previousActiveOf(change.before);
+    await deletePlan(change.id);
+    if (back && getPlans().some((p) => p.id === back)) setActivePlan(back);
+    await coach.setStatus(change.id, "undone");
+  };
+
   const swap = (sessions: unknown, status: "applied" | "undone") => async () => {
     if (!plan) throw new Error("plan");
     savePlan(withSessions(plan, sessionsOf(sessions), new Date().toISOString()));
@@ -35,7 +51,7 @@ export function ChangeCard({ change, onDone }: { change: CoachChange; onDone: ()
   return (
     <div className="change-card">
       <p className="change-title">
-        <span className="eyebrow">{change.kind === "plan" ? "Plan change" : "Profile change"}</span>
+        <span className="eyebrow">{isNew ? "New plan" : change.kind === "plan" ? "Plan change" : "Profile change"}</span>
         {change.summary}
       </p>
       {lines.length > 0 && (
@@ -47,8 +63,17 @@ export function ChangeCard({ change, onDone }: { change: CoachChange; onDone: ()
           ))}
         </ul>
       )}
+      {draft && (
+        <ul className="change-lines">
+          {draft.sessions.map((s) => (
+            <li key={s.id} className="added">
+              <strong>{s.name}</strong> {s.exercises.map((e) => exerciseById(e.exerciseId)?.name ?? e.exerciseId).join(", ")}
+            </li>
+          ))}
+        </ul>
+      )}
       {stale && <p className="muted">You edited this plan after the coach proposed this, so it can't be applied. Ask for a new version.</p>}
-      {!plan && change.kind === "plan" && <p className="muted">The plan this was for no longer exists.</p>}
+      {!plan && change.kind === "plan" && !isNew && <p className="muted">The plan this was for no longer exists.</p>}
       {error && (
         <p className="log-pr-error" role="alert">
           {error}
@@ -57,7 +82,7 @@ export function ChangeCard({ change, onDone }: { change: CoachChange; onDone: ()
       <div className="change-actions">
         {proposed && change.kind === "plan" && (
           <>
-            <button className="btn primary" disabled={busy || stale || !plan} onClick={() => void run(swap(change.after, "applied"))}>
+            <button className="btn primary" disabled={busy || stale || (isNew ? !draft : !plan)} onClick={() => void run(isNew ? create : swap(change.after, "applied"))}>
               Accept
             </button>
             <button className="btn" disabled={busy} onClick={() => void run(() => coach.setStatus(change.id, "rejected"))}>
@@ -65,8 +90,8 @@ export function ChangeCard({ change, onDone }: { change: CoachChange; onDone: ()
             </button>
           </>
         )}
-        {!proposed && change.kind === "plan" && plan && (
-          <button className="btn" disabled={busy} onClick={() => void run(swap(change.before, "undone"))}>
+        {!proposed && change.kind === "plan" && (isNew || plan) && (
+          <button className="btn" disabled={busy} onClick={() => void run(isNew ? remove : swap(change.before, "undone"))}>
             Undo
           </button>
         )}

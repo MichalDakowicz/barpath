@@ -68,6 +68,12 @@ export const WRITE_TOOLS: CoachToolSpec[] = [
     parameters: obj({ summary: str("One sentence: what changes and why", { maxLength: 500 }), sessions: { type: "array", description: "The full new session list", items: { type: "object" } } }, ["summary", "sessions"]),
   },
   {
+    name: "generate_plan",
+    description:
+      "Build a first plan with code (split, exercises from the lifter's gym and preferences, loads from their e1RMs) and propose it as a new plan the lifter accepts. Use when they have no plan or ask for a fresh one. Then explain it briefly; do not list every set.",
+    parameters: obj({ days_per_week: num("Training days per week, 2 to 6", { minimum: 2, maximum: 6 }), name: str("Optional plan name", { maxLength: 80 }) }, ["days_per_week"]),
+  },
+  {
     name: "update_profile",
     description: "Change the lifter's goal (strength, hypertrophy, hybrid), coach tone (buddy, professional) or effort scale (rpe, rir). Only when they asked.",
     parameters: obj({ goal: str("strength | hypertrophy | hybrid", { enum: ["strength", "hypertrophy", "hybrid"] }), tone: str("buddy | professional", { enum: ["buddy", "professional"] }), effort_scale: str("rpe | rir", { enum: ["rpe", "rir"] }) }),
