@@ -25,11 +25,11 @@ export function PrAttempt({ lift, sets, profile }: { lift: Exercise; sets: Logge
       <View style={s.row}>
         <View style={s.field}>
           <Label>Slept, h</Label>
-          <TextInput accessibilityLabel="Hours slept last night" style={input} keyboardType="decimal-pad" placeholder="7.5" placeholderTextColor={colors.muted} value={sleep.hours} onChangeText={(hours) => setSleep({ ...sleep, hours })} />
+          <TextInput accessibilityLabel="Hours slept last night" style={input} keyboardType="decimal-pad" placeholder="7.5" maxLength={4} placeholderTextColor={colors.muted} value={sleep.hours} onChangeText={(hours) => setSleep({ ...sleep, hours })} />
         </View>
         <View style={s.field}>
           <Label>Sleep score</Label>
-          <TextInput accessibilityLabel="Sleep score" style={input} keyboardType="number-pad" placeholder="0–100" placeholderTextColor={colors.muted} value={sleep.score} onChangeText={(score) => setSleep({ ...sleep, score })} />
+          <TextInput accessibilityLabel="Sleep score" style={input} keyboardType="number-pad" placeholder="0–100" placeholderTextColor={colors.muted} maxLength={3} value={sleep.score} onChangeText={(score) => setSleep({ ...sleep, score: score.replace(/[^0-9]/g, "") })} />
         </View>
       </View>
 

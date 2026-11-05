@@ -24,11 +24,11 @@ export function PrAttempt({ lift, sets, profile }: { lift: Exercise; sets: Logge
         <div className="try-pr-inputs">
           <label>
             <span className="setting-label">Slept last night, h</span>
-            <input className="text-input" inputMode="decimal" placeholder="7.5" value={sleep.hours} onChange={(e) => setSleep({ ...sleep, hours: e.target.value })} />
+            <input className="text-input" inputMode="decimal" placeholder="7.5" maxLength={4} value={sleep.hours} onChange={(e) => setSleep({ ...sleep, hours: e.target.value })} />
           </label>
           <label>
             <span className="setting-label">Sleep score (optional)</span>
-            <input className="text-input" inputMode="numeric" placeholder="0–100" value={sleep.score} onChange={(e) => setSleep({ ...sleep, score: e.target.value })} />
+            <input className="text-input" inputMode="numeric" placeholder="0–100" maxLength={3} value={sleep.score} onChange={(e) => setSleep({ ...sleep, score: e.target.value.replace(/[^0-9]/g, "") })} />
           </label>
         </div>
         <div className={`card ${ACCENT[check.verdict]}`} aria-live="polite">
