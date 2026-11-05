@@ -1,4 +1,4 @@
-import { bestE1rm, bySet, daysAgo, e1rmSeries, EXERCISES, kg, liftsIn, kgHalf, PR_LABEL, prTimeline, repMaxes, when, type Profile, type StoredSet } from "@barpath/core";
+import { bestE1rm, bySet, daysAgo, e1rmSeries, EXERCISES, kg, liftsIn, PERIODS, pointsIn, kgHalf, PR_LABEL, prTimeline, repMaxes, when, type Period, type Profile, type StoredSet } from "@barpath/core";
 import { useRef, useState } from "react";
 import { StyleSheet, View, type ScrollViewInstance } from "react-native";
 import { useSets } from "../lib/sets";
@@ -12,19 +12,22 @@ import { RepMaxGrid } from "../ui/RepMaxGrid";
 import { Screen } from "../ui/Screen";
 import { StatCard } from "../ui/StatCard";
 import { TopBarbell } from "../ui/TopBarbell";
-import { TrendChart } from "../ui/Charts";
+import { Pills } from "../ui/Pills";
+import { TrendChart } from "../ui/TrendChart";
 import { Body, Title } from "../ui/Type";
 
 interface RecordsProps {
   focus: string | null;
   onFocus: (id: string) => void;
+  onFeed: (id: string) => void;
   profile: Profile;
 }
 
-export function Records({ focus, onFocus, profile }: RecordsProps) {
+export function Records({ focus, onFocus, onFeed, profile }: RecordsProps) {
   const sets = useSets();
   /** "new" logs a PR; a set means editing it. */
   const [form, setForm] = useState<"new" | StoredSet | null>(null);
+  const [period, setPeriod] = useState<Period>("6m");
   const page = useRef<ScrollViewInstance>(null);
   const timeline = prTimeline(sets);
   const logged = liftsIn(sets);
@@ -68,7 +71,7 @@ export function Records({ focus, onFocus, profile }: RecordsProps) {
   const groups = bySet(prs);
   const lastGroup = groups[groups.length - 1];
   const lastPr = lastGroup && { set: lastGroup.set, ...lastGroup.hits[0]! };
-  const points = e1rmSeries(own);
+  const points = pointsIn(e1rmSeries(own), period);
   const hot = new Set(prs.filter((p) => p.kind !== "e1rm" && daysAgo(p.set.at) <= 7).map((p) => p.set.reps));
 
   return (
@@ -102,7 +105,8 @@ export function Records({ focus, onFocus, profile }: RecordsProps) {
       <PrAttempt lift={current} sets={own} profile={profile} />
 
       <Section title="Strength trend" hint="orange = new PR">
-        {points.length < 2 ? <Body>Not enough data for a chart yet. One more session.</Body> : <TrendChart points={points} prDays={prDays} />}
+        <Pills label="Period" options={PERIODS} value={period} onChange={setPeriod} />
+        {points.length < 2 ? <Body>Not enough sessions in this period for a chart.</Body> : <TrendChart points={points} prDays={prDays} />}
       </Section>
 
       <Section title="Rep maxes" hint="best kg for N reps">
@@ -111,6 +115,7 @@ export function Records({ focus, onFocus, profile }: RecordsProps) {
 
       <Section title="Recent PRs" hint={`last ${Math.min(8, groups.length)}`}>
         <PrList groups={groups} onEdit={edit} />
+        <Button label="All PRs →" onPress={() => onFeed(current.id)} />
       </Section>
     </Screen>
   );

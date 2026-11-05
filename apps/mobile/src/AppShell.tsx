@@ -11,6 +11,7 @@ import { History } from "./screens/History";
 import { NewPlan } from "./screens/NewPlan";
 import { PlanFlow, planRouteUp, type PlanRoute } from "./screens/PlanFlow";
 import { Plans } from "./screens/Plans";
+import { PrFeed } from "./screens/PrFeed";
 import { Profile } from "./screens/Profile";
 import { Records } from "./screens/Records";
 import { Today } from "./screens/Today";
@@ -18,7 +19,7 @@ import { WorkoutScreen } from "./screens/WorkoutScreen";
 import { Header } from "./ui/Header";
 import { TabBar, type Tab } from "./ui/TabBar";
 
-type Page = "today" | "records" | "history" | "profile" | "workout" | "plans" | "newPlan" | "plan" | "gyms" | "gym";
+type Page = "today" | "records" | "history" | "profile" | "workout" | "plans" | "newPlan" | "plan" | "gyms" | "gym" | "prFeed";
 
 const TABS: Tab<Page>[] = [
   { key: "today", label: "Today" },
@@ -27,7 +28,7 @@ const TABS: Tab<Page>[] = [
 ];
 
 /** The tab a page lives under; Profile and the plan screens have none. */
-const tabFor = (p: Page): Page | null => (["profile", "plans", "newPlan", "plan", "gyms", "gym"].includes(p) ? null : p);
+const tabFor = (p: Page): Page | null => (p === "prFeed" ? "records" : ["profile", "plans", "newPlan", "plan", "gyms", "gym"].includes(p) ? null : p);
 
 /**
  * Signed-in app: header, the current page, bottom nav. Android back returns to Today; inside
@@ -48,7 +49,7 @@ export function AppShell({ user }: { user: User }) {
       if (page === "today") return false;
       const up = page === "plan" && planRoute ? planRouteUp(planRoute) : null;
       if (up) setPlanRoute(up);
-      else setPage(page === "plan" || page === "newPlan" ? "plans" : page === "gym" ? "gyms" : page === "gyms" ? "profile" : "today");
+      else setPage(page === "plan" || page === "newPlan" ? "plans" : page === "gym" ? "gyms" : page === "gyms" ? "profile" : page === "prFeed" ? "records" : "today");
       return true;
     });
     return () => sub.remove();
@@ -78,7 +79,17 @@ export function AppShell({ user }: { user: User }) {
         {training ? (
           <WorkoutScreen workout={workout} bar={live.bar_kg} plates={live.plates} scale={live.effort_scale} onDone={() => setPage("today")} />
         ) : page === "records" ? (
-          <Records focus={focus} onFocus={setFocus} profile={live} />
+          <Records
+            focus={focus}
+            onFocus={setFocus}
+            onFeed={(id) => {
+              setFocus(id);
+              setPage("prFeed");
+            }}
+            profile={live}
+          />
+        ) : page === "prFeed" ? (
+          <PrFeed exercise={focus} profile={live} />
         ) : page === "history" ? (
           <History scale={profile.effort_scale} />
         ) : page === "plans" ? (
