@@ -7,7 +7,9 @@
     "build": "turbo run build",
     "test": "turbo run test",
     "typecheck": "turbo run typecheck",
-    "deploy:web": "powershell -NoProfile -ExecutionPolicy Bypass -File deploy/web/deploy.ps1"
+    "deploy:web": "powershell -NoProfile -ExecutionPolicy Bypass -File deploy/web/deploy.ps1",
+    "deploy:functions": "powershell -NoProfile -ExecutionPolicy Bypass -File deploy/functions/deploy.ps1",
+    "test:functions": "node --test \"supabase/functions/_shared/*.test.ts\""
   },
   "devDependencies": {
     "turbo": "^2.11.10",
