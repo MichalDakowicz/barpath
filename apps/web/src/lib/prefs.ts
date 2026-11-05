@@ -55,6 +55,8 @@ export async function clearPref(exerciseId: string) {
   if (userId && supabase) await supabase.from("exercise_pref").delete().eq("id", exerciseId);
 }
 
+export const getPrefs = () => prefs;
+
 export const usePrefs = () =>
   useSyncExternalStore(
     (l) => {

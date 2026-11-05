@@ -1591,3 +1591,59 @@ td.hot {
 .pref-mark.avoid {
   color: var(--red);
 }
+
+.data-note {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--tint);
+  font-weight: 600;
+}
+
+.unit-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.unit-pick .text-input {
+  width: auto;
+}
+
+.csv-import {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.csv-map {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.csv-map li {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 14px;
+  padding: 10px 0;
+  border-bottom: 1.5px solid var(--line);
+}
+
+.csv-map li.unsure .csv-match {
+  font-weight: 700;
+}
+
+.csv-match {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+@media (max-width: 720px) {
+  .csv-map li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

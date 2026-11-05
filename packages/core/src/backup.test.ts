@@ -1,0 +1,41 @@
+import { describe, expect, it } from "vitest";
+import { buildBackup, newById, parseBackup, setsToCsv, type StoredSet } from "./index";
+
+const set = (id: string, extra: Partial<StoredSet> = {}): StoredSet => ({ id, exerciseId: "squat", weight: 100, reps: 5, at: "2026-11-05T10:30:00.000Z", ...extra });
+
+describe("backup", () => {
+  it("round-trips a full export", () => {
+    const b = buildBackup({ profile: { goal: "strength" }, sets: [set("a")], plans: [], workouts: [], gyms: [], prefs: [{ id: "bench", pref: "avoid", updatedAt: "x" }], notes: [] }, new Date("2026-11-05T12:00:00Z"));
+    const r = parseBackup(JSON.stringify(b));
+    expect(r.ok && r.parts.sets).toEqual([set("a")]);
+    expect(r.ok && r.parts.prefs[0]?.pref).toBe("avoid");
+    expect(b.exportedAt).toBe("2026-11-05T12:00:00.000Z");
+  });
+
+  it("still reads version 1 files and skips bad sets", () => {
+    const r = parseBackup(JSON.stringify({ version: 1, sets: [set("a"), { id: "b", exerciseId: "squat", weight: "heavy", reps: 5, at: "x" }] }));
+    expect(r.ok && [r.parts.sets.length, r.skipped, r.parts.plans]).toEqual([1, 1, []]);
+  });
+
+  it("rejects files that aren't exports", () => {
+    expect(parseBackup("nope")).toEqual({ ok: false, error: "That file isn't JSON." });
+    expect(parseBackup('{"sets": []}').ok).toBe(false);
+  });
+
+  it("keeps only what isn't here yet", () => {
+    expect(newById([set("a")], [set("a"), set("b")]).map((s) => s.id)).toEqual(["b"]);
+  });
+});
+
+describe("setsToCsv", () => {
+  it("writes a header and one escaped row per set, oldest first", () => {
+    const csv = setsToCsv([
+      set("b", { at: "2026-11-06T09:00:00.000Z", videoUrl: 'https://x.y/?a="1",2', target: { weight: 100, reps: 5, rir: 2 } }),
+      set("a", { rpe: 8, kind: "warmup" }),
+    ]);
+    const lines = csv.trim().split("\n");
+    expect(lines[0]).toBe("date,time,exercise,exercise_id,weight_kg,reps,rpe,set_type,skipped,target_weight_kg,target_reps,target_rir,bodyweight_kg,video_url");
+    expect(lines[1]).toBe("2026-11-05,10:30:00,Back squat,squat,100,5,8,warmup,,,,,,");
+    expect(lines[2]).toBe('2026-11-06,09:00:00,Back squat,squat,100,5,,normal,,100,5,2,,"https://x.y/?a=""1"",2"');
+  });
+});

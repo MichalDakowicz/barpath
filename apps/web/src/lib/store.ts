@@ -180,6 +180,16 @@ export function addSet(set: LoggedSet): StoredSet {
   return stored;
 }
 
+/** Add sets from an import, keeping their ids; ones already here are skipped. Returns how many were added. */
+export function importSets(incoming: readonly StoredSet[]): number {
+  const known = new Set(sets.map((s) => s.id));
+  const fresh = incoming.filter((s) => !known.has(s.id));
+  if (!fresh.length) return 0;
+  commit([...sets, ...fresh]);
+  for (const s of fresh) enqueue({ kind: "upsert", set: s });
+  return fresh.length;
+}
+
 export function updateSet(set: StoredSet) {
   commit(sets.map((s) => (s.id === set.id ? set : s)));
   enqueue({ kind: "upsert", set });

@@ -1,7 +1,8 @@
 import type { Session } from "@supabase/supabase-js";
 import { EFFORT_OPTIONS, GOAL_OPTIONS, TONE_OPTIONS, type Option, type Profile as ProfileData } from "@barpath/core";
-import { clearLocalSets, getSets, loadSample, useSyncStatus } from "../lib/store";
+import { useSyncStatus } from "../lib/store";
 import { supabase } from "../lib/supabase";
+import { DataSection } from "../ui/DataSection";
 import { ExercisePrefs } from "../ui/ExercisePrefs";
 import { Gyms } from "../ui/Gyms";
 import type { Theme } from "../lib/theme";
@@ -31,17 +32,6 @@ const THEMES: Option<Theme>[] = [
 ];
 
 const SYNC_LABEL = { local: "This browser only", syncing: "Syncing…", synced: "Synced", offline: "Offline, will retry" } as const;
-
-function exportJson() {
-  const blob = new Blob([JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), sets: getSets() }, null, 2)], {
-    type: "application/json",
-  });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = `barpath-${new Date().toISOString().slice(0, 10)}.json`;
-  a.click();
-  URL.revokeObjectURL(a.href);
-}
 
 export function Profile(props: {
   session: Session | null;
@@ -163,41 +153,7 @@ export function Profile(props: {
         </div>
       </section>
 
-      <section className="section" aria-labelledby="data">
-        <div className="section-head">
-          <h2 className="h2" id="data">
-            Your data
-          </h2>
-        </div>
-        <div className="panel">
-          <div className="row">
-            <button className="btn" type="button" onClick={exportJson}>
-              Export as JSON
-            </button>
-            {!session && (
-              <button className="btn" type="button" onClick={loadSample}>
-                Load sample data
-              </button>
-            )}
-            {!session && (
-              <button
-                className="btn"
-                type="button"
-                onClick={() => {
-                  if (window.confirm("Delete every set saved in this browser? This can't be undone.")) clearLocalSets();
-                }}
-              >
-                Clear this browser
-              </button>
-            )}
-          </div>
-          <p className="muted" style={{ margin: 0, fontSize: 14 }}>
-            {session
-              ? "The export holds every set on your account. Account deletion comes with the phone app."
-              : "Sample data adds 8 weeks of made-up sets so you can look around."}
-          </p>
-        </div>
-      </section>
+      <DataSection profile={profile} signedIn={!!session} onUpdate={onUpdate} />
     </>
   );
 }
