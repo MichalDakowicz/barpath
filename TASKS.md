@@ -65,7 +65,7 @@ Tags: `[mobile]` `[web]` `[core]` (shared logic) `[db]` (Supabase) `[coach]` (LL
 - [x] Saving a set is instant and local (checkmark to updated row < 300 ms on the phone; works offline, survives a restart, syncs on reconnect)
 - [ ] Battery over a 1 h session comparable to an alarm clock, not navigation
 - [x] FlashList for history (the exercise library is searched, at most 12 rows)
-- [ ] Charts render only when visible
+- [x] Charts render only when visible (Records trend chart mounts ~300 px before it scrolls in; checked on the phone: no chart node on first paint, one after scrolling)
 - [ ] Exercise media as WebP/MP4, loaded on demand and cached
 - [x] Startup timing logged (`[barpath] first screen … ms` in logcat)
 - [ ] Profile with Perfetto before each release

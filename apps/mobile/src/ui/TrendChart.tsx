@@ -6,6 +6,8 @@ import { fonts } from "../theme/fonts";
 import { useTheme } from "../theme/useTheme";
 
 const H = 200;
+/** Chart plus its readout line, so a placeholder can hold the same space. */
+export const TREND_BOX = H + 6 + 15;
 // Right and top padding leave room for a PR dot (r 7 + stroke) at the edge.
 const PAD = { l: 34, r: 12, t: 12, b: 24 };
 const DAY = 864e5;
