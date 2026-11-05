@@ -166,3 +166,33 @@ test("operator-listed origins may be private http; everything else still may not
   await assert.rejects(assertPublicUrl("http://user:pw@172.28.0.1:11435/v1", noDns, allowed), UnsafeUrl);
   await assert.rejects(assertPublicUrl("http://172.28.0.1:11435/v1?x=1", noDns, allowed), UnsafeUrl);
 });
+
+test("parallel tool calls that all say index 0 (Gemini) stay separate", async () => {
+  let last: StreamEvent | undefined;
+  for await (const e of chatStream(
+    provider,
+    { messages: [] },
+    async () =>
+      sse([
+        { choices: [{ delta: { tool_calls: [{ index: 0, id: "a", function: { name: "get_profile", arguments: "{}" } }] } }] },
+        { choices: [{ delta: { tool_calls: [{ index: 0, id: "b", function: { name: "get_prs", arguments: "{}" } }, { index: 0, function: { name: "get_gym", arguments: "{}" } }] } }] },
+        { choices: [{ delta: { tool_calls: [{ function: { name: "get_plan", arguments: "{}" } }] }, finish_reason: "tool_calls" }] },
+        "[DONE]",
+      ]),
+  )) {
+    last = e;
+  }
+  const done = last as Extract<StreamEvent, { type: "done" }>;
+  assert.deepEqual(done.result.toolCalls.map((c) => [c.id, c.name]), [["a", "get_profile"], ["b", "get_prs"], ["call_2", "get_gym"], ["call_3", "get_plan"]]);
+});
+
+test("provider extras on a tool call (Gemini thought signatures) are kept, streamed or not", async () => {
+  const extra = { google: { thought_signature: "sig-1" } };
+  const call = { id: "a", function: { name: "get_plan", arguments: "{}" }, extra_content: extra };
+  const out = await chat(provider, { messages: [] }, async () => json({ choices: [{ message: { content: null, tool_calls: [call] }, finish_reason: "tool_calls" }] }));
+  assert.deepEqual(out.toolCalls[0]?.extra, extra);
+
+  let last: StreamEvent | undefined;
+  for await (const e of chatStream(provider, { messages: [] }, async () => sse([{ choices: [{ delta: { tool_calls: [{ index: 0, ...call }] } }] }, "[DONE]"]))) last = e;
+  assert.deepEqual((last as Extract<StreamEvent, { type: "done" }>).result.toolCalls[0]?.extra, extra);
+});

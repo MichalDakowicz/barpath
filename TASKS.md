@@ -89,7 +89,8 @@ Tags: `[mobile]` `[web]` `[core]` (shared logic) `[db]` (Supabase) `[coach]` (LL
 - [x] `[coach]` Deterministic tools: `calc_load`, `calc_e1rm`, `weekly_volume`, `plate_math` (`core/coach/calc.ts` + `tools.ts`: the model chooses, code calculates)
 - [x] `[coach]` Write tools: `propose_plan_change` (stores a proposal in `change_log`; the app shows the diff to accept), `update_profile`, `save_note`
 - [x] `[db]` `chat_message`, `coach_note`, `change_log` (before-state kept for undo; the undo UI comes with the chat screens)
-- [ ] `[mobile]` + `[web]` Chat with the coach; plan-change diff cards (accept / edit / reject)
+- [x] `[web]` Chat with the coach (`#/coach`): streamed replies, tool progress, plan-change diff cards (accept / reject / undo), profile-change undo, clear chat. Core: `createCoachClient`, `diffSessions`
+- [ ] `[mobile]` Chat with the coach and diff cards (same core client; "edit" a proposal in the plan builder on both apps)
 
 ### Plans
 - [ ] `[db]` `plan` → `block` → `plan_session` (prescription jsonb)

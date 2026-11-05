@@ -1,0 +1,177 @@
+import type { PlanSession } from "../plan";
+
+/** One message of the chat, as stored. */
+export interface ChatMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  at: string;
+}
+
+/** What the coach streams back while it works. */
+export type CoachEvent = { type: "text"; delta: string } | { type: "tool"; name: string } | { type: "done" } | { type: "error"; status: number; detail?: string };
+
+export type ChangeStatus = "proposed" | "applied" | "rejected" | "undone";
+
+/** A coach change: a plan proposal to accept, or a profile change already made. */
+export interface CoachChange {
+  id: string;
+  kind: "plan" | "profile";
+  status: ChangeStatus;
+  summary: string;
+  planId: string | null;
+  before: unknown;
+  after: unknown;
+  at: string;
+}
+
+export interface CoachBackend {
+  /** Base URL of the Supabase project (no trailing slash). */
+  url: string;
+  anonKey: string;
+  accessToken(): Promise<string | null>;
+  /** `fetch` that can stream a response body; the platform one on the web, expo's on the phone. */
+  fetch: typeof fetch;
+  // The Supabase query builder; typed loosely here so core does not depend on the library.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  from(table: string): any;
+}
+
+/** Message for a coach error code from the function or the provider. */
+export function coachErrorMessage(code: string | number | undefined): string {
+  switch (code) {
+    case "no_key":
+    case 409:
+      return "Connect your own AI key on Profile → Coach first.";
+    case "rate_limited":
+    case 429:
+      return "You're sending messages quickly. Wait a moment and try again.";
+    case "not_signed_in":
+    case 401:
+      return "Sign in to talk to the coach.";
+    case "not_configured":
+    case 503:
+      return "The coach isn't set up on the server yet.";
+    case "bad_message":
+      return "That message is empty or too long (up to 2000 characters).";
+    default:
+      return "The coach couldn't answer. Check your key on Profile → Coach and try again.";
+  }
+}
+
+/** Splits a server-sent-events body into the JSON payloads of its `data:` lines. */
+export async function* sseEvents(body: AsyncIterable<Uint8Array>): AsyncGenerator<unknown> {
+  const decoder = new TextDecoder();
+  let pending = "";
+  const lines = function* (flush: boolean) {
+    let nl: number;
+    while ((nl = pending.indexOf("\n")) >= 0) {
+      yield pending.slice(0, nl).trim();
+      pending = pending.slice(nl + 1);
+    }
+    if (flush && pending.trim()) yield pending.trim();
+  };
+  for await (const chunk of body) {
+    pending += decoder.decode(chunk, { stream: true });
+    for (const line of lines(false)) if (line.startsWith("data:")) yield tryParse(line.slice(5));
+  }
+  for (const line of lines(true)) if (line.startsWith("data:")) yield tryParse(line.slice(5));
+}
+
+function tryParse(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+type Row = { id: string; role: "user" | "assistant"; content: string; created_at: string };
+type ChangeRow = { id: string; kind: "plan" | "profile"; status: ChangeStatus; summary: string; plan_id: string | null; before: unknown; after: unknown; created_at: string };
+
+const changeFrom = (r: ChangeRow): CoachChange => ({ id: r.id, kind: r.kind, status: r.status, summary: r.summary, planId: r.plan_id, before: r.before, after: r.after, at: r.created_at });
+
+/** A plan change's `before` / `after` as sessions. */
+export const sessionsOf = (v: unknown): PlanSession[] => (Array.isArray(v) ? (v as PlanSession[]) : []);
+
+/** Talk to the coach and manage what it changed. Everything runs as the signed-in lifter. */
+export function createCoachClient(backend: CoachBackend | null) {
+  const db = backend;
+
+  return {
+    /** Sends one message and reports events as they stream in. Resolves when the turn ends. */
+    async send(message: string, onEvent: (e: CoachEvent) => void, opts: { provider?: string; signal?: AbortSignal } = {}): Promise<void> {
+      if (!db) return onEvent({ type: "error", status: 401 });
+      const token = await db.accessToken();
+      if (!token) return onEvent({ type: "error", status: 401 });
+      let res: Response;
+      try {
+        res = await db.fetch(`${db.url}/functions/v1/coach`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, apikey: db.anonKey },
+          body: JSON.stringify({ message, provider: opts.provider }),
+          signal: opts.signal,
+        });
+      } catch {
+        return onEvent({ type: "error", status: 0 });
+      }
+      if (!res.ok || !res.body) {
+        let code: string | undefined;
+        try {
+          code = ((await res.json()) as { error?: string }).error;
+        } catch {
+          // keep the status
+        }
+        return onEvent({ type: "error", status: res.status, detail: code });
+      }
+      try {
+        for await (const ev of sseEvents(res.body as unknown as AsyncIterable<Uint8Array>)) {
+          if (ev && typeof ev === "object") onEvent(ev as CoachEvent);
+        }
+      } catch {
+        onEvent({ type: "error", status: 0 });
+      }
+    },
+
+    /** The saved chat, oldest first. */
+    async history(limit = 60): Promise<ChatMessage[]> {
+      if (!db) return [];
+      const { data, error } = await db.from("chat_message").select("id, role, content, created_at").order("created_at", { ascending: false }).limit(limit);
+      if (error) throw new Error("history");
+      return (data as Row[]).reverse().map((r) => ({ id: r.id, role: r.role, content: r.content, at: r.created_at }));
+    },
+
+    async clear(): Promise<void> {
+      if (!db) return;
+      const { error } = await db.from("chat_message").delete().not("id", "is", null);
+      if (error) throw new Error("clear");
+    },
+
+    /** Open proposals and the most recent applied changes (the ones that can still be undone). */
+    async changes(): Promise<CoachChange[]> {
+      if (!db) return [];
+      const { data, error } = await db
+        .from("change_log")
+        .select("id, kind, status, summary, plan_id, before, after, created_at")
+        .in("status", ["proposed", "applied"])
+        .order("created_at", { ascending: false })
+        .limit(20);
+      if (error) throw new Error("changes");
+      return (data as ChangeRow[]).map(changeFrom);
+    },
+
+    async setStatus(id: string, status: ChangeStatus): Promise<void> {
+      if (!db) return;
+      const { error } = await db.from("change_log").update({ status, updated_at: new Date().toISOString() }).eq("id", id);
+      if (error) throw new Error("status");
+    },
+
+    /** Puts a profile change back as it was. Plan changes are undone by the app's plan store. */
+    async undoProfile(change: CoachChange): Promise<void> {
+      if (!db) return;
+      const { error } = await db.from("profile").update(change.before).not("id", "is", null);
+      if (error) throw new Error("undo");
+      await this.setStatus(change.id, "undone");
+    },
+  };
+}

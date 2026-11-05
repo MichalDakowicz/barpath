@@ -1,0 +1,100 @@
+/* ---------- coach chat ---------- */
+
+.chat {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  max-width: 760px;
+  padding-bottom: 16px;
+}
+
+.chat-empty {
+  margin: 0;
+  max-width: 52ch;
+}
+
+.bubble {
+  margin: 0;
+  padding: 10px 14px;
+  max-width: 86%;
+  border: var(--border);
+  border-radius: var(--radius);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.bubble.user {
+  justify-self: end;
+  background: var(--tint);
+}
+
+.bubble.assistant {
+  justify-self: start;
+  background: var(--surface);
+}
+
+.bubble.working {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 13px;
+}
+
+.change-card {
+  display: grid;
+  gap: 10px;
+  max-width: 560px;
+  padding: 14px;
+  border: var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.change-title {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  font-weight: 600;
+}
+
+.change-lines {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+
+.change-lines .added strong::before { content: "+ "; color: var(--green); }
+.change-lines .removed strong::before { content: "− "; color: var(--red); }
+.change-lines .changed strong::before { content: "~ "; color: var(--orange); }
+
+.change-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chat-form {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  max-width: 760px;
+  padding: 10px 0 14px;
+  background: var(--bg);
+}
+
+.chat-form textarea {
+  flex: 1;
+  min-height: 52px;
+  max-height: 160px;
+  padding: 10px 12px;
+  border: var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+  resize: vertical;
+}

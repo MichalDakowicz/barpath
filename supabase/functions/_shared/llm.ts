@@ -11,6 +11,8 @@ export interface WireToolCall {
   id: string;
   type: "function";
   function: { name: string; arguments: string };
+  /** Provider extras that must come back with the call (Gemini 3 thought signatures). */
+  extra_content?: unknown;
 }
 
 export interface ToolSpec {
@@ -26,6 +28,8 @@ export interface ToolCall {
   /** Null when the model sent arguments that are not a JSON object. */
   arguments: Record<string, unknown> | null;
   rawArguments: string;
+  /** Echoed back with the call; see WireToolCall. */
+  extra?: unknown;
 }
 
 export interface Provider {
@@ -101,7 +105,7 @@ async function failure(res: Response, key: string): Promise<LlmError> {
   return new LlmError(res.status, String(message).replaceAll(key, "[key]").slice(0, 200));
 }
 
-function toolCall(id: string, name: string, raw: string): ToolCall {
+function toolCall(id: string, name: string, raw: string, extra?: unknown): ToolCall {
   let args: Record<string, unknown> | null = null;
   try {
     const parsed = JSON.parse(raw || "{}");
@@ -109,7 +113,7 @@ function toolCall(id: string, name: string, raw: string): ToolCall {
   } catch {
     // stays null
   }
-  return { id, name, arguments: args, rawArguments: raw };
+  return { id, name, arguments: args, rawArguments: raw, ...(extra !== undefined && { extra }) };
 }
 
 const usageOf = (u: { prompt_tokens?: number; completion_tokens?: number } | null | undefined) =>
@@ -127,7 +131,7 @@ export async function chat(p: Provider, req: ChatRequest, fetchImpl: Fetch = fet
   return {
     text: choice?.message?.content ?? "",
     reasoning: reasoningOf(choice?.message),
-    toolCalls: (choice?.message?.tool_calls ?? []).map((c: WireToolCall) => toolCall(c.id, c.function?.name ?? "", c.function?.arguments ?? "")),
+    toolCalls: (choice?.message?.tool_calls ?? []).map((c: WireToolCall) => toolCall(c.id, c.function?.name ?? "", c.function?.arguments ?? "", c.extra_content)),
     finishReason: choice?.finish_reason ?? null,
     usage: usageOf(data.usage),
   };
@@ -143,7 +147,7 @@ export async function* chatStream(p: Provider, req: ChatRequest, fetchImpl: Fetc
   let reasoning = "";
   let finishReason: string | null = null;
   let usage: ChatResult["usage"] = null;
-  const calls = new Map<number, { id: string; name: string; args: string }>();
+  const calls = new Map<number, { id: string; name: string; args: string; extra?: unknown }>();
 
   const decoder = new TextDecoder();
   let pending = "";
@@ -184,15 +188,21 @@ export async function* chatStream(p: Provider, req: ChatRequest, fetchImpl: Fetc
       yield { type: "text", delta: delta.content };
     }
     for (const c of delta.tool_calls ?? []) {
-      const slot = calls.get(c.index ?? 0) ?? { id: "", name: "", args: "" };
+      // Some providers (Gemini) number every parallel call 0. A name arrives once per call, so a
+      // name (or a new id) on a call that already has one starts the next call.
+      let slotKey: number = c.index ?? 0;
+      const open = calls.get(slotKey);
+      if (open && ((open.id && c.id && c.id !== open.id) || (open.name && c.function?.name))) slotKey = Math.max(...calls.keys()) + 1;
+      const slot = calls.get(slotKey) ?? { id: "", name: "", args: "" };
       slot.id ||= c.id ?? "";
       slot.name += c.function?.name ?? "";
       slot.args += c.function?.arguments ?? "";
-      calls.set(c.index ?? 0, slot);
+      if (c.extra_content !== undefined) slot.extra = c.extra_content;
+      calls.set(slotKey, slot);
     }
     if (choice.finish_reason) finishReason = choice.finish_reason;
   }
 
-  const toolCalls = [...calls.entries()].sort(([a], [b]) => a - b).map(([i, c]) => toolCall(c.id || `call_${i}`, c.name, c.args));
+  const toolCalls = [...calls.entries()].sort(([a], [b]) => a - b).map(([i, c]) => toolCall(c.id || `call_${i}`, c.name, c.args, c.extra));
   yield { type: "done", result: { text, reasoning, toolCalls, finishReason, usage } };
 }

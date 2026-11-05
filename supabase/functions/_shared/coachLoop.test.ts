@@ -58,3 +58,16 @@ test("the key never reaches the events", async () => {
   const fetchImpl = (async () => new Response(JSON.stringify({ error: { message: "bad key k-secret-123" } }), { status: 401 })) as typeof fetch;
   await assert.rejects(collect(runCoach(provider, { ...base, runTool: async () => 1 }, fetchImpl)), (e: any) => !String(e.detail).includes("k-secret-123"));
 });
+
+test("a tool call's provider extras go back with it on the next request", async () => {
+  const extra = { google: { thought_signature: "sig" } };
+  const bodies: any[] = [];
+  const replies = [sse({ choices: [{ delta: { tool_calls: [{ index: 0, id: "c1", function: { name: "calc_e1rm", arguments: "{}" }, extra_content: extra }] }, finish_reason: "tool_calls" }] }), text("done")];
+  const fetchImpl = (async (_u: string, init: RequestInit) => {
+    bodies.push(JSON.parse(String(init.body)));
+    return replies.shift()!;
+  }) as typeof fetch;
+  await collect(runCoach(provider, { ...base, runTool: async () => 1 }, fetchImpl));
+  const sent = bodies[1].messages.find((m: any) => m.role === "assistant");
+  assert.deepEqual(sent.tool_calls[0].extra_content, extra);
+});
