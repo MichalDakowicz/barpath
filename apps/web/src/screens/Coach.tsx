@@ -1,4 +1,4 @@
-import { coachErrorMessage, type ChatMessage, type CoachChange } from "@barpath/core";
+import { coachEventMessage, type ChatMessage, type CoachChange } from "@barpath/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { coach } from "../lib/coach";
 import { ChangeCard } from "../ui/ChangeCard";
@@ -60,7 +60,7 @@ export function Coach({ signedIn }: { signedIn: boolean }) {
       } else if (e.type === "tool") setTool(e.name);
       else if (e.type === "error") {
         failed = true;
-        setError(coachErrorMessage(e.detail ?? e.status));
+        setError(coachEventMessage(e));
       }
     });
     setReply(null);

@@ -5,6 +5,7 @@ import { BackHandler, View } from "react-native";
 import { useProfile } from "./hooks/useProfile";
 import { useGyms } from "./lib/gyms";
 import { activeWorkout, useWorkouts } from "./lib/workouts";
+import { Coach } from "./screens/Coach";
 import { GymScreen } from "./screens/GymScreen";
 import { Gyms } from "./screens/Gyms";
 import { History } from "./screens/History";
@@ -19,7 +20,7 @@ import { WorkoutScreen } from "./screens/WorkoutScreen";
 import { Header } from "./ui/Header";
 import { TabBar, type Tab } from "./ui/TabBar";
 
-type Page = "today" | "records" | "history" | "profile" | "workout" | "plans" | "newPlan" | "plan" | "gyms" | "gym" | "prFeed";
+type Page = "today" | "records" | "history" | "profile" | "workout" | "plans" | "newPlan" | "plan" | "gyms" | "gym" | "prFeed" | "coach";
 
 const TABS: Tab<Page>[] = [
   { key: "today", label: "Today" },
@@ -28,7 +29,7 @@ const TABS: Tab<Page>[] = [
 ];
 
 /** The tab a page lives under; Profile and the plan screens have none. */
-const tabFor = (p: Page): Page | null => (p === "prFeed" ? "records" : ["profile", "plans", "newPlan", "plan", "gyms", "gym"].includes(p) ? null : p);
+const tabFor = (p: Page): Page | null => (p === "prFeed" ? "records" : ["profile", "plans", "newPlan", "plan", "gyms", "gym", "coach"].includes(p) ? null : p);
 
 /**
  * Signed-in app: header, the current page, bottom nav. Android back returns to Today; inside
@@ -65,6 +66,7 @@ export function AppShell({ user }: { user: User }) {
     setPage("records");
   };
   const training = page === "workout" && workout;
+  const chatting = page === "coach";
 
   return (
     <View style={{ flex: 1 }}>
@@ -107,13 +109,15 @@ export function AppShell({ user }: { user: User }) {
           />
         ) : page === "gym" && gymId ? (
           <GymScreen id={gymId} onGone={() => setPage("gyms")} />
+        ) : page === "coach" ? (
+          <Coach />
         ) : page === "profile" ? (
           <Profile email={user.email} profile={profile} error={error} onUpdate={(p) => void update(p)} onPlans={() => setPage("plans")} onGyms={() => setPage("gyms")} />
         ) : (
-          <Today onLift={openLift} onTrain={() => setPage("workout")} onPlans={() => setPage("plans")} />
+          <Today onLift={openLift} onTrain={() => setPage("workout")} onPlans={() => setPage("plans")} onCoach={() => setPage("coach")} />
         )}
       </View>
-      {!training && <TabBar tabs={TABS} active={tabFor(page)} onChange={setPage} />}
+      {!training && !chatting && <TabBar tabs={TABS} active={tabFor(page)} onChange={setPage} />}
     </View>
   );
 }

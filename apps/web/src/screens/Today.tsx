@@ -103,11 +103,14 @@ export function Today() {
       <section className="note" aria-label="Coach">
         <span className="avatar" aria-hidden="true">C</span>
         <div>
-          <span className="hand">Coach is coming soon</span>
+          <span className="hand">Ask your coach</span>
           <p style={{ margin: "8px 0 0" }}>
-            Plans, weekly reviews and the “is today a max day?” call arrive once your LLM key is connected. Your goal and coach
-            tone already live in your profile.
+            Loads for today, how to move a lift, a tweak to your plan. It reads your history and never changes a plan without
+            your OK. Needs your own AI key (Profile → Coach).
           </p>
+          <a className="btn primary" href="#/coach" style={{ marginTop: 12 }}>
+            Open chat
+          </a>
         </div>
       </section>
     </>
