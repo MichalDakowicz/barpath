@@ -1,6 +1,6 @@
 import { brights, EFFORT_OPTIONS, GOAL_OPTIONS, ink, TONE_OPTIONS, type Option, type Profile as ProfileData } from "@barpath/core";
-import { StyleSheet, TextInput, View } from "react-native";
-import { signOut } from "../lib/auth";
+import { Alert, StyleSheet, TextInput, View } from "react-native";
+import { deleteAccount, signOut } from "../lib/auth";
 import { useSyncStatus } from "../lib/sets";
 import { useThemeSetting, type ThemeSetting } from "../lib/theme";
 import { fonts } from "../theme/fonts";
@@ -20,6 +20,22 @@ const THEMES: Option<ThemeSetting>[] = [
 
 
 const SYNC_LABEL = { syncing: "Syncing…", synced: "Synced", offline: "Offline, will retry" } as const;
+
+/** Two steps: a reminder to export on the web first, then the final yes. */
+function confirmDelete() {
+  Alert.alert("Delete your account?", "Every set, plan, workout, gym and setting is deleted for good. Export your data on the web first (Profile → Your data) if you want a copy.", [
+    { text: "Cancel", style: "cancel" },
+    {
+      text: "Continue",
+      style: "destructive",
+      onPress: () =>
+        Alert.alert("This can't be undone", "Delete the account now?", [
+          { text: "Keep it", style: "cancel" },
+          { text: "Delete everything", style: "destructive", onPress: () => void deleteAccount().then((e) => e && Alert.alert("Not deleted", e)) },
+        ]),
+    },
+  ]);
+}
 
 export function Profile(props: {
   email: string | undefined;
@@ -64,6 +80,7 @@ export function Profile(props: {
           <Body>{email ?? ""}</Body>
         </View>
         <Button label="Sign out" onPress={() => void signOut()} />
+        <Button label="Delete account" onPress={confirmDelete} />
       </Section>
 
       <Section title="Training" hint="the coach plans around this">

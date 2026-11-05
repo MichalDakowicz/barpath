@@ -238,3 +238,12 @@ export function readPref(key: string): string | null {
 export function writePref(key: string, value: string) {
   db.runSync("insert or replace into pref (key, value) values (?, ?)", key, value);
 }
+
+/** Remove everything this phone holds for an account (after the account is deleted). */
+export function forgetOwner(owner: string) {
+  db.withTransactionSync(() => {
+    for (const table of ["workout_set", "outbox", "plan", "workout", "exercise_note", "gym", "exercise_pref"]) {
+      db.runSync(`delete from ${table} where owner = ?`, owner);
+    }
+  });
+}

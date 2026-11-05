@@ -4,6 +4,7 @@ import {
   isErrorWithCode,
   statusCodes,
 } from "@react-native-google-signin/google-signin";
+import { forgetOwner } from "./db";
 import { supabase } from "./supabase";
 
 const webClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
@@ -40,4 +41,15 @@ export async function signInWithGoogle(): Promise<SignInResult> {
 export async function signOut() {
   await supabase.auth.signOut();
   await GoogleSignin.signOut().catch(() => undefined);
+}
+
+/** Delete the account and everything in it on the server, then this phone's copy, then sign out. */
+export async function deleteAccount(): Promise<string | null> {
+  const user = (await supabase.auth.getSession()).data.session?.user.id;
+  if (!user) return "You're not signed in.";
+  const { error } = await supabase.rpc("delete_my_account");
+  if (error) return "Couldn't delete your account. Check your connection and try again.";
+  forgetOwner(user);
+  await signOut();
+  return null;
 }

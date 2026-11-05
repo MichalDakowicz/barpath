@@ -1647,3 +1647,18 @@ td.hot {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.danger-box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 2px solid var(--red);
+  border-radius: var(--radius);
+}
+
+.btn.danger {
+  background: var(--red);
+  color: var(--on-deep);
+  border-color: var(--shadow);
+}

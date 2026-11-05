@@ -3,6 +3,7 @@ import { EFFORT_OPTIONS, GOAL_OPTIONS, TONE_OPTIONS, type Option, type Profile a
 import { useSyncStatus } from "../lib/store";
 import { supabase } from "../lib/supabase";
 import { DataSection } from "../ui/DataSection";
+import { DeleteAccount } from "../ui/DeleteAccount";
 import { ExercisePrefs } from "../ui/ExercisePrefs";
 import { Gyms } from "../ui/Gyms";
 import type { Theme } from "../lib/theme";
@@ -98,6 +99,7 @@ export function Profile(props: {
                   Sign out
                 </button>
               </div>
+              <DeleteAccount profile={profile} />
             </>
           ) : (
             <>
