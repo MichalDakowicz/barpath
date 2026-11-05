@@ -45,7 +45,7 @@ Tags: `[mobile]` `[web]` `[core]` (shared logic) `[db]` (Supabase) `[coach]` (LL
 - [x] `[db]` + `[mobile]` + `[web]` PR details: custom date picker, bodyweight, video link, plates per side; Records shows the heaviest lift on a drawn barbell (black plates toggle); lift picker uses plate icons
 
 ### Data
-- [ ] `[db]` Seed exercises from free-exercise-db (873 exercises); add our own `movement_pattern`, `is_compound` and an optional `exercisedb_id` for animations
+- [x] `[db]` Seed exercises from free-exercise-db (876 exercises); add our own `movement_pattern`, `is_compound` and an optional `exercisedb_id` for animations; library cached in both apps with search in Log a PR, plan builders and the workout screen
 - [ ] `[db]` `workout_set` gets target vs. actual columns (`target_weight/reps/rir`, `skipped`)
 - [ ] `[db]` `pr` table, or a materialized PR history if computing it on the client gets slow
 - [ ] `[db]` Gym + equipment: `gym`, `gym_item` (bar, plates with counts, microplates, dumbbell range and step, machine stack step)

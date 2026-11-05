@@ -8,6 +8,7 @@ import { Button } from "./Button";
 import { Card } from "./Card";
 import { DatePicker } from "./DatePicker";
 import { LiftPicker } from "./LiftPicker";
+import { LiftSearch } from "./LiftSearch";
 import { LogPrResult } from "./LogPrResult";
 import { PlateInput } from "./PlateInput";
 import { Label } from "./Type";
@@ -84,6 +85,7 @@ export function LogPr({ lift, profile, editing, onSaved, onClose }: LogPrProps) 
         {ex?.name}
       </Label>
       <LiftPicker lifts={EXERCISES} value={form.exerciseId} onPick={(exerciseId) => set({ exerciseId })} />
+      <LiftSearch label="Other exercise" onPick={(e) => set({ exerciseId: e.id })} />
       <View style={s.row}>
         <Field
           label={loaded ? "Kg · plates" : "Weight, kg"}

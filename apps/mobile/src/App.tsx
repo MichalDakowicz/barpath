@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AppShell } from "./AppShell";
 import { useSession } from "./hooks/useSession";
+import { loadLibrary, useLibraryVersion } from "./lib/exercises";
 import { attachNotes, detachNotes } from "./lib/notes";
 import { attachPlans, detachPlans } from "./lib/plans";
 import { attachWorkouts, detachWorkouts } from "./lib/workouts";
@@ -18,6 +19,7 @@ applySavedTheme();
 export function App() {
   const session = useSession();
   const userId = session?.user.id;
+  useLibraryVersion();
 
   useEffect(() => {
     if (session !== undefined) void SplashScreen.hideAsync();
@@ -25,6 +27,7 @@ export function App() {
 
   useEffect(() => {
     if (userId) {
+      void loadLibrary();
       attachUser(userId);
       attachPlans(userId);
       attachWorkouts(userId);

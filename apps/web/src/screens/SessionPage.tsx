@@ -3,6 +3,7 @@ import { useState } from "react";
 import { savePlan } from "../lib/plans";
 import { useSets } from "../lib/store";
 import { ExerciseTable } from "../ui/ExerciseTable";
+import { LiftSearch } from "../ui/LiftSearch";
 
 /** `#/plans/<id>/<session>`: one session's exercises and their planned sets. */
 export function SessionPage({ plan, session }: { plan: Plan; session: PlanSession }) {
@@ -71,6 +72,7 @@ export function SessionPage({ plan, session }: { plan: Plan; session: PlanSessio
           </div>
         )}
         {picking ? (
+          <div className="add-exercise">
           <div className="chips" role="group" aria-label="Add exercise">
             {EXERCISES.map((x) => (
               <button
@@ -85,6 +87,13 @@ export function SessionPage({ plan, session }: { plan: Plan; session: PlanSessio
                 {x.name}
               </button>
             ))}
+          </div>
+          <LiftSearch
+            onPick={(x) => {
+              save(addExercise(session, x.id));
+              setPicking(false);
+            }}
+          />
           </div>
         ) : (
           <button type="button" className="plan-add" aria-label="Add exercise" onClick={() => setPicking(true)}>

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { useProfile } from "./lib/profile";
 import { attachPlans, detachPlans } from "./lib/plans";
+import { loadLibrary, useLibraryVersion } from "./lib/exercises";
 import { attachUser, detachUser } from "./lib/store";
 import { supabase } from "./lib/supabase";
 import { useTheme } from "./lib/theme";
@@ -58,8 +59,10 @@ export function App() {
   }, []);
 
   const userId = session?.user.id;
+  useLibraryVersion();
   useEffect(() => {
     if (userId) {
+      void loadLibrary();
       void attachUser(userId);
       void attachPlans(userId);
     } else {
