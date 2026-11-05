@@ -96,8 +96,8 @@ Tags: `[mobile]` `[web]` `[core]` (shared logic) `[db]` (Supabase) `[coach]` (LL
 ### Plans
 - [ ] `[db]` `plan` → `block` → `plan_session` (prescription jsonb)
 - [ ] `[coach]` Plan generator for the Strength / Size / Hybrid modes (equipment, days per week, current maxes)
-- [ ] `[core]` Session-to-session loads from the current e1RM (RPE table: ≤6.5 → +5%, 7–7.5 → +2.5%, 8 → per plan, 8.5–9 → same weight, ≥9.5 → −5%)
-- [ ] `[core]` Live correction within a session (offline, no LLM); change the plan only on a 3-session trend
+- [x] `[core]` Session-to-session loads (RPE table: ≤6.5 → +5%, 7–7.5 → +2.5%, 8 → per plan, 8.5–9 → same weight, ≥9.5 → −5%): `nextLoad` in `core/progression.ts`, rounded to the plates; not yet suggested in the workout or plan screens
+- [x] `[core]` Live correction within a session (`liveAdjustment`, `applyAdjustment`; offline, no LLM) and the 3-session trend rule (`planTrend`); the workout screen does not show the hint yet
 - [ ] `[core]` Strength blocks: accumulation → deload → intensification → realization → test → deload
 - [x] `[core]` + `[web]` + `[mobile]` "Try a PR?" on Records: verdict from manual sleep hours / sleep score and rest since the lift, max-day attempts with plates, when-to-try guide (from Brief)
 - [ ] `[core]` Max day: opener 90–92%, second 97–100%, third (the PR attempt) only if the second was RPE ≤ 8.5; adjust after the warm-ups (static plan done; live adjustment after warm-ups still open)
