@@ -174,8 +174,9 @@ and tests pass.
   web Records charts + PR feed, logging a PR without a workout (web + mobile) with plates, bodyweight and video,
   Try a PR? sleep check, History edit + day delete, exercise library (876, free-exercise-db), target vs. actual +
   skipped sets, linear PR replay, gyms + equipment (active gym drives plate math), exercise like/dislike/avoid.
-  Work is web-first for now (faster to test).
-  Next: production hosting, export / import, Strong / Hevy import, account deletion; then the mobile Records port.
+  Web is live at https://barpath.dakowicz.xyz (deploy: `bash deploy/web/deploy.sh`). Work is web-first for now (faster to test).
+  Done since: export / import, Strong / Hevy import, account deletion, hosting.
+  Next: the mobile Records port, then the performance budget on the phone, then Phase 2 (coach).
 
 ## When unsure
 
