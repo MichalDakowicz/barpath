@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { byDay, daysAgo, e1rmSeries, nextLift, prsOf, prText, prTimeline, summarize, when, type LoggedSet } from "./index";
+import { byDay, bySet, daysAgo, e1rmSeries, nextLift, prsOf, prText, prTimeline, summarize, when, type LoggedSet } from "./index";
 
-const s = (exerciseId: string, at: string, weight: number, reps = 5): LoggedSet => ({ exerciseId, weight, reps, at });
+// Sets done in a workout: the first one at a rep count has nothing to beat.
+const s = (exerciseId: string, at: string, weight: number, reps = 5): LoggedSet => ({ exerciseId, weight, reps, at, workoutId: "w" });
 
 describe("prTimeline / summarize", () => {
   const log = [s("squat", "2026-01-01T10:00:00Z", 100), s("squat", "2026-01-08T10:00:00Z", 105), s("bench", "2026-01-02T10:00:00Z", 80)];
@@ -65,5 +66,22 @@ describe("when", () => {
     expect(when("2026-01-10T08:00:00Z", now)).toBe("today");
     expect(when("2026-01-09T08:00:00Z", now)).toBe("yesterday");
     expect(daysAgo("2026-01-05T12:00:00Z", now)).toBe(5);
+  });
+});
+
+describe("prTimeline with lifts logged on their own", () => {
+  it("records their first mark, but not a workout set's", () => {
+    const own: LoggedSet = { exerciseId: "squat", weight: 175, reps: 1, at: "2026-04-24T10:00:00Z" };
+    const inWorkout: LoggedSet = { ...own, exerciseId: "bench", workoutId: "w" };
+    expect(prTimeline([own, inWorkout]).map((p) => `${p.set.exerciseId}:${p.kind}`)).toEqual(["squat:1rm", "squat:e1rm"]);
+  });
+});
+
+describe("bySet", () => {
+  it("folds a set's records into one entry, weight record first", () => {
+    const own: LoggedSet = { exerciseId: "squat", weight: 175, reps: 1, at: "2026-04-24T10:00:00Z" };
+    const groups = bySet(prTimeline([own]).reverse());
+    expect(groups).toHaveLength(1);
+    expect(groups[0]!.hits.map((h) => h.kind)).toEqual(["1rm", "e1rm"]);
   });
 });

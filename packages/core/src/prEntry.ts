@@ -1,6 +1,6 @@
 import { exerciseById } from "./exercises";
 import { loadOf, MAX_PLATES_PER_SIDE } from "./plates";
-import { detectPrs, type LoggedSet } from "./pr";
+import type { LoggedSet } from "./pr";
 import type { EffortScale } from "./profile";
 import { prsOf, prText } from "./progress";
 import { rirToRpe } from "./workout";
@@ -23,6 +23,8 @@ export interface PrEntryInput {
   plates?: number[];
   /** Bar weight for the plates, kg. */
   bar?: number;
+  /** Time of the set being edited; kept while its day stays the same. */
+  keepAt?: string;
 }
 
 export type PrEntryResult = { ok: true; set: LoggedSet } | { ok: false; error: string };
@@ -68,7 +70,8 @@ export function prEntry(input: PrEntryInput, now = new Date()): PrEntryResult {
   const today = localDay(now);
   if (input.day > today) return { ok: false, error: "The date can't be in the future." };
 
-  const at = input.day === today ? now.toISOString() : date.toISOString();
+  const at =
+    input.keepAt && localDay(new Date(input.keepAt)) === input.day ? input.keepAt : input.day === today ? now.toISOString() : date.toISOString();
   return {
     ok: true,
     set: {
@@ -93,12 +96,36 @@ function isLink(text: string): boolean {
   }
 }
 
-export type PrOutcome = { kind: "pr"; lines: string[] } | { kind: "baseline" } | { kind: "none" };
+export type PrOutcome = { kind: "pr"; lines: string[] } | { kind: "none" };
 
-/** What a logged set did against the sets done before it: beat records, set the first mark, or neither. */
+/** What a logged set did against the sets done before it: the records it holds, or none. */
 export function prOutcome(history: readonly LoggedSet[], set: LoggedSet): PrOutcome {
-  const beaten = prsOf(history, set);
-  if (beaten.length) return { kind: "pr", lines: beaten.map(prText) };
-  const prior = history.filter((s) => s.at < set.at);
-  return detectPrs(prior, set).length ? { kind: "baseline" } : { kind: "none" };
+  const records = prsOf(history, set);
+  return records.length ? { kind: "pr", lines: records.map(prText) } : { kind: "none" };
+}
+
+/** The PR form's text fields, filled from a logged set for editing (or blank for a new one). */
+export interface PrDraft {
+  exerciseId: string;
+  weight: string;
+  reps: string;
+  effort: string;
+  day: string;
+  bodyweight: string;
+  video: string;
+  plates: number[];
+}
+
+export function prDraft(set: LoggedSet | null, lift: string, scale: EffortScale, now = new Date()): PrDraft {
+  if (!set) return { exerciseId: lift, weight: "", reps: "1", effort: "", day: localDay(now), bodyweight: "", video: "", plates: [] };
+  return {
+    exerciseId: set.exerciseId,
+    weight: String(set.weight),
+    reps: String(set.reps),
+    effort: set.rpe === undefined ? "" : String(scale === "rir" ? 10 - set.rpe : set.rpe),
+    day: localDay(new Date(set.at)),
+    bodyweight: set.bodyweight === undefined ? "" : String(set.bodyweight),
+    video: set.videoUrl ?? "",
+    plates: set.plates ?? [],
+  };
 }

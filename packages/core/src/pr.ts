@@ -9,6 +9,8 @@ export interface LoggedSet {
   at: string;
   /** Omitted for normal sets. */
   kind?: SetKind;
+  /** The workout it was logged in; omitted for a lift logged on its own as a PR. */
+  workoutId?: string;
   /** Lifter's bodyweight that day, kg. */
   bodyweight?: number;
   /** Link to a video of the lift; nothing is stored but the link. */
@@ -75,5 +77,10 @@ export function detectPrs(history: LoggedSet[], set: LoggedSet): PrHit[] {
   return hits;
 }
 
-/** Records a set beats; a lift's first set at a rep count has nothing to beat, so it's not one. */
-export const beatenPrs = (history: LoggedSet[], set: LoggedSet) => detectPrs(history, set).filter((h) => h.previous !== null);
+/**
+ * Records a set holds over the sets before it. In a workout, a lift's first set at a rep count
+ * has nothing to beat, so it's not one. A lift logged on its own is a PR by intent: its first
+ * mark at a rep count is a record too.
+ */
+export const setRecords = (history: LoggedSet[], set: LoggedSet) =>
+  detectPrs(history, set).filter((h) => h.previous !== null || set.workoutId === undefined);

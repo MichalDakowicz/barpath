@@ -108,7 +108,7 @@ export function App() {
       </header>
       <main>
         {page === "records" && param === "prs" ? (
-          <PrFeed exercise={sub} />
+          <PrFeed exercise={sub} profile={profile} />
         ) : page === "records" ? (
           <Records focus={param} profile={profile} />
         ) : page === "plans" ? (

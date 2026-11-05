@@ -1,7 +1,7 @@
-import { brights, EXERCISES, exerciseById, kg, loadOf, localDay, prEntry, prOutcome, type PrOutcome, type Profile } from "@barpath/core";
+import { brights, EXERCISES, exerciseById, kg, loadOf, localDay, prDraft, prEntry, prOutcome, type PrOutcome, type Profile, type StoredSet } from "@barpath/core";
 import { useState } from "react";
-import { StyleSheet, Text, TextInput, View, type KeyboardTypeOptions } from "react-native";
-import { addSet, getSets } from "../lib/sets";
+import { Alert, StyleSheet, Text, TextInput, View, type KeyboardTypeOptions } from "react-native";
+import { addSet, getSets, removeSet, updateSet } from "../lib/sets";
 import { fonts } from "../theme/fonts";
 import { useTheme } from "../theme/useTheme";
 import { Button } from "./Button";
@@ -17,15 +17,18 @@ const num = (t: string) => (t.trim() === "" ? undefined : Number(t.replace(",", 
 interface LogPrProps {
   lift: string;
   profile: Profile;
+  /** A logged set to change instead of logging a new one. */
+  editing?: StoredSet;
   onSaved: (exerciseId: string) => void;
   onClose: () => void;
 }
 
-/** Log one lift outside a workout (a max test, a gym PR, an old PR) and say what it beat. */
-export function LogPr({ lift, profile, onSaved, onClose }: LogPrProps) {
+/** Log one lift outside a workout (a max test, a gym PR, an old PR), or fix one, and say what it holds. */
+export function LogPr({ lift, profile, editing, onSaved, onClose }: LogPrProps) {
   const today = localDay(new Date());
-  const [form, setForm] = useState({ exerciseId: lift, weight: "", reps: "1", effort: "", day: today, bodyweight: "", video: "" });
-  const [plates, setPlates] = useState<number[]>([]);
+  const [form, setForm] = useState(() => prDraft(editing ?? null, lift, profile.effort_scale));
+  const { plates } = form;
+  const setPlates = (p: number[]) => setForm({ ...form, plates: p });
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<{ outcome: PrOutcome; text: string } | null>(null);
   const set = (p: Partial<typeof form>) => setForm({ ...form, ...p });
@@ -45,19 +48,41 @@ export function LogPr({ lift, profile, onSaved, onClose }: LogPrProps) {
       videoUrl: form.video,
       plates: loaded ? plates : undefined,
       bar: profile.bar_kg,
+      keepAt: editing?.at,
     });
     if (!r.ok) return setError(r.error);
     setError(null);
-    const stored = addSet(r.set);
+    const stored = editing
+      ? { ...r.set, id: editing.id, ...(editing.workoutId ? { workoutId: editing.workoutId } : {}), ...(editing.kind ? { kind: editing.kind } : {}) }
+      : addSet(r.set);
+    if (editing) updateSet(stored);
     setDone({ outcome: prOutcome(getSets(), stored), text: `${exerciseById(stored.exerciseId)?.name}, ${kg(stored.weight)} kg × ${stored.reps}` });
     onSaved(stored.exerciseId);
   }
 
-  if (done) return <LogPrResult {...done} onAgain={() => setDone(null)} onClose={onClose} />;
+  function remove() {
+    if (!editing) return;
+    Alert.alert("Delete this set?", "It can't be undone.", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Delete",
+        style: "destructive",
+        onPress: () => {
+          removeSet(editing.id);
+          onClose();
+        },
+      },
+    ]);
+  }
+
+  if (done) return <LogPrResult {...done} onAgain={editing ? undefined : () => setDone(null)} onClose={onClose} />;
 
   return (
     <Card style={s.card}>
-      <Label>Lift · {ex?.name}</Label>
+      <Label>
+        {editing ? "Editing · " : "Lift · "}
+        {ex?.name}
+      </Label>
       <LiftPicker lifts={EXERCISES} value={form.exerciseId} onPick={(exerciseId) => set({ exerciseId })} />
       <View style={s.row}>
         <Field
@@ -79,8 +104,9 @@ export function LogPr({ lift, profile, onSaved, onClose }: LogPrProps) {
       {ex?.barbell && <PlateInput perSide={plates} stock={profile.plates} bar={profile.bar_kg} onChange={setPlates} />}
       {error && <Text style={s.error}>{error}</Text>}
       <View style={s.buttons}>
-        <Button label="Save" variant="primary" onPress={save} />
+        <Button label={editing ? "Save changes" : "Save"} variant="primary" onPress={save} />
         <Button label="Cancel" onPress={onClose} />
+        {editing && <Button label="Delete" onPress={remove} />}
       </View>
     </Card>
   );

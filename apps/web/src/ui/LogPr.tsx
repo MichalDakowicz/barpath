@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { EXERCISES, exerciseById, kg, loadOf, localDay, prEntry, prOutcome, type PrOutcome, type Profile } from "@barpath/core";
-import { addSet, getSets } from "../lib/store";
+import { EXERCISES, exerciseById, kg, loadOf, localDay, prDraft, prEntry, prOutcome, type PrOutcome, type Profile, type StoredSet } from "@barpath/core";
+import { addSet, getSets, removeSet, updateSet } from "../lib/store";
 import { DatePicker } from "./DatePicker";
 import { LiftPicker } from "./LiftPicker";
 import { LogPrResult } from "./LogPrResult";
@@ -8,16 +8,24 @@ import { PlateInput } from "./PlateInput";
 
 const num = (t: string) => (t.trim() === "" ? undefined : Number(t.replace(",", ".")));
 
-/** Log one lift outside a workout (a max test, a gym PR, an old PR) and say what it beat. */
-export function LogPr({ lift, profile, onSaved, onClose }: { lift: string; profile: Profile; onSaved: (id: string) => void; onClose: () => void }) {
+interface LogPrProps {
+  lift: string;
+  profile: Profile;
+  /** A logged set to change instead of logging a new one. */
+  editing?: StoredSet;
+  onSaved: (id: string) => void;
+  onClose: () => void;
+}
+
+/** Log one lift outside a workout (a max test, a gym PR, an old PR), or fix one, and say what it holds. */
+export function LogPr({ lift, profile, editing, onSaved, onClose }: LogPrProps) {
   const today = localDay(new Date());
-  const [form, setForm] = useState({ exerciseId: lift, weight: "", reps: "1", effort: "", day: today, bodyweight: "", video: "" });
-  const [plates, setPlates] = useState<number[]>([]);
+  const [form, setForm] = useState(() => prDraft(editing ?? null, lift, profile.effort_scale));
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<{ outcome: PrOutcome; text: string } | null>(null);
   const set = (p: Partial<typeof form>) => setForm({ ...form, ...p });
   const barbell = exerciseById(form.exerciseId)?.barbell ?? false;
-  const loaded = barbell && plates.length > 0;
+  const loaded = barbell && form.plates.length > 0;
   const scale = profile.effort_scale;
 
   function save(e: FormEvent) {
@@ -31,22 +39,33 @@ export function LogPr({ lift, profile, onSaved, onClose }: { lift: string; profi
       day: form.day,
       bodyweight: num(form.bodyweight),
       videoUrl: form.video,
-      plates: loaded ? plates : undefined,
+      plates: loaded ? form.plates : undefined,
       bar: profile.bar_kg,
+      keepAt: editing?.at,
     });
     if (!r.ok) return setError(r.error);
     setError(null);
-    const stored = addSet(r.set);
+    const stored = editing ? { ...r.set, id: editing.id, ...(editing.workoutId ? { workoutId: editing.workoutId } : {}), ...(editing.kind ? { kind: editing.kind } : {}) } : addSet(r.set);
+    if (editing) updateSet(stored);
     setDone({ outcome: prOutcome(getSets(), stored), text: `${exerciseById(stored.exerciseId)?.name}, ${kg(stored.weight)} kg × ${stored.reps}` });
     onSaved(stored.exerciseId);
   }
 
-  if (done) return <LogPrResult {...done} onAgain={() => setDone(null)} onClose={onClose} />;
+  function remove() {
+    if (!editing || !window.confirm("Delete this set? It can't be undone.")) return;
+    removeSet(editing.id);
+    onClose();
+  }
+
+  if (done) return <LogPrResult {...done} onAgain={editing ? undefined : () => setDone(null)} onClose={onClose} />;
 
   return (
-    <form className="panel log-pr" onSubmit={save} aria-label="Log a PR">
+    <form className="panel log-pr" onSubmit={save} aria-label={editing ? "Edit PR" : "Log a PR"}>
       <div className="log-pr-lift">
-        <span className="setting-label">Lift · {exerciseById(form.exerciseId)?.name}</span>
+        <span className="setting-label">
+          {editing ? "Editing · " : "Lift · "}
+          {exerciseById(form.exerciseId)?.name}
+        </span>
         <LiftPicker lifts={EXERCISES} value={form.exerciseId} onPick={(exerciseId) => set({ exerciseId })} />
       </div>
       <div className="log-pr-grid">
@@ -55,7 +74,7 @@ export function LogPr({ lift, profile, onSaved, onClose }: { lift: string; profi
           <input
             className="text-input"
             inputMode="decimal"
-            value={loaded ? kg(loadOf(plates, profile.bar_kg)) : form.weight}
+            value={loaded ? kg(loadOf(form.plates, profile.bar_kg)) : form.weight}
             disabled={loaded}
             autoFocus
             onChange={(e) => set({ weight: e.target.value })}
@@ -82,7 +101,7 @@ export function LogPr({ lift, profile, onSaved, onClose }: { lift: string; profi
           <input className="text-input" type="url" value={form.video} placeholder="https://youtu.be/…" onChange={(e) => set({ video: e.target.value })} />
         </label>
       </div>
-      {barbell && <PlateInput perSide={plates} stock={profile.plates} bar={profile.bar_kg} onChange={setPlates} />}
+      {barbell && <PlateInput perSide={form.plates} stock={profile.plates} bar={profile.bar_kg} onChange={(plates) => set({ plates })} />}
       {error && (
         <p className="log-pr-error" role="alert">
           {error}
@@ -90,11 +109,16 @@ export function LogPr({ lift, profile, onSaved, onClose }: { lift: string; profi
       )}
       <div className="row">
         <button className="btn primary" type="submit">
-          Save
+          {editing ? "Save changes" : "Save"}
         </button>
         <button className="btn" type="button" onClick={onClose}>
           Cancel
         </button>
+        {editing && (
+          <button className="btn" type="button" onClick={remove}>
+            Delete
+          </button>
+        )}
       </div>
     </form>
   );
