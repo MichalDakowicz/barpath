@@ -1,0 +1,147 @@
+// Runs the coach's tools for one signed-in lifter. Every query goes through the lifter's own JWT,
+// so row level security decides what is visible; nothing here uses the service role.
+
+import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
+import {
+  BadToolArgs, COACH_TOOLS, EXERCISE_COLUMNS, GYM_COLUMNS, PLAN_COLUMNS, PROFILE_COLUMNS, PROFILE_DEFAULTS, SET_COLUMNS,
+  exerciseFromRow, exerciseIdsIn, fromRow, gymFromRow, parseSessions, planFromRow, repMaxes, runCalcTool, setLibrary, summarize, withGym,
+} from "../_shared/core.js";
+
+export const tools = COACH_TOOLS;
+
+const MAX_NOTES = 50;
+const DAY_MS = 86_400_000;
+const day = (iso: string) => iso.slice(0, 10);
+const must = <T>(r: { data: T; error: unknown }): T => {
+  if (r.error) throw new Error("could not read your data");
+  return r.data;
+};
+const clamp = (v: unknown, lo: number, hi: number, fallback: number) => (typeof v === "number" ? Math.min(hi, Math.max(lo, v)) : fallback);
+
+const PROFILE_PATCH = [
+  ["goal", ["strength", "hypertrophy", "hybrid"]],
+  ["tone", ["buddy", "professional"]],
+  ["effort_scale", ["rpe", "rir"]],
+] as const;
+
+/** Returns `run(toolName, args)` for one lifter. */
+export function coachTools(db: SupabaseClient, now: () => Date = () => new Date()) {
+  const profile = async () => ({ ...PROFILE_DEFAULTS, ...(must(await db.from("profile").select(PROFILE_COLUMNS).maybeSingle()) ?? {}) });
+
+  async function activeGym() {
+    const row = must(await db.from("gym").select(GYM_COLUMNS).eq("active", true).maybeSingle());
+    return row ? gymFromRow(row) : null;
+  }
+
+  async function sets(a: { exercise?: string; sinceIso?: string; limit: number }) {
+    let q = db.from("workout_set").select(SET_COLUMNS).order("performed_at", { ascending: false }).limit(a.limit);
+    if (a.exercise) q = q.eq("exercise_id", a.exercise);
+    if (a.sinceIso) q = q.gte("performed_at", a.sinceIso);
+    return (must(await q) as unknown[]).map(fromRow);
+  }
+
+  async function calcContext() {
+    const p = withGym(await profile(), await activeGym());
+    const recent = await sets({ sinceIso: new Date(now().getTime() - 90 * DAY_MS).toISOString(), limit: 5000 });
+    const ids = [...new Set(recent.map((s: { exerciseId: string }) => s.exerciseId))];
+    if (ids.length) setLibrary((must(await db.from("exercise").select(EXERCISE_COLUMNS).in("id", ids)) as unknown[]).map(exerciseFromRow));
+    return { sets: recent, bar: p.bar_kg, plates: p.plates, now: now() };
+  }
+
+  return async function run(name: string, args: Record<string, unknown>): Promise<unknown> {
+    switch (name) {
+      case "get_profile": {
+        const { plates: _plates, ...p } = await profile();
+        const notes = must(await db.from("coach_note").select("note, created_at").order("created_at", { ascending: false }).limit(MAX_NOTES)) as { note: string; created_at: string }[];
+        return { ...p, notes: notes.map((n) => ({ note: n.note, saved: day(n.created_at) })) };
+      }
+      case "get_gym":
+        return await activeGym();
+      case "get_history": {
+        const days = clamp(args.days, 1, 365, 30);
+        const rows = await sets({
+          exercise: typeof args.exercise_id === "string" ? args.exercise_id : undefined,
+          sinceIso: new Date(now().getTime() - days * DAY_MS).toISOString(),
+          limit: clamp(args.limit, 1, 150, 100),
+        });
+        return rows.map((s) => ({ date: day(s.at), exercise_id: s.exerciseId, kg: s.weight, reps: s.reps, rpe: s.rpe, kind: s.kind && s.kind !== "normal" ? s.kind : undefined, skipped: s.skipped || undefined, target: s.target }));
+      }
+      case "get_prs": {
+        const all = await sets({ exercise: typeof args.exercise_id === "string" ? args.exercise_id : undefined, limit: 20_000 });
+        return summarize(all).map((l) => ({
+          exercise_id: l.exerciseId,
+          best_e1rm: Math.round(l.e1rm * 10) / 10,
+          rep_maxes: Object.fromEntries(repMaxes(l.sets)),
+          last_pr: l.lastPr && { date: day(l.lastPr.set.at), kind: l.lastPr.kind, value: l.lastPr.value, reps: l.lastPr.reps },
+        }));
+      }
+      case "get_plan": {
+        const row = must(await db.from("plan").select(PLAN_COLUMNS).eq("active", true).maybeSingle());
+        return row ? planFromRow(row) : null;
+      }
+      case "search_exercises": {
+        const words = (typeof args.query === "string" ? args.query : "").replace(/[%_,()\\]/g, " ").trim().slice(0, 60).split(/\s+/).filter(Boolean);
+        if (!words.length) throw new BadToolArgs("query is required");
+        let q = db.from("exercise").select("id, name, equipment, primary_muscles");
+        for (const w of words) q = q.ilike("name", `%${w}%`);
+        const rows = must(await q.limit(60)) as { id: string; name: string; equipment: string | null; primary_muscles: string[] | null }[];
+        const prefs = new Map((must(await db.from("exercise_pref").select("id, pref").in("id", rows.map((r) => r.id))) as { id: string; pref: string }[]).map((p) => [p.id, p.pref]));
+        const rank = (id: string) => ({ like: 0, dislike: 2, avoid: 3 })[prefs.get(id) ?? ""] ?? 1;
+        return rows
+          .sort((a, b) => rank(a.id) - rank(b.id) || a.name.length - b.name.length)
+          .slice(0, clamp(args.limit, 1, 20, 10))
+          .map((r) => ({ id: r.id, name: r.name, equipment: r.equipment, muscles: r.primary_muscles, preference: prefs.get(r.id) }));
+      }
+      case "save_note": {
+        const note = typeof args.note === "string" ? args.note.trim() : "";
+        if (!note || note.length > 500) throw new BadToolArgs("note must be 1 to 500 characters");
+        const { count } = await db.from("coach_note").select("id", { count: "exact", head: true });
+        if ((count ?? 0) >= MAX_NOTES) throw new BadToolArgs("too many notes; the lifter must delete some first");
+        must(await db.from("coach_note").insert({ note }));
+        return { saved: true };
+      }
+      case "update_profile": {
+        const patch: Record<string, string> = {};
+        for (const [key, allowed] of PROFILE_PATCH) {
+          const v = args[key];
+          if (v === undefined) continue;
+          if (typeof v !== "string" || !(allowed as readonly string[]).includes(v)) throw new BadToolArgs(`${key} must be one of ${allowed.join(", ")}`);
+          patch[key] = v;
+        }
+        if (!Object.keys(patch).length) throw new BadToolArgs("nothing to change");
+        const before = (await profile()) as Record<string, unknown>;
+        // RLS limits the update to the lifter's own row; the filter only satisfies the client.
+        must(await db.from("profile").update(patch).not("id", "is", null));
+        must(await db.from("change_log").insert({
+          kind: "profile",
+          status: "applied",
+          summary: `Profile: ${Object.entries(patch).map(([k, v]) => `${k} to ${v}`).join(", ")}`,
+          before: Object.fromEntries(Object.keys(patch).map((k) => [k, before[k]])),
+          after: patch,
+        }));
+        return { updated: patch };
+      }
+      case "propose_plan_change": {
+        const summary = typeof args.summary === "string" ? args.summary.trim().slice(0, 500) : "";
+        if (!summary) throw new BadToolArgs("summary is required");
+        const parsed = parseSessions(args.sessions);
+        if ("error" in parsed) throw new BadToolArgs(parsed.error);
+        const plan = must(await db.from("plan").select("id, sessions").eq("active", true).maybeSingle()) as { id: string; sessions: unknown } | null;
+        if (!plan) throw new BadToolArgs("there is no active plan to change");
+        const ids = exerciseIdsIn(parsed.sessions);
+        const found = new Set((must(await db.from("exercise").select("id").in("id", ids)) as { id: string }[]).map((r) => r.id));
+        const missing = ids.filter((i) => !found.has(i));
+        if (missing.length) throw new BadToolArgs(`unknown exercise ids: ${missing.join(", ")}; find ids with search_exercises`);
+        const avoided = must(await db.from("exercise_pref").select("id").eq("pref", "avoid").in("id", ids)) as { id: string }[];
+        if (avoided.length) throw new BadToolArgs(`the lifter avoids: ${avoided.map((p) => p.id).join(", ")}`);
+        const row = must(await db.from("change_log").insert({ kind: "plan", status: "proposed", summary, plan_id: plan.id, before: plan.sessions, after: parsed.sessions }).select("id").single()) as { id: string };
+        return { change_id: row.id, status: "proposed", note: "The lifter sees a card and decides. Do not say it is applied." };
+      }
+      default: {
+        const out = runCalcTool(name, args, await calcContext());
+        if (out === null) throw new Error(`unknown tool ${name}`);
+        return out;
+      }
+    }
+  };
+}

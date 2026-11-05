@@ -60,3 +60,34 @@ describe("coachSystemPrompt", () => {
   });
   it("tells the model to use tools for numbers", () => expect(coachSystemPrompt("buddy")).toMatch(/calc_load/));
 });
+
+import { exerciseIdsIn, parseSessions } from "./change";
+import { COACH_TOOLS } from "./tools";
+
+describe("parseSessions", () => {
+  const ok = [{ id: "s1", name: " Push ", exercises: [{ exerciseId: "bench", rest: 120, sets: [{ reps: 5, weight: 100, rir: 2, kind: "normal", junk: 1 }, { reps: 8, kind: "warmup" }] }] }];
+  it("cleans a valid proposal", () => {
+    const out = parseSessions(ok);
+    expect(out).toEqual({ sessions: [{ id: "s1", name: "Push", exercises: [{ exerciseId: "bench", rest: 120, sets: [{ reps: 5, weight: 100, rir: 2 }, { reps: 8, kind: "warmup" }] }] }] });
+    expect(exerciseIdsIn("sessions" in out ? out.sessions : [])).toEqual(["bench"]);
+  });
+  it.each([
+    [[], /sessions must be/],
+    [[{ id: "a", name: "", exercises: [] }], /needs an id and a name/],
+    [[{ id: "a", name: "A", exercises: [{ exerciseId: "x", sets: [] }] }], /sets must be/],
+    [[{ id: "a", name: "A", exercises: [{ exerciseId: "x", sets: [{ reps: 0 }] }] }], /reps/],
+    [[{ id: "a", name: "A", exercises: [{ exerciseId: "x", sets: [{ reps: 5, kind: "wat" }] }] }], /kind/],
+    [[{ id: "a", name: "A", exercises: [] }, { id: "a", name: "B", exercises: [] }], /unique/],
+  ])("rejects %j", (input, msg) => {
+    const out = parseSessions(input);
+    expect("error" in out && out.error).toMatch(msg);
+  });
+});
+
+describe("COACH_TOOLS", () => {
+  it("has unique names the providers accept", () => {
+    const names = COACH_TOOLS.map((t) => t.name);
+    expect(new Set(names).size).toBe(names.length);
+    for (const n of names) expect(n).toMatch(/^[a-z0-9_]{1,64}$/);
+  });
+});

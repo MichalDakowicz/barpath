@@ -39,6 +39,45 @@ export const CALC_TOOLS: CoachToolSpec[] = [
   },
 ];
 
+const str = (description: string, extra: Record<string, unknown> = {}) => ({ type: "string", description, ...extra });
+
+/** Read tools: the Edge Function runs them with the lifter's own JWT, so RLS limits what they see. */
+export const READ_TOOLS: CoachToolSpec[] = [
+  { name: "get_profile", description: "The lifter's goal, tone, bar weight, effort scale (RPE or RIR) and the notes you saved about them.", parameters: obj({}) },
+  { name: "get_gym", description: "The active gym: bars, plates, dumbbells, machines and other equipment. Null when none is set.", parameters: obj({}) },
+  {
+    name: "get_history",
+    description: "Logged sets, newest first. Warm-ups and skipped sets are marked. Optionally one exercise and a number of days (default 30).",
+    parameters: obj({ exercise_id: str("Exercise id from search_exercises or the history"), days: num("Window in days", { minimum: 1, maximum: 365 }), limit: num("Max sets", { minimum: 1, maximum: 150 }) }),
+  },
+  { name: "get_prs", description: "Records per lift: best e1RM, rep maxes (1 to 12 reps) and the latest PR. Optionally one exercise.", parameters: obj({ exercise_id: str("Exercise id") }) },
+  { name: "get_plan", description: "The active plan: training weekdays (1 = Monday) and sessions with exercises and per-set targets. Null when none.", parameters: obj({}) },
+  {
+    name: "search_exercises",
+    description: "Find exercises by name. Results carry the lifter's preference (like, dislike, avoid); never suggest 'avoid'.",
+    parameters: obj({ query: str("Words in the name"), limit: num("Max results", { minimum: 1, maximum: 20 }) }, ["query"]),
+  },
+];
+
+/** Write tools. None edits a plan: propose_plan_change creates a proposal the lifter accepts, edits or rejects. */
+export const WRITE_TOOLS: CoachToolSpec[] = [
+  {
+    name: "propose_plan_change",
+    description:
+      "Propose a new version of the active plan's sessions. Send ALL sessions (changed and unchanged), each { id, name, exercises: [{ exerciseId, rest?, sets: [{ reps, weight?, rir?, kind? }] }] }, keeping existing ids. The lifter sees a diff and decides.",
+    parameters: obj({ summary: str("One sentence: what changes and why", { maxLength: 500 }), sessions: { type: "array", description: "The full new session list", items: { type: "object" } } }, ["summary", "sessions"]),
+  },
+  {
+    name: "update_profile",
+    description: "Change the lifter's goal (strength, hypertrophy, hybrid), coach tone (buddy, professional) or effort scale (rpe, rir). Only when they asked.",
+    parameters: obj({ goal: str("strength | hypertrophy | hybrid", { enum: ["strength", "hypertrophy", "hybrid"] }), tone: str("buddy | professional", { enum: ["buddy", "professional"] }), effort_scale: str("rpe | rir", { enum: ["rpe", "rir"] }) }),
+  },
+  { name: "save_note", description: "Remember a lasting fact about the lifter (an injury, a preference, a schedule limit). One short sentence.", parameters: obj({ note: str("The fact", { maxLength: 500 }) }, ["note"]) },
+];
+
+/** Everything the coach can call. */
+export const COACH_TOOLS: CoachToolSpec[] = [...READ_TOOLS, ...CALC_TOOLS, ...WRITE_TOOLS];
+
 export interface CalcContext {
   sets: readonly LoggedSet[];
   bar: number;

@@ -1,0 +1,60 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { runCoach, type CoachEvent } from "./coachLoop.ts";
+
+const sse = (...chunks: unknown[]) =>
+  new Response([...chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`), "data: [DONE]\n\n"].join(""), { status: 200 });
+const text = (t: string) => sse({ choices: [{ delta: { content: t }, finish_reason: "stop" }] });
+const call = (id: string, name: string, args: string) =>
+  sse({ choices: [{ delta: { tool_calls: [{ index: 0, id, function: { name, arguments: args } }] }, finish_reason: "tool_calls" }] });
+
+const provider = { baseUrl: "https://x.test/v1", key: "k-secret-123", model: "m" };
+const base = { system: "sys", history: [{ role: "user" as const, content: "hi" }], tools: [{ name: "calc_e1rm", description: "d", parameters: {} }] };
+const collect = async (it: AsyncGenerator<CoachEvent>) => {
+  const out: CoachEvent[] = [];
+  for await (const e of it) out.push(e);
+  return out;
+};
+
+test("a tool call runs, its result goes back, then the answer streams", async () => {
+  const bodies: any[] = [];
+  const replies = [call("c1", "calc_e1rm", '{"weight":100,"reps":5}'), text("About 117 kg.")];
+  const fetchImpl = (async (_u: string, init: RequestInit) => {
+    bodies.push(JSON.parse(String(init.body)));
+    return replies.shift()!;
+  }) as typeof fetch;
+  const ran: unknown[] = [];
+  const events = await collect(runCoach(provider, { ...base, runTool: async (n, a) => (ran.push([n, a]), { e1rm: 116.7 }) }, fetchImpl));
+  assert.deepEqual(ran, [["calc_e1rm", { weight: 100, reps: 5 }]]);
+  assert.deepEqual(events.map((e) => e.type), ["tool", "text", "done"]);
+  assert.equal((events.at(-1) as { text: string }).text, "About 117 kg.");
+  const tool = bodies[1].messages.at(-1);
+  assert.equal(tool.role, "tool");
+  assert.equal(tool.tool_call_id, "c1");
+  assert.equal(tool.content, '{"e1rm":116.7}');
+});
+
+test("a failing, unknown or malformed tool call goes back as an error, not a crash", async () => {
+  const replies = [call("a", "calc_e1rm", "{}"), call("b", "nope", "{}"), call("c", "calc_e1rm", "[1]"), text("ok")];
+  const results: string[] = [];
+  const fetchImpl = (async (_u: string, init: RequestInit) => {
+    const m = JSON.parse(String(init.body)).messages.at(-1);
+    if (m.role === "tool") results.push(m.content);
+    return replies.shift()!;
+  }) as typeof fetch;
+  const events = await collect(runCoach(provider, { ...base, runTool: async () => { throw new Error("weight must be positive"); } }, fetchImpl));
+  assert.equal((events.at(-1) as { text: string }).text, "ok");
+  assert.deepEqual(results, ['{"error":"weight must be positive"}', '{"error":"unknown tool nope"}', '{"error":"arguments must be a JSON object"}']);
+});
+
+test("stops after maxSteps of tool calls with a plain message", async () => {
+  const fetchImpl = (async () => call("x", "calc_e1rm", "{}")) as typeof fetch;
+  const events = await collect(runCoach(provider, { ...base, maxSteps: 2, runTool: async () => 1 }, fetchImpl));
+  assert.equal(events.filter((e) => e.type === "tool").length, 2);
+  assert.match((events.at(-1) as { text: string }).text, /could not finish/);
+});
+
+test("the key never reaches the events", async () => {
+  const fetchImpl = (async () => new Response(JSON.stringify({ error: { message: "bad key k-secret-123" } }), { status: 401 })) as typeof fetch;
+  await assert.rejects(collect(runCoach(provider, { ...base, runTool: async () => 1 }, fetchImpl)), (e: any) => !String(e.detail).includes("k-secret-123"));
+});
