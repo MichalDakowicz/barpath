@@ -176,7 +176,8 @@ and tests pass.
   skipped sets, linear PR replay, gyms + equipment (active gym drives plate math), exercise like/dislike/avoid.
   Web is live at https://barpath.dakowicz.xyz (deploy: `pnpm deploy:web`). Work is web-first for now (faster to test).
   Done since: export / import, Strong / Hevy import, account deletion, hosting.
-  Next: the mobile Records port, then the performance budget on the phone, then Phase 2 (coach).
+  Done since: mobile Records port, performance budget (set save, charts on view, FlashList, startup), BYOK key storage (llm-key Edge Function).
+  Next: Phase 2 (coach): the OpenAI-compatible adapter and key settings UI, then the coach engine.
 
 ## When unsure
 
