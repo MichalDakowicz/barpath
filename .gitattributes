@@ -1,0 +1,4 @@
+# Run on Linux or Git Bash: keep LF.
+*.sh text eol=lf
+deploy/web/nginx.conf text eol=lf
+deploy/web/compose.yml text eol=lf
