@@ -110,6 +110,8 @@ export function createDocStore<T extends { id: string }, R>({ table, columns, fr
     },
     /** Push now, outside the usual schedule; for writes that other rows depend on. */
     flush: pushOnce,
+    /** Pull again now, for when the server changed docs as a side effect of another write. */
+    refresh: () => schedule(0),
     save(changed: T[]) {
       if (!owner) throw new Error("No signed-in user");
       for (const d of changed) saveDocLocal(table, owner, d);

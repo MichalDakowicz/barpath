@@ -27,7 +27,12 @@ export async function pullSets(): Promise<StoredSet[] | null> {
  * Pushes the outbox in batches. Runs only while the app is in the foreground: timers are
  * cleared on background and a flush is tried again when the app comes back.
  */
-export function startSync(getOwner: () => string | null, onStatus: (s: SyncStatus) => void, before: () => Promise<boolean>) {
+export function startSync(
+  getOwner: () => string | null,
+  onStatus: (s: SyncStatus) => void,
+  before: () => Promise<boolean>,
+  afterDeletes: () => void,
+) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let running = false;
   let current: Promise<void> = Promise.resolve();
@@ -63,6 +68,7 @@ export function startSync(getOwner: () => string | null, onStatus: (s: SyncStatu
       return flushSoon(RETRY_MS);
     }
     dropSent(batch.map((q) => q.seq));
+    if (deletes.length) afterDeletes();
     if (loadOutbox(owner, 1).length) flushSoon(0);
     else onStatus("synced");
   }

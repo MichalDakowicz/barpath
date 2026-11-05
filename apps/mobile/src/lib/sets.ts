@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 import { applyLocal, loadOutbox, loadSets, replaceSets } from "./db";
 import { pullSets, RETRY_MS, startSync, type SyncStatus } from "./sync";
-import { flushWorkouts } from "./workouts";
+import { flushWorkouts, refreshWorkouts } from "./workouts";
 
 // The signed-in user's sets: an in-memory copy of the SQLite table for instant reads,
 // written through on every change.
@@ -34,6 +34,7 @@ const sync = startSync(
     emit();
   },
   flushWorkouts,
+  refreshWorkouts,
 );
 
 /** Load the user's sets from the device, then refresh them from the server in the background. */

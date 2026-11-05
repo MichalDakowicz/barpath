@@ -16,6 +16,8 @@ export const detachWorkouts = store.detach;
 export const useWorkouts = store.use;
 /** Sets reference their workout, so the set sync sends workouts first. */
 export const flushWorkouts = store.flush;
+/** The server drops a finished workout once its last set is deleted, so deletes call this. */
+export const refreshWorkouts = store.refresh;
 
 export const activeWorkout = (workouts: readonly Workout[]) => workouts.find((w) => !w.endedAt);
 
