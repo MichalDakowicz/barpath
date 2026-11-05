@@ -11,7 +11,13 @@ export function PrRow({ pr, showLift }: { pr: PrEvent; showLift?: boolean }) {
         <span className="w">{show(pr.value)} kg</span>
         <span className="muted">
           {kg(pr.set.weight)} × {pr.set.reps} · was {pr.previous === null ? "–" : show(pr.previous)}
+          {pr.set.bodyweight !== undefined && ` · at ${kg(pr.set.bodyweight)} kg bw`}
         </span>
+        {pr.set.videoUrl && (
+          <a className="pr-video" href={pr.set.videoUrl} target="_blank" rel="noopener noreferrer">
+            ▶ Video
+          </a>
+        )}
       </span>
       <span className="pr-side">
         <span className="badge">{label}</span>

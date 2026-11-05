@@ -1,3 +1,5 @@
+import type { Accent } from "./theme";
+
 export interface PlateStock {
   /** Plate weight in kg. */
   kg: number;
@@ -27,6 +29,29 @@ export function togglePlate(stock: readonly PlateStock[], kg: number): PlateStoc
 }
 
 const grams = (kg: number) => Math.round(kg * 1000);
+
+/** Bar plus plates on both sides. */
+export const loadOf = (perSide: readonly number[], bar: number) => (grams(bar) + 2 * perSide.reduce((t, p) => t + grams(p), 0)) / 1000;
+
+/** More than fits on a sleeve with standard plates. */
+export const MAX_PLATES_PER_SIDE = 12;
+
+/** Add a plate to one side, keeping heaviest first (the order they go on the bar). A full side stays as is. */
+export const addPlate = (perSide: readonly number[], kg: number) =>
+  perSide.length >= MAX_PLATES_PER_SIDE ? [...perSide] : [...perSide, kg].sort((a, b) => b - a);
+
+/** Competition colours for the big plates; the small ones stay plain. */
+export const PLATE_ACCENT: Partial<Record<number, Accent>> = { 25: "red", 20: "blue", 15: "yellow", 10: "green" };
+
+/** Drawn size of a plate relative to a 20/25 kg one: height and thickness. */
+export function plateShape(kg: number): { height: number; width: number } {
+  if (kg >= 20) return { height: 1, width: kg >= 25 ? 1 : 0.85 };
+  if (kg >= 15) return { height: 0.86, width: 0.75 };
+  if (kg >= 10) return { height: 0.72, width: 0.62 };
+  if (kg >= 5) return { height: 0.5, width: 0.5 };
+  if (kg >= 2) return { height: 0.38, width: 0.4 };
+  return { height: 0.3, width: 0.32 };
+}
 
 /** a beats b: fewer plates, then heavier ones first. */
 function better(a: number[], b: number[]): boolean {

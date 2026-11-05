@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { EXERCISES, filterPrs, PERIODS, PR_LABEL, prTimeline, type Period, type PrKind } from "@barpath/core";
 import { useSets } from "../lib/store";
+import { LiftPicker } from "../ui/LiftPicker";
 import { Pills } from "../ui/Pills";
 import { PrRow } from "../ui/PrRow";
 
@@ -40,11 +41,7 @@ export function PrFeed({ exercise }: { exercise?: string }) {
           <button type="button" className="chip" aria-pressed={lift === undefined} onClick={() => setLift(undefined)}>
             All lifts
           </button>
-          {lifts.map((e) => (
-            <button key={e.id} type="button" className="chip" aria-pressed={e.id === lift} onClick={() => setLift(e.id)}>
-              {e.name}
-            </button>
-          ))}
+          <LiftPicker lifts={lifts} value={lift} onPick={setLift} />
         </div>
         <div className="row">
           <Pills label="Record type" options={KINDS} value={kind} onChange={setKind} />

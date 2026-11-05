@@ -1,5 +1,5 @@
 import { kg, kgHalf, PR_LABEL, when, type PrEvent } from "@barpath/core";
-import { StyleSheet, Text, View } from "react-native";
+import { Linking, StyleSheet, Text, View } from "react-native";
 import { fonts } from "../theme/fonts";
 import { useTheme } from "../theme/useTheme";
 import { Badge } from "./Bits";
@@ -21,7 +21,13 @@ export function PrList({ prs }: { prs: PrEvent[] }) {
               <Text style={[s.w, { color: colors.fg }]}>{kgHalf(p.value)} kg</Text>
               <Text style={[s.sub, { color: colors.muted }]}>
                 {kg(p.set.weight)} × {p.set.reps} · was {p.previous === null ? "–" : kgHalf(p.previous)}
+                {p.set.bodyweight !== undefined && ` · at ${kg(p.set.bodyweight)} kg bw`}
               </Text>
+              {p.set.videoUrl && (
+                <Text accessibilityRole="link" onPress={() => void Linking.openURL(p.set.videoUrl!)} style={[s.video, { color: colors.fg }]}>
+                  ▶ Video
+                </Text>
+              )}
             </View>
             <View style={s.side}>
               <Badge>{PR_LABEL[p.kind]}</Badge>
@@ -40,5 +46,6 @@ const s = StyleSheet.create({
   main: { flex: 1, gap: 2 },
   w: { fontFamily: fonts.displayBlack, fontSize: 26, lineHeight: 26, fontVariant: ["tabular-nums"] },
   sub: { fontFamily: fonts.body, fontSize: 13 },
+  video: { fontFamily: fonts.mono, fontSize: 12, letterSpacing: 0.6, textTransform: "uppercase", paddingVertical: 4 },
   side: { alignItems: "flex-end", gap: 4 },
 });

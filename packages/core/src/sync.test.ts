@@ -29,6 +29,14 @@ describe("row mapping", () => {
     expect(fromRow({ ...toRow(s), rpe: null }).rpe).toBeUndefined();
     expect(fromRow({ ...toRow(s), workout_id: null }).workoutId).toBeUndefined();
   });
+
+  it("carries PR details and drops empty ones", () => {
+    const s = { ...set("a", "2026-11-04T10:00:00Z", 140), bodyweight: 82.5, videoUrl: "https://youtu.be/x", plates: [25, 20, 15] };
+    expect(fromRow(toRow(s))).toEqual(s);
+    expect(fromRow({ ...toRow(s), bodyweight: "82.50" }).bodyweight).toBe(82.5);
+    const bare = fromRow({ ...toRow(s), bodyweight: null, video_url: null, plates: [] });
+    expect([bare.bodyweight, bare.videoUrl, bare.plates]).toEqual([undefined, undefined, undefined]);
+  });
 });
 
 describe("mergeServer", () => {

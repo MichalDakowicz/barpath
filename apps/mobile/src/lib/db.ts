@@ -52,6 +52,12 @@ const MIGRATIONS = [
      deleted integer not null default 0,
      primary key (owner, id)
    );`,
+  // PR details; plates are a JSON array per side.
+  `alter table workout_set add column bodyweight real;
+   alter table workout_set add column video_url text;
+   alter table workout_set add column plates text;`,
+  // Device-wide look preferences (black plates).
+  `create table pref (key text primary key, value text not null);`,
 ];
 
 db.execSync("pragma journal_mode = wal;");
@@ -72,6 +78,9 @@ interface SetRecord {
   performed_at: string;
   workout_id: string | null;
   kind: SetKind | null;
+  bodyweight: number | null;
+  video_url: string | null;
+  plates: string | null;
 }
 
 const fromRecord = (r: SetRecord): StoredSet => ({
@@ -83,12 +92,16 @@ const fromRecord = (r: SetRecord): StoredSet => ({
   at: r.performed_at,
   ...(r.workout_id ? { workoutId: r.workout_id } : {}),
   ...(r.kind ? { kind: r.kind } : {}),
+  ...(r.bodyweight === null ? {} : { bodyweight: r.bodyweight }),
+  ...(r.video_url ? { videoUrl: r.video_url } : {}),
+  ...(r.plates ? { plates: JSON.parse(r.plates) as number[] } : {}),
 });
 
 function insertSet(owner: string, s: StoredSet) {
   db.runSync(
-    "insert or replace into workout_set (id, owner, exercise_id, weight, reps, rpe, performed_at, workout_id, kind) values (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    "insert or replace into workout_set (id, owner, exercise_id, weight, reps, rpe, performed_at, workout_id, kind, bodyweight, video_url, plates) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     s.id, owner, s.exerciseId, s.weight, s.reps, s.rpe ?? null, s.at, s.workoutId ?? null, s.kind ?? null,
+    s.bodyweight ?? null, s.videoUrl ?? null, s.plates?.length ? JSON.stringify(s.plates) : null,
   );
 }
 
@@ -179,4 +192,12 @@ export function replaceDocs(table: DocTable, owner: string, docs: { id: string }
       db.runSync(`insert or ignore into ${table} (id, owner, data) values (?, ?, ?)`, d.id, owner, JSON.stringify(d));
     }
   });
+}
+
+export function readPref(key: string): string | null {
+  return db.getFirstSync<{ value: string }>("select value from pref where key = ?", key)?.value ?? null;
+}
+
+export function writePref(key: string, value: string) {
+  db.runSync("insert or replace into pref (key, value) values (?, ?)", key, value);
 }
