@@ -6,12 +6,14 @@ to it, the same way as the other static sites (`dakowicz.xyz`, `dashboard.dakowi
 
 ## Deploy
 
+From the repo root (`C:\stuff\barpath`), in PowerShell or any terminal:
+
 ```bash
-bash deploy/web/deploy.sh
+pnpm deploy:web
 ```
 
-Builds `apps/web` with `apps/web/.env.local`, copies it to `~/barpath-web/dist` on the server,
-and (re)starts the container.
+Runs `deploy/web/deploy.ps1`: builds `apps/web` with `apps/web/.env.local`, copies it to
+`~/barpath-web/dist` on the server over ssh/scp (Windows OpenSSH), and (re)starts the container.
 
 ## Setup (done 2026-11-05)
 
