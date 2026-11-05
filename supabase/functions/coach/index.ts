@@ -106,7 +106,7 @@ async function handle(req: Request): Promise<Response> {
       try {
         for await (const ev of turn) {
           if (ev.type === "done") {
-            if (ev.text.trim()) await db.from("chat_message").insert({ role: "assistant", content: ev.text.slice(0, 20000) });
+            if (ev.text.trim()) await db.from("chat_message").insert({ role: "assistant", content: ev.text.slice(0, 20000), ask: ev.ask ?? null });
             send({ type: "done" });
           } else send(ev);
         }

@@ -71,3 +71,13 @@ test("a tool call's provider extras go back with it on the next request", async 
   const sent = bodies[1].messages.find((m: any) => m.role === "assistant");
   assert.deepEqual(sent.tool_calls[0].extra_content, extra);
 });
+
+test("a tool that returns a question ends the turn with it, so the lifter can tap an answer", async () => {
+  const replies = [call("q1", "ask_user", '{"question":"How many days?","options":["3 days","4 days"]}')];
+  let requests = 0;
+  const fetchImpl = (async () => (requests++, replies.shift() ?? text("never"))) as typeof fetch;
+  const ask = { question: "How many days?", options: ["3 days", "4 days"] };
+  const events = await collect(runCoach(provider, { ...base, tools: [...base.tools, { name: "ask_user", description: "d", parameters: {} }], runTool: async () => ({ ask }) }, fetchImpl));
+  assert.equal(requests, 1);
+  assert.deepEqual(events.at(-1), { type: "done", text: "How many days?", ask });
+});

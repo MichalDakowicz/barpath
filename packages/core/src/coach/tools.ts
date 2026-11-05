@@ -68,6 +68,12 @@ export const WRITE_TOOLS: CoachToolSpec[] = [
     parameters: obj({ summary: str("One sentence: what changes and why", { maxLength: 500 }), sessions: { type: "array", description: "The full new session list", items: { type: "object" } } }, ["summary", "sessions"]),
   },
   {
+    name: "ask_user",
+    description:
+      "Ask the lifter a question they answer by tapping a tile. Use it whenever you need a choice to go on (days per week, goal, which exercise, yes or no) instead of asking in text. One question at a time, 2 to 6 short answers. Your turn ends; their tap comes back as their next message.",
+    parameters: obj({ question: str("The question", { maxLength: 300 }), options: { type: "array", description: "2 to 6 short answers", items: { type: "string", maxLength: 40 }, minItems: 2, maxItems: 6 } }, ["question", "options"]),
+  },
+  {
     name: "generate_plan",
     description:
       "Build a first plan with code (split, exercises from the lifter's gym and preferences, loads from their e1RMs) and propose it as a new plan the lifter accepts. Use when they have no plan or ask for a fresh one. Then explain it briefly; do not list every set.",

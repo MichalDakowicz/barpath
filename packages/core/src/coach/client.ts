@@ -6,6 +6,8 @@ export interface ChatMessage {
   role: "user" | "assistant";
   content: string;
   at: string;
+  /** A question with tappable answers; `content` is the question. */
+  options?: string[];
 }
 
 /** What the coach streams back while it works. */
@@ -96,7 +98,9 @@ function tryParse(text: string): unknown {
   }
 }
 
-type Row = { id: string; role: "user" | "assistant"; content: string; created_at: string };
+type Row = { id: string; role: "user" | "assistant"; content: string; created_at: string; ask: { options?: unknown } | null };
+const optionsOf = (ask: Row["ask"]): { options?: string[] } => (Array.isArray(ask?.options) && ask.options.every((o) => typeof o === "string") ? { options: ask.options as string[] } : {});
+
 type ChangeRow = { id: string; kind: "plan" | "profile"; status: ChangeStatus; summary: string; plan_id: string | null; before: unknown; after: unknown; created_at: string };
 
 const changeFrom = (r: ChangeRow): CoachChange => ({ id: r.id, kind: r.kind, status: r.status, summary: r.summary, planId: r.plan_id, before: r.before, after: r.after, at: r.created_at });
@@ -146,9 +150,9 @@ export function createCoachClient(backend: CoachBackend | null) {
     /** The saved chat, oldest first. */
     async history(limit = 60): Promise<ChatMessage[]> {
       if (!db) return [];
-      const { data, error } = await db.from("chat_message").select("id, role, content, created_at").order("created_at", { ascending: false }).limit(limit);
+      const { data, error } = await db.from("chat_message").select("id, role, content, created_at, ask").order("created_at", { ascending: false }).limit(limit);
       if (error) throw new Error("history");
-      return (data as Row[]).reverse().map((r) => ({ id: r.id, role: r.role, content: r.content, at: r.created_at }));
+      return (data as Row[]).reverse().map((r) => ({ id: r.id, role: r.role, content: r.content, at: r.created_at, ...optionsOf(r.ask) }));
     },
 
     async clear(): Promise<void> {
