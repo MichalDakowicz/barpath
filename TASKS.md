@@ -40,7 +40,7 @@ Tags: `[mobile]` `[web]` `[core]` (shared logic) `[db]` (Supabase) `[coach]` (LL
 - [x] `[mobile]` In-workout history peek: long-press an exercise to see its last 3 sessions, rep PRs and e1RM
 - [x] `[mobile]` Per-exercise setup notes (seat height, grip, stance)
 - [x] `[web]` + `[core]` Records: e1RM chart over real time with periods and a hover readout, PR feed with filters (exercise, type, period)
-- [ ] `[mobile]` Records screen + e1RM charts, PR feed with filters (exercise, type, period)
+- [x] `[mobile]` Records screen + e1RM charts, PR feed with filters (exercise, type, period)
 - [x] `[mobile]` + `[web]` Log a PR outside a workout (lift, weight, reps, optional RPE/RIR, date incl. past PRs); says which records it beat
 - [x] `[db]` + `[mobile]` + `[web]` PR details: custom date picker, bodyweight, video link, plates per side; Records shows the heaviest lift on a drawn barbell (black plates toggle); lift picker uses plate icons
 
