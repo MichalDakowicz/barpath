@@ -1,8 +1,11 @@
-import { bestE1rm, daysAgo, e1rmSeries, EXERCISES, exerciseById, kg, kgHalf, PR_LABEL, prTimeline, repMaxes, when } from "@barpath/core";
+import { bestE1rm, daysAgo, e1rmSeries, EXERCISES, exerciseById, kg, kgHalf, PR_LABEL, prTimeline, repMaxes, when, type EffortScale } from "@barpath/core";
+import { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useSets } from "../lib/sets";
 import { Empty, Eyebrow, Section } from "../ui/Bits";
+import { Button } from "../ui/Button";
 import { Chip } from "../ui/Chip";
+import { LogPr } from "../ui/LogPr";
 import { PrList } from "../ui/PrList";
 import { RepMaxGrid } from "../ui/RepMaxGrid";
 import { Screen } from "../ui/Screen";
@@ -10,19 +13,34 @@ import { StatCard } from "../ui/StatCard";
 import { TrendChart } from "../ui/Charts";
 import { Body, Title } from "../ui/Type";
 
-export function Records({ focus, onFocus }: { focus: string | null; onFocus: (id: string) => void }) {
+interface RecordsProps {
+  focus: string | null;
+  onFocus: (id: string) => void;
+  scale: EffortScale;
+}
+
+export function Records({ focus, onFocus, scale }: RecordsProps) {
   const sets = useSets();
+  const [logging, setLogging] = useState(false);
   const timeline = prTimeline(sets);
   const logged = EXERCISES.filter((e) => sets.some((s) => s.exerciseId === e.id));
   const current = exerciseById(focus ?? "") ?? logged[0];
+
+  // Same slot in both layouts, so the result survives the switch from the empty state.
+  const logForm = logging ? (
+    <LogPr lift={current?.id ?? EXERCISES[0]!.id} scale={scale} onSaved={onFocus} onClose={() => setLogging(false)} />
+  ) : null;
+  const logButton = logging ? null : <Button label="Log a PR" variant="primary" onPress={() => setLogging(true)} />;
 
   if (!current) {
     return (
       <Screen>
         <Empty>
           <Title>No records yet</Title>
-          <Body>Every set you log is checked for a PR the moment you save it.</Body>
+          <Body>Every set you log is checked for a PR the moment you save it. Got a max from before? Log it here.</Body>
+          {logButton}
         </Empty>
+        {logForm}
       </Screen>
     );
   }
@@ -40,8 +58,12 @@ export function Records({ focus, onFocus }: { focus: string | null; onFocus: (id
     <Screen>
       <View style={s.head}>
         <Eyebrow items={["Records", `${prs.length} PRs total`]} />
-        <Title>{current.name}</Title>
+        <View style={s.titleRow}>
+          <Title>{current.name}</Title>
+          {logButton}
+        </View>
       </View>
+      {logForm}
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.chipsWrap} contentContainerStyle={s.chips}>
         {logged.map((e) => (
@@ -79,6 +101,7 @@ export function Records({ focus, onFocus }: { focus: string | null; onFocus: (id
 
 const s = StyleSheet.create({
   head: { gap: 8, paddingTop: 8 },
+  titleRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12 },
   chipsWrap: { marginHorizontal: -16, marginTop: -12 },
   chips: { gap: 8, paddingHorizontal: 16 },
   stats: { gap: 12 },

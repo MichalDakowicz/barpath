@@ -114,6 +114,8 @@ export function useSets(): StoredSet[] {
   return useSyncExternalStore(subscribe, () => sets);
 }
 
+export const getSets = () => sets;
+
 export function useSyncStatus(): SyncStatus {
   return useSyncExternalStore(subscribe, () => status);
 }
