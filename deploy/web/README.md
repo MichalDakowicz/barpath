@@ -38,7 +38,12 @@ The container is running (`barpath-web`, `127.0.0.1:18105`). To put it online:
    ADDITIONAL_REDIRECT_URLS=https://barpath.dakowicz.xyz,https://barpath.dakowicz.xyz/**,http://localhost:5173,http://localhost:5173/**
    ```
 
-   then restart auth: `docker restart sb-barpath-auth`.
+   then recreate auth so it reads the new values (a plain restart keeps the old ones):
+
+   ```bash
+   cd ~/supabase-hosting/projects/barpath
+   docker compose -f docker-compose.yml -f docker-compose.logs.yml -f docker-compose.local.yml up -d auth
+   ```
 
 3. Google Cloud console, project `barpath-513710`, OAuth client "Barpath web (Supabase)": add
    `https://barpath.dakowicz.xyz` to Authorized JavaScript origins.
