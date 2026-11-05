@@ -8,6 +8,7 @@ import { useTheme } from "../theme/useTheme";
 import { Eyebrow, Section } from "../ui/Bits";
 import { Button } from "../ui/Button";
 import { ExercisePrefs } from "../ui/ExercisePrefs";
+import { LlmKeys } from "../ui/LlmKeys";
 import { Screen } from "../ui/Screen";
 import { Segmented } from "../ui/Segmented";
 import { Body, Label, Title } from "../ui/Type";
@@ -97,6 +98,7 @@ export function Profile(props: {
 
       <Section title="Coach" hint="how it talks, not what it decides">
         <Segmented label="Tone" value={profile.tone} options={TONE_OPTIONS} onChange={(tone) => onUpdate({ tone })} />
+        <LlmKeys />
       </Section>
 
       <Section title="Appearance" hint="this phone">
