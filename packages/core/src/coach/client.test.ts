@@ -85,3 +85,16 @@ describe("plan swaps", () => {
     expect(withSessions(plan, [], "t1")).toMatchObject({ sessions: [], updatedAt: "t1", id: "p" });
   });
 });
+
+import { coachEventMessage } from "./client";
+
+describe("coachEventMessage", () => {
+  const err = (status: number, detail?: string) => ({ type: "error" as const, status, detail });
+  it("prefers the function's code, then the provider's status", () => {
+    expect(coachEventMessage(err(409, "no_key"))).toMatch(/Profile/);
+    expect(coachEventMessage(err(503, "This model is currently experiencing high demand"))).toMatch(/busy/);
+    expect(coachEventMessage(err(401, "API key not valid"))).toMatch(/rejected your key/);
+    expect(coachEventMessage(err(0))).toMatch(/reach the coach/);
+    expect(coachEventMessage(err(400, "Request contains an invalid argument"))).toMatch(/couldn't answer/);
+  });
+});

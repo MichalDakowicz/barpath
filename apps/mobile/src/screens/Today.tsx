@@ -3,6 +3,7 @@ import { StyleSheet, View } from "react-native";
 import { usePlans } from "../lib/plans";
 import { useSets } from "../lib/sets";
 import { useWorkouts } from "../lib/workouts";
+import { Button } from "../ui/Button";
 import { Empty, Section } from "../ui/Bits";
 import { CoachNote } from "../ui/CoachNote";
 import { LiftTile } from "../ui/LiftTile";
@@ -14,9 +15,10 @@ interface TodayProps {
   onLift: (exerciseId: string) => void;
   onTrain: () => void;
   onPlans: () => void;
+  onCoach: () => void;
 }
 
-export function Today({ onLift, onTrain, onPlans }: TodayProps) {
+export function Today({ onLift, onTrain, onPlans, onCoach }: TodayProps) {
   const sets = useSets();
   const plans = usePlans();
   const workouts = useWorkouts();
@@ -54,10 +56,10 @@ export function Today({ onLift, onTrain, onPlans }: TodayProps) {
         )}
       </Section>
 
-      <CoachNote title="Coach is coming soon">
-        Plans, weekly reviews and the “is today a max day?” call arrive once your LLM key is connected. Your goal and coach tone
-        already live in your profile.
+      <CoachNote title="Ask your coach">
+        Loads for today, how to move a lift, a tweak to your plan. It reads your history and never changes a plan without your OK. Needs your own AI key (Profile → Coach).
       </CoachNote>
+      <Button variant="primary" label="Open chat" onPress={onCoach} />
     </Screen>
   );
 }

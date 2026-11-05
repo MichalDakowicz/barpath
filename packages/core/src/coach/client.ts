@@ -59,6 +59,16 @@ export function coachErrorMessage(code: string | number | undefined): string {
   }
 }
 
+/** The message for an error event: the function's own code when it sent one, else what the provider's status says. */
+export function coachEventMessage(e: Extract<CoachEvent, { type: "error" }>): string {
+  const codes = ["no_key", "rate_limited", "not_signed_in", "not_configured", "bad_message"];
+  if (e.detail && codes.includes(e.detail)) return coachErrorMessage(e.detail);
+  if (e.status === 0) return "Couldn't reach the coach. Check your connection and try again.";
+  if (e.status === 503 || e.status === 429 || e.status === 529) return "The AI provider is busy right now. Try again in a moment.";
+  if (e.status === 401 || e.status === 403) return "The AI provider rejected your key. Check it on Profile → Coach.";
+  return coachErrorMessage(e.status);
+}
+
 /** Splits a server-sent-events body into the JSON payloads of its `data:` lines. */
 export async function* sseEvents(body: AsyncIterable<Uint8Array>): AsyncGenerator<unknown> {
   const decoder = new TextDecoder();
