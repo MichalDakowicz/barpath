@@ -77,7 +77,8 @@ Tags: `[mobile]` `[web]` `[core]` (shared logic) `[db]` (Supabase) `[coach]` (LL
 ### Keys (BYOK)
 - [x] `[db]` `llm_credential` (key ciphertext, last 4 characters), **no SELECT policy**; `set_llm_key` write-only (service role only: the `llm-key` Edge Function encrypts and stores; apps read provider, model and last 4 via `my_llm_keys`, remove with `delete_llm_key`)
 - [x] `[db]` Edge Function decrypts with AES-GCM using a secret kept outside the database; per-user rate limit; no keys in logs (`llm-key`: save + test; the coach proxy reuses `_shared/crypto.ts` and `take_rate_token`; secret rotation still open)
-- [ ] OpenAI-compatible adapter (Gemini default, OpenRouter, Groq); Gemini setup guide; warn that Gemini's free tier may use data for training
+- [x] OpenAI-compatible adapter (`supabase/functions/_shared/llm.ts`: chat, streaming, tool calls, keys redacted from errors; works with Gemini, OpenRouter, Groq and the home server's Ollama). `llm-key` "test" sends a real tiny chat
+- [ ] Key settings UI (web + mobile Profile): provider presets with Gemini as the default, Gemini setup guide, warn that Gemini's free tier may use data for training
 - [ ] `[mobile]` Local providers (Ollama, LM Studio): key stays on the device, coach loop runs in the app from `core`
 
 ### Coach engine
