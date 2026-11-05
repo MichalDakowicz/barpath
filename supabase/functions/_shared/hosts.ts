@@ -44,18 +44,23 @@ export function isPrivateAddress(ip: string): boolean {
 
 const INTERNAL_SUFFIXES = [".local", ".localhost", ".internal", ".lan", ".home", ".localdomain", ".docker"];
 
-/** Parses a provider base URL and throws UnsafeUrl unless it is public https. Returns it without a trailing slash. */
-export async function assertPublicUrl(raw: string, resolve: Resolver = resolveHost): Promise<string> {
+/**
+ * Parses a provider base URL and throws UnsafeUrl unless it is public https. Returns it without a
+ * trailing slash. `allowedOrigins` are exact origins the server's operator chose (e.g. the home
+ * server's Ollama); they skip the https and address checks, nothing else does.
+ */
+export async function assertPublicUrl(raw: string, resolve: Resolver = resolveHost, allowedOrigins: readonly string[] = []): Promise<string> {
   let url: URL;
   try {
     url = new URL(raw);
   } catch {
     throw new UnsafeUrl("not a URL");
   }
-  if (url.protocol !== "https:") throw new UnsafeUrl("must be https");
   if (url.username || url.password) throw new UnsafeUrl("no credentials in the URL");
-  if (url.port) throw new UnsafeUrl("default port only");
   if (url.search || url.hash) throw new UnsafeUrl("no query or fragment");
+  if (allowedOrigins.includes(url.origin)) return url.href.replace(/\/+$/, "");
+  if (url.protocol !== "https:") throw new UnsafeUrl("must be https");
+  if (url.port) throw new UnsafeUrl("default port only");
 
   const host = url.hostname.replace(/^\[|\]$/g, "").toLowerCase();
   const literal = host.includes(":") || /^\d+\.\d+\.\d+\.\d+$/.test(host);

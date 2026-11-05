@@ -5,6 +5,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { decryptKey, encryptKey, importSecret, rowId } from "../_shared/crypto.ts";
 import { assertPublicUrl, UnsafeUrl } from "../_shared/hosts.ts";
+import { chat, LlmError } from "../_shared/llm.ts";
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { persistSession: false },
@@ -17,6 +18,10 @@ const cors = {
 };
 
 const reply = (status: number, body: Record<string, unknown>) => Response.json(body, { status, headers: cors });
+
+// Origins the operator allows beyond public https, e.g. the home server's Ollama.
+const privateOrigins = (Deno.env.get("LLM_PRIVATE_ORIGINS") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+const checkUrl = (raw: string) => assertPublicUrl(raw, undefined, privateOrigins);
 
 const PROVIDER = /^[a-z0-9_-]{1,32}$/;
 const MAX_BODY = 8 * 1024;
@@ -67,7 +72,7 @@ async function save(userId: string, provider: string, body: Record<string, unkno
   if (typeof body.base_url !== "string") return reply(400, { error: "bad_base_url" });
   let baseUrl: string;
   try {
-    baseUrl = await assertPublicUrl(body.base_url);
+    baseUrl = await checkUrl(body.base_url);
   } catch (e) {
     if (e instanceof UnsafeUrl) return reply(400, { error: "bad_base_url", reason: e.message });
     return reply(502, { error: "dns_failed" });
@@ -80,9 +85,9 @@ async function save(userId: string, provider: string, body: Record<string, unkno
   return reply(200, { ok: true, last4 });
 }
 
-/** Asks the provider for its model list with the stored key, to show whether the key works. */
+/** Sends a tiny chat with the stored key and model, to show that the key, URL and model all work. */
 async function test(userId: string, provider: string, secret: CryptoKey): Promise<Response> {
-  const { data, error } = await admin.from("llm_credential").select("base_url, key_cipher").eq("user_id", userId).eq("provider", provider).maybeSingle();
+  const { data, error } = await admin.from("llm_credential").select("base_url, model, key_cipher").eq("user_id", userId).eq("provider", provider).maybeSingle();
   if (error) return reply(500, { error: "server_error" });
   if (!data) return reply(404, { error: "no_key" });
 
@@ -94,17 +99,17 @@ async function test(userId: string, provider: string, secret: CryptoKey): Promis
   }
   let baseUrl: string;
   try {
-    baseUrl = await assertPublicUrl(data.base_url);
+    baseUrl = await checkUrl(data.base_url);
   } catch {
     return reply(400, { error: "bad_base_url" });
   }
 
   try {
-    // Redirects are refused: a provider (or someone in front of it) must not bounce the key elsewhere.
-    const res = await fetch(`${baseUrl}/models`, { headers: { Authorization: `Bearer ${key}` }, redirect: "error", signal: AbortSignal.timeout(10_000) });
-    await res.body?.cancel();
-    return reply(200, { ok: res.ok, status: res.status });
-  } catch {
+    const out = await chat({ baseUrl, key, model: data.model }, { messages: [{ role: "user", content: "Reply with the single word: ok" }], maxTokens: 256, signal: AbortSignal.timeout(60_000) });
+    return reply(200, { ok: true, status: 200, reply: (out.text || out.reasoning).trim().slice(0, 80) });
+  } catch (e) {
+    // Only the provider's status and its short, key-free message go back; never the body.
+    if (e instanceof LlmError) return reply(200, { ok: false, status: e.status, detail: e.detail });
     return reply(200, { ok: false, status: 0 });
   }
 }
