@@ -1,5 +1,7 @@
 import { daysAgo } from "./format";
-import type { PrKind } from "./pr";
+import { plateMath, platesFor, type PlateStock } from "./plates";
+import type { LoggedSet, PrKind } from "./pr";
+import { isWorkSet } from "./setKind";
 import type { Point, PrEvent } from "./progress";
 
 // Filters for the Records screens: a time window for the e1RM chart and the PR feed.
@@ -40,4 +42,22 @@ export function filterPrs<E extends PrEvent>(events: E[], f: PrFilter, now = Dat
         inPeriod(e.set.at, f.period, now),
     )
     .sort((a, b) => b.set.at.localeCompare(a.set.at));
+}
+
+export interface BarbellView {
+  set: LoggedSet;
+  /** Plates per side, heaviest first. */
+  perSide: number[];
+  /** False when the plates are plate math's closest load below the weight, not the weight itself. */
+  exact: boolean;
+}
+
+/** The heaviest work set of a lift (latest on a tie), with the plates entered for it or worked out. */
+export function topBarbell(sets: readonly LoggedSet[], bar: number, stock: readonly PlateStock[]): BarbellView | null {
+  let top: LoggedSet | null = null;
+  for (const s of sets) if (isWorkSet(s) && (!top || s.weight >= top.weight)) top = s;
+  if (!top) return null;
+  if (top.plates?.length) return { set: top, perSide: top.plates, exact: true };
+  const exact = platesFor(top.weight, bar, stock);
+  return { set: top, perSide: (exact ?? plateMath(top.weight, bar, stock)).perSide, exact: exact !== null };
 }

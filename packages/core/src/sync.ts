@@ -22,9 +22,12 @@ export interface SetRow {
   performed_at: string;
   workout_id: string | null;
   kind: SetKind;
+  bodyweight: number | string | null;
+  video_url: string | null;
+  plates: number[] | null;
 }
 
-export const SET_COLUMNS = "id, exercise_id, weight, reps, rpe, performed_at, workout_id, kind";
+export const SET_COLUMNS = "id, exercise_id, weight, reps, rpe, performed_at, workout_id, kind, bodyweight, video_url, plates";
 
 export const opId = (op: SetOp) => (op.kind === "upsert" ? op.set.id : op.id);
 
@@ -37,6 +40,9 @@ export const toRow = (s: StoredSet) => ({
   performed_at: s.at,
   workout_id: s.workoutId ?? null,
   kind: s.kind ?? "normal",
+  bodyweight: s.bodyweight ?? null,
+  video_url: s.videoUrl ?? null,
+  plates: s.plates ?? null,
 });
 
 export const fromRow = (r: SetRow): StoredSet => ({
@@ -48,6 +54,9 @@ export const fromRow = (r: SetRow): StoredSet => ({
   at: r.performed_at,
   ...(r.workout_id ? { workoutId: r.workout_id } : {}),
   ...(r.kind && r.kind !== "normal" ? { kind: r.kind } : {}),
+  ...(r.bodyweight === null || r.bodyweight === undefined ? {} : { bodyweight: Number(r.bodyweight) }),
+  ...(r.video_url ? { videoUrl: r.video_url } : {}),
+  ...(r.plates?.length ? { plates: r.plates.map(Number) } : {}),
 });
 
 /** Add an op, replacing any older op for the same set: only the latest change needs sending. */

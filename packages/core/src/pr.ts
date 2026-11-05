@@ -9,6 +9,12 @@ export interface LoggedSet {
   at: string;
   /** Omitted for normal sets. */
   kind?: SetKind;
+  /** Lifter's bodyweight that day, kg. */
+  bodyweight?: number;
+  /** Link to a video of the lift; nothing is stored but the link. */
+  videoUrl?: string;
+  /** Plates loaded per side, heaviest first. */
+  plates?: number[];
 }
 
 export type PrKind = "1rm" | "e1rm" | "rep";
