@@ -5,6 +5,7 @@ import { useProfile } from "./lib/profile";
 import { attachPlans, detachPlans } from "./lib/plans";
 import { loadLibrary, useLibraryVersion } from "./lib/exercises";
 import { attachGyms, detachGyms, useGyms } from "./lib/gyms";
+import { attachPrefs, detachPrefs } from "./lib/prefs";
 import { attachUser, detachUser } from "./lib/store";
 import { supabase } from "./lib/supabase";
 import { useTheme } from "./lib/theme";
@@ -66,12 +67,14 @@ export function App() {
     if (userId) {
       void loadLibrary();
       void attachGyms(userId);
+      void attachPrefs(userId);
       void attachUser(userId);
       void attachPlans(userId);
     } else {
       detachUser();
       detachPlans();
       detachGyms();
+      detachPrefs();
     }
   }, [userId]);
 
