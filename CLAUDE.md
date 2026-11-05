@@ -178,7 +178,9 @@ and tests pass.
   Done since: export / import, Strong / Hevy import, account deletion, hosting.
   Done since: mobile Records port, performance budget (set save, charts on view, FlashList, startup), BYOK key storage (llm-key Edge Function).
   Done since: OpenAI-compatible adapter, key settings on web and mobile Profile (Coach section).
-  Next: Phase 2 (coach engine): system prompt, read and deterministic tools, the `coach` Edge Function proxy.
+  Done since: coach engine (prompt, `coach` Edge Function with read / calc / write tools, chat + plan-change cards on web and phone), RPE load progression in core.
+  Functions: `pnpm deploy:functions` bundles core and restarts the runtime (it keeps old code otherwise).
+  Next: plan generator and `block` schema, onboarding, post-workout feedback, then wire `nextLoad` / `liveAdjustment` into the workout screen.
 
 ## When unsure
 
