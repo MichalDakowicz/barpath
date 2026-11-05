@@ -48,9 +48,9 @@ Tags: `[mobile]` `[web]` `[core]` (shared logic) `[db]` (Supabase) `[coach]` (LL
 - [x] `[db]` Seed exercises from free-exercise-db (876 exercises); add our own `movement_pattern`, `is_compound` and an optional `exercisedb_id` for animations; library cached in both apps with search in Log a PR, plan builders and the workout screen
 - [x] `[db]` `workout_set` gets target vs. actual columns (`target_weight/reps/rir`, `skipped`); the phone saves the plan's target per set, "Skip set" in the set sheet, unlogged planned sets saved as skipped on finish; History shows target vs. actual
 - [x] `[db]` `pr` table, or a materialized PR history if computing it on the client gets slow (not needed: the client replay is now linear, 20k sets < 0.5 s)
-- [ ] `[db]` Gym + equipment: `gym`, `gym_item` (bar, plates with counts, microplates, dumbbell range and step, machine stack step)
-- [ ] `[mobile]` Gym templates (commercial, home barbell, dumbbells only, calisthenics), then edit
-- [ ] `[web]` Manage gyms and equipment
+- [x] `[db]` Gym + equipment: `gym` with its items in `setup` jsonb (bars, plates with counts, microplates, dumbbell range and step, machine stack step, equipment); the active gym drives plate math
+- [x] `[mobile]` Gym templates (commercial, home barbell, dumbbells only, calisthenics), then edit
+- [x] `[web]` Manage gyms and equipment
 - [ ] `[db]` `exercise_pref` (like / dislike / avoid); `[web]` + `[mobile]` UI for it
 - [x] `[web]` Edit a logged set (not just delete); bulk delete per day
 - [ ] `[web]` Production hosting + domain, then add the prod origin to OAuth and the Supabase `SITE_URL`

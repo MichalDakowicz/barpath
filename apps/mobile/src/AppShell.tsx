@@ -1,8 +1,12 @@
 import type { User } from "@supabase/supabase-js";
+import { activeGym, withGym } from "@barpath/core";
 import { useEffect, useState } from "react";
 import { BackHandler, View } from "react-native";
 import { useProfile } from "./hooks/useProfile";
+import { useGyms } from "./lib/gyms";
 import { activeWorkout, useWorkouts } from "./lib/workouts";
+import { GymScreen } from "./screens/GymScreen";
+import { Gyms } from "./screens/Gyms";
 import { History } from "./screens/History";
 import { NewPlan } from "./screens/NewPlan";
 import { PlanFlow, planRouteUp, type PlanRoute } from "./screens/PlanFlow";
@@ -14,7 +18,7 @@ import { WorkoutScreen } from "./screens/WorkoutScreen";
 import { Header } from "./ui/Header";
 import { TabBar, type Tab } from "./ui/TabBar";
 
-type Page = "today" | "records" | "history" | "profile" | "workout" | "plans" | "newPlan" | "plan";
+type Page = "today" | "records" | "history" | "profile" | "workout" | "plans" | "newPlan" | "plan" | "gyms" | "gym";
 
 const TABS: Tab<Page>[] = [
   { key: "today", label: "Today" },
@@ -23,7 +27,7 @@ const TABS: Tab<Page>[] = [
 ];
 
 /** The tab a page lives under; Profile and the plan screens have none. */
-const tabFor = (p: Page): Page | null => (p === "profile" || p === "plans" || p === "newPlan" || p === "plan" ? null : p);
+const tabFor = (p: Page): Page | null => (["profile", "plans", "newPlan", "plan", "gyms", "gym"].includes(p) ? null : p);
 
 /**
  * Signed-in app: header, the current page, bottom nav. Android back returns to Today; inside
@@ -34,6 +38,9 @@ export function AppShell({ user }: { user: User }) {
   const [focus, setFocus] = useState<string | null>(null);
   const [planRoute, setPlanRoute] = useState<PlanRoute | null>(null);
   const { profile, update, error } = useProfile(user.id);
+  // What the screens read: the active gym's bar and plates over the profile's.
+  const live = withGym(profile, activeGym(useGyms()));
+  const [gymId, setGymId] = useState<string | null>(null);
   const workout = activeWorkout(useWorkouts());
 
   useEffect(() => {
@@ -41,7 +48,7 @@ export function AppShell({ user }: { user: User }) {
       if (page === "today") return false;
       const up = page === "plan" && planRoute ? planRouteUp(planRoute) : null;
       if (up) setPlanRoute(up);
-      else setPage(page === "plan" || page === "newPlan" ? "plans" : "today");
+      else setPage(page === "plan" || page === "newPlan" ? "plans" : page === "gym" ? "gyms" : page === "gyms" ? "profile" : "today");
       return true;
     });
     return () => sub.remove();
@@ -69,9 +76,9 @@ export function AppShell({ user }: { user: User }) {
       />
       <View style={{ flex: 1 }}>
         {training ? (
-          <WorkoutScreen workout={workout} bar={profile.bar_kg} plates={profile.plates} scale={profile.effort_scale} onDone={() => setPage("today")} />
+          <WorkoutScreen workout={workout} bar={live.bar_kg} plates={live.plates} scale={live.effort_scale} onDone={() => setPage("today")} />
         ) : page === "records" ? (
-          <Records focus={focus} onFocus={setFocus} profile={profile} />
+          <Records focus={focus} onFocus={setFocus} profile={live} />
         ) : page === "history" ? (
           <History scale={profile.effort_scale} />
         ) : page === "plans" ? (
@@ -80,8 +87,17 @@ export function AppShell({ user }: { user: User }) {
           <NewPlan onCreated={openPlan} />
         ) : page === "plan" && planRoute ? (
           <PlanFlow route={planRoute} onRoute={setPlanRoute} onExit={() => setPage("plans")} />
+        ) : page === "gyms" ? (
+          <Gyms
+            onOpen={(id) => {
+              setGymId(id);
+              setPage("gym");
+            }}
+          />
+        ) : page === "gym" && gymId ? (
+          <GymScreen id={gymId} onGone={() => setPage("gyms")} />
         ) : page === "profile" ? (
-          <Profile email={user.email} profile={profile} error={error} onUpdate={(p) => void update(p)} onPlans={() => setPage("plans")} />
+          <Profile email={user.email} profile={profile} error={error} onUpdate={(p) => void update(p)} onPlans={() => setPage("plans")} onGyms={() => setPage("gyms")} />
         ) : (
           <Today onLift={openLift} onTrain={() => setPage("workout")} onPlans={() => setPage("plans")} />
         )}

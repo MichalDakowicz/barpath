@@ -63,6 +63,14 @@ const MIGRATIONS = [
    alter table workout_set add column target_reps integer;
    alter table workout_set add column target_rir real;
    alter table workout_set add column skipped integer not null default 0;`,
+  `create table gym (
+     id text primary key,
+     owner text not null,
+     data text not null,
+     dirty integer not null default 0,
+     deleted integer not null default 0
+   );
+   create index gym_owner on gym (owner);`,
 ];
 
 db.execSync("pragma journal_mode = wal;");
@@ -171,7 +179,7 @@ export function replaceSets(owner: string, sets: StoredSet[]) {
 // Plans, workouts and exercise notes: one JSON row each. `dirty` marks a local change the server hasn't
 // confirmed; `deleted` keeps a tombstone until the delete is sent.
 
-export type DocTable = "plan" | "workout" | "exercise_note";
+export type DocTable = "plan" | "workout" | "exercise_note" | "gym";
 
 interface DocRecord {
   data: string;
