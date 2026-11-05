@@ -4,6 +4,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AppShell } from "./AppShell";
 import { useSession } from "./hooks/useSession";
 import { loadLibrary, useLibraryVersion } from "./lib/exercises";
+import { attachGyms, detachGyms } from "./lib/gyms";
 import { attachNotes, detachNotes } from "./lib/notes";
 import { attachPlans, detachPlans } from "./lib/plans";
 import { attachWorkouts, detachWorkouts } from "./lib/workouts";
@@ -32,11 +33,13 @@ export function App() {
       attachPlans(userId);
       attachWorkouts(userId);
       attachNotes(userId);
+      attachGyms(userId);
     } else {
       detachUser();
       detachPlans();
       detachWorkouts();
       detachNotes();
+      detachGyms();
     }
   }, [userId]);
 

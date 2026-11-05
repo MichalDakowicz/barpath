@@ -1,4 +1,4 @@
-import { BAR_WEIGHTS, brights, EFFORT_OPTIONS, GOAL_OPTIONS, ink, TONE_OPTIONS, type Option, type Profile as ProfileData } from "@barpath/core";
+import { brights, EFFORT_OPTIONS, GOAL_OPTIONS, ink, TONE_OPTIONS, type Option, type Profile as ProfileData } from "@barpath/core";
 import { StyleSheet, TextInput, View } from "react-native";
 import { signOut } from "../lib/auth";
 import { useSyncStatus } from "../lib/sets";
@@ -7,7 +7,6 @@ import { fonts } from "../theme/fonts";
 import { useTheme } from "../theme/useTheme";
 import { Eyebrow, Section } from "../ui/Bits";
 import { Button } from "../ui/Button";
-import { PlateEditor } from "../ui/PlateEditor";
 import { Screen } from "../ui/Screen";
 import { Segmented } from "../ui/Segmented";
 import { Body, Label, Title } from "../ui/Type";
@@ -18,7 +17,6 @@ const THEMES: Option<ThemeSetting>[] = [
   { value: "dark", label: "Dark" },
 ];
 
-const BARS: Option<string>[] = BAR_WEIGHTS.map((w) => ({ value: String(w), label: `${w} kg` }));
 
 const SYNC_LABEL = { syncing: "Syncing…", synced: "Synced", offline: "Offline, will retry" } as const;
 
@@ -28,8 +26,9 @@ export function Profile(props: {
   error: string | null;
   onUpdate: (patch: Partial<ProfileData>) => void;
   onPlans: () => void;
+  onGyms: () => void;
 }) {
-  const { email, profile, error, onUpdate, onPlans } = props;
+  const { email, profile, error, onUpdate, onPlans, onGyms } = props;
   const { colors } = useTheme();
   const { theme, setTheme } = useThemeSetting();
   const sync = useSyncStatus();
@@ -69,12 +68,11 @@ export function Profile(props: {
       <Section title="Training" hint="the coach plans around this">
         <Button label="Plans" onPress={onPlans} />
         <Segmented label="Goal" value={profile.goal} options={GOAL_OPTIONS} onChange={(goal) => onUpdate({ goal })} />
-        <Segmented label="Barbell weight" value={String(profile.bar_kg)} options={BARS} onChange={(v) => onUpdate({ bar_kg: Number(v) })} />
         <Segmented label="Effort" value={profile.effort_scale} options={EFFORT_OPTIONS} onChange={(effort_scale) => onUpdate({ effort_scale })} />
       </Section>
 
-      <Section title="Plates" hint="the sizes at your gym">
-        <PlateEditor plates={profile.plates} onChange={(plates) => onUpdate({ plates })} />
+      <Section title="Gyms" hint="bar, plates, dumbbells, equipment">
+        <Button label="Gyms" onPress={onGyms} />
       </Section>
 
       <Section title="Coach" hint="how it talks, not what it decides">

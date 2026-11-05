@@ -1,8 +1,8 @@
 import type { Session } from "@supabase/supabase-js";
-import { BAR_WEIGHTS, EFFORT_OPTIONS, GOAL_OPTIONS, TONE_OPTIONS, type Option, type Profile as ProfileData } from "@barpath/core";
+import { EFFORT_OPTIONS, GOAL_OPTIONS, TONE_OPTIONS, type Option, type Profile as ProfileData } from "@barpath/core";
 import { clearLocalSets, getSets, loadSample, useSyncStatus } from "../lib/store";
 import { supabase } from "../lib/supabase";
-import { PlateEditor } from "../ui/PlateEditor";
+import { Gyms } from "../ui/Gyms";
 import type { Theme } from "../lib/theme";
 
 function Segmented<T extends string>(props: { label: string; value: T; options: Option<T>[]; onChange: (v: T) => void }) {
@@ -130,33 +130,11 @@ export function Profile(props: {
         </div>
         <div className="panel">
           <Segmented label="Goal" value={profile.goal} options={GOAL_OPTIONS} onChange={(goal) => onUpdate({ goal })} />
-          <div className="setting">
-            <label className="setting-label" htmlFor="bar">
-              Barbell weight, kg
-            </label>
-            <select id="bar" className="text-input" value={String(profile.bar_kg)} onChange={(e) => onUpdate({ bar_kg: Number(e.target.value) })}>
-              {BAR_WEIGHTS.map((w) => (
-                <option key={w} value={w}>
-                  {w} kg
-                </option>
-              ))}
-            </select>
-          </div>
           <Segmented label="Effort" value={profile.effort_scale} options={EFFORT_OPTIONS} onChange={(effort_scale) => onUpdate({ effort_scale })} />
         </div>
       </section>
 
-      <section className="section" aria-labelledby="plates">
-        <div className="section-head">
-          <h2 className="h2" id="plates">
-            Plates
-          </h2>
-          <span>the sizes at your gym</span>
-        </div>
-        <div className="panel">
-          <PlateEditor plates={profile.plates} onChange={(plates) => onUpdate({ plates })} />
-        </div>
-      </section>
+      <Gyms />
 
       <section className="section" aria-labelledby="coach">
         <div className="section-head">

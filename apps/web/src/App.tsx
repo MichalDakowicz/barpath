@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
+import { activeGym, withGym } from "@barpath/core";
 import { useProfile } from "./lib/profile";
 import { attachPlans, detachPlans } from "./lib/plans";
 import { loadLibrary, useLibraryVersion } from "./lib/exercises";
+import { attachGyms, detachGyms, useGyms } from "./lib/gyms";
 import { attachUser, detachUser } from "./lib/store";
 import { supabase } from "./lib/supabase";
 import { useTheme } from "./lib/theme";
@@ -63,15 +65,19 @@ export function App() {
   useEffect(() => {
     if (userId) {
       void loadLibrary();
+      void attachGyms(userId);
       void attachUser(userId);
       void attachPlans(userId);
     } else {
       detachUser();
       detachPlans();
+      detachGyms();
     }
   }, [userId]);
 
   const { profile, update, error } = useProfile(userId);
+  // What the screens read: the active gym's bar and plates over the profile's.
+  const live = withGym(profile, activeGym(useGyms()));
 
   if (!session && !local) {
     return (
@@ -111,13 +117,13 @@ export function App() {
       </header>
       <main>
         {page === "records" && param === "prs" ? (
-          <PrFeed exercise={sub} profile={profile} />
+          <PrFeed exercise={sub} profile={live} />
         ) : page === "records" ? (
-          <Records focus={param} profile={profile} />
+          <Records focus={param} profile={live} />
         ) : page === "plans" ? (
           <Plans planId={param} sessionId={sub} />
         ) : page === "history" ? (
-          <History profile={profile} />
+          <History profile={live} />
         ) : page === "profile" ? (
           <Profile
             session={session}
