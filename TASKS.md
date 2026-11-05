@@ -60,13 +60,15 @@ Tags: `[mobile]` `[web]` `[core]` (shared logic) `[db]` (Supabase) `[coach]` (LL
 - [x] Account deletion (offer an export first; deletes everything, including the encrypted key: `llm_credential` must cascade from `auth.users`)
 
 ### Performance budget (mobile, measured)
-- [ ] Back from background to the set screen < 300 ms
-- [ ] Cold start < 1.5 s; load only the session screen first, lazy-load the rest
+- [x] Back from background to the set screen < 300 ms (measured 47–66 ms, `am start -W`, HOT)
+- [x] Cold start < 1.5 s (measured 387–559 ms from `am start` to the first real screen; lazy-loading not needed yet)
 - [ ] Saving a set is instant and local
 - [ ] Battery over a 1 h session comparable to an alarm clock, not navigation
-- [ ] FlashList for history and the exercise library; charts render only when visible
+- [x] FlashList for history (the exercise library is searched, at most 12 rows)
+- [ ] Charts render only when visible
 - [ ] Exercise media as WebP/MP4, loaded on demand and cached
-- [ ] Startup timing logged in test builds; profile with Perfetto before each release
+- [x] Startup timing logged (`[barpath] first screen … ms` in logcat)
+- [ ] Profile with Perfetto before each release
 
 ---
 
