@@ -6,22 +6,44 @@ const squat = (weight: number, reps: number, at: string): LoggedSet => ({ exerci
 
 describe("prReadiness", () => {
   const rested = [squat(140, 3, "2026-11-01T10:00:00Z")];
+  const verdict = (sleepHours?: number, sleepScore?: number, sets = rested) => prReadiness({ sleepHours, sleepScore, sets }, NOW).verdict;
 
-  it("says go after good sleep and a few rest days", () => {
-    expect(prReadiness({ sleepHours: 8, sleepScore: 82, sets: rested }, NOW).verdict).toBe("go");
+  it("says go for 7–9 h and a good score after a few rest days", () => {
+    expect(verdict(8, 85)).toBe("go");
+    expect(verdict(9)).toBe("go");
   });
 
-  it("waits after a short or poor night, careful in between", () => {
-    expect(prReadiness({ sleepHours: 5.5, sets: rested }, NOW).verdict).toBe("wait");
-    expect(prReadiness({ sleepHours: 8, sleepScore: 55, sets: rested }, NOW).verdict).toBe("wait");
-    expect(prReadiness({ sleepHours: 6.5, sets: rested }, NOW).verdict).toBe("careful");
+  it("judges sleep both ways: too little and too much", () => {
+    expect(verdict(5.5)).toBe("wait");
+    expect(verdict(6.5)).toBe("careful");
+    expect(verdict(10)).toBe("careful");
+    expect(verdict(12, 90)).toBe("wait");
+  });
+
+  it("holds back on a fair or poor score", () => {
+    expect(verdict(8, 70)).toBe("careful");
+    expect(verdict(8, 55)).toBe("wait");
+  });
+
+  it("ignores out-of-range input and says why", () => {
+    const r = prReadiness({ sleepHours: 8, sleepScore: 140, sets: rested }, NOW);
+    expect(r.verdict).toBe("careful");
+    expect(r.reasons.map((x) => x.text)).toContain("Sleep score goes from 0 to 100.");
+    expect(verdict(30)).toBe("careful");
+    expect(verdict(-1, 85)).toBe("careful");
   });
 
   it("is careful without sleep data or right after training the lift", () => {
-    expect(prReadiness({ sets: rested }, NOW).verdict).toBe("careful");
+    expect(verdict()).toBe("careful");
     const r = prReadiness({ sleepHours: 8, sets: [squat(140, 3, "2026-11-04T18:00:00Z")] }, NOW);
     expect(r.verdict).toBe("careful");
     expect(r.reasons[0]?.text).toMatch(/yesterday/);
+  });
+
+  it("wants a week between heavy singles and a few sessions after a long break", () => {
+    const heavy = [squat(150, 3, "2026-10-20T10:00:00Z"), squat(170, 1, "2026-11-01T10:00:00Z")];
+    expect(prReadiness({ sleepHours: 8, sets: heavy }, NOW).reasons[0]?.text).toMatch(/went heavy 4 days ago/);
+    expect(prReadiness({ sleepHours: 8, sets: [squat(140, 3, "2026-10-01T10:00:00Z")] }, NOW).reasons[0]?.text).toMatch(/haven't trained this lift in 35 days/);
   });
 });
 

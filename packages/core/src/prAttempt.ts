@@ -29,28 +29,56 @@ export interface PrReadiness {
 
 const RANK: Record<PrVerdict, number> = { go: 0, careful: 1, wait: 2 };
 
+/** Accepted input ranges; anything outside is treated as a typo and ignored. */
+export const SLEEP_HOURS_MAX = 16;
+export const SLEEP_SCORE_MAX = 100;
+
+type Reason = PrReadiness["reasons"][number];
+
+/** Hours slept, judged both ways: too little costs top-end strength, a lot often means you're run down. */
+function sleepHoursReason(h: number): Reason {
+  if (h < 6) return { level: "wait", text: `${h} h of sleep: under 6 h, top-end strength drops. Train normally and test another day.` };
+  if (h < 7) return { level: "careful", text: `${h} h of sleep is a bit short. Go by how the warm-ups move.` };
+  if (h <= 9) return { level: "go", text: `${h} h of sleep. Well rested.` };
+  if (h <= 10.5) return { level: "careful", text: `${h} h is more than most people need. Long nights often leave you groggy or mean you're run down. Judge by the warm-ups.` };
+  return { level: "wait", text: `${h} h is a lot. Oversleeping usually means you're fighting something off, even with a good score. Train normally and test another day.` };
+}
+
+function sleepScoreReason(score: number): Reason {
+  if (score < 60) return { level: "wait", text: `Sleep score ${score}: poor night. Save the attempt.` };
+  if (score < 80) return { level: "careful", text: `Sleep score ${score}: fair, not great.` };
+  return { level: "go", text: `Sleep score ${score}: good.` };
+}
+
+/** Rest since the lift was last trained and since the last heavy single or double. */
+function recoveryReasons(sets: readonly LoggedSet[], now: number): Reason[] {
+  const work = [...sets].filter(isWorkSet).sort((a, b) => b.at.localeCompare(a.at));
+  const last = work[0];
+  if (!last) return [];
+  const out: Reason[] = [];
+  const days = dayGap(last.at, now);
+  if (days < 2) out.push({ level: "careful", text: `You trained this lift ${days === 0 ? "today" : "yesterday"}. Give it 2–3 days before a max.` });
+  else if (days >= 21) out.push({ level: "careful", text: `You haven't trained this lift in ${days} days. A couple of normal sessions first will make the attempt count.` });
+
+  const e1rm = bestE1rm([...sets]) ?? 0;
+  const heavy = work.find((s) => s.reps <= 2 && s.weight >= e1rm * 0.92 && dayGap(s.at, now) < 7);
+  if (heavy && dayGap(heavy.at, now) >= 2) {
+    out.push({ level: "careful", text: `You already went heavy ${dayGap(heavy.at, now)} days ago (${heavy.weight} kg × ${heavy.reps}). Leave about a week between max attempts.` });
+  }
+  return out;
+}
+
 export function prReadiness({ sleepHours, sleepScore, sets }: PrReadinessInput, now = Date.now()): PrReadiness {
-  const reasons: PrReadiness["reasons"] = [];
+  const reasons: Reason[] = [];
+  const hours = sleepHours !== undefined && sleepHours >= 0 && sleepHours <= SLEEP_HOURS_MAX ? sleepHours : undefined;
+  const score = sleepScore !== undefined && sleepScore >= 0 && sleepScore <= SLEEP_SCORE_MAX ? sleepScore : undefined;
 
-  if (sleepHours === undefined && sleepScore === undefined) {
-    reasons.push({ level: "careful", text: "Add last night's sleep to get a real answer." });
-  }
-  if (sleepHours !== undefined) {
-    if (sleepHours < 6) reasons.push({ level: "wait", text: `${sleepHours} h of sleep: under 6 h, top-end strength drops. Train normally and test another day.` });
-    else if (sleepHours < 7) reasons.push({ level: "careful", text: `${sleepHours} h of sleep is a bit short. Go by how the warm-ups move.` });
-    else reasons.push({ level: "go", text: `${sleepHours} h of sleep. Well rested.` });
-  }
-  if (sleepScore !== undefined) {
-    if (sleepScore < 60) reasons.push({ level: "wait", text: `Sleep score ${sleepScore}: poor night. Save the attempt.` });
-    else if (sleepScore < 75) reasons.push({ level: "careful", text: `Sleep score ${sleepScore}: fair, not great.` });
-    else reasons.push({ level: "go", text: `Sleep score ${sleepScore}: good.` });
-  }
-
-  const last = [...sets].filter(isWorkSet).sort((a, b) => b.at.localeCompare(a.at))[0];
-  if (last) {
-    const days = dayGap(last.at, now);
-    if (days < 2) reasons.push({ level: "careful", text: `You trained this lift ${days === 0 ? "today" : "yesterday"}. Give it 2–3 days before a max.` });
-  }
+  if (sleepHours !== undefined && hours === undefined) reasons.push({ level: "careful", text: `Hours slept should be between 0 and ${SLEEP_HOURS_MAX}.` });
+  if (sleepScore !== undefined && score === undefined) reasons.push({ level: "careful", text: `Sleep score goes from 0 to ${SLEEP_SCORE_MAX}.` });
+  if (hours === undefined && score === undefined) reasons.push({ level: "careful", text: "Add last night's sleep to get a real answer." });
+  if (hours !== undefined) reasons.push(sleepHoursReason(hours));
+  if (score !== undefined) reasons.push(sleepScoreReason(score));
+  reasons.push(...recoveryReasons(sets, now));
 
   reasons.sort((a, b) => RANK[b.level] - RANK[a.level]);
   const verdict = reasons.reduce<PrVerdict>((v, r) => (RANK[r.level] > RANK[v] ? r.level : v), "go");
