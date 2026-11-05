@@ -1,6 +1,6 @@
 import { kg } from "./format";
 import type { Plan, PlanSession, PlanSet, Workout } from "./plan";
-import type { LoggedSet } from "./pr";
+import type { LoggedSet, SetTarget } from "./pr";
 import type { EffortScale } from "./profile";
 import type { SetKind } from "./setKind";
 import type { StoredSet } from "./sync";
@@ -87,4 +87,26 @@ export function effortText(rpe: number, scale: EffortScale): string {
 
 /** "100 × 5" for each set of an exercise the last time it was done, for the PREV column. */
 export const previousLabels = (sets: readonly StoredSet[], exerciseId: string, workoutId = "") =>
-  previousSets(sets, exerciseId, workoutId).map((s) => `${kg(s.weight)} × ${s.reps}`);
+  previousSets(sets, exerciseId, workoutId).map((s) => (s.skipped ? "skipped" : `${kg(s.weight)} × ${s.reps}`));
+
+/** The plan's target for a set, if it set one. */
+export function targetOf(planned: PlanSet | undefined): SetTarget | undefined {
+  if (!planned) return undefined;
+  const t: SetTarget = {
+    ...(planned.weight === undefined ? {} : { weight: planned.weight }),
+    reps: planned.reps,
+    ...(planned.rir === undefined ? {} : { rir: planned.rir }),
+  };
+  return t;
+}
+
+/** "on target", or what was planned when the set differs: "target 105 × 5 @ 2 RIR". Null without a target. */
+export function targetText(set: LoggedSet, scale: EffortScale): string | null {
+  const t = set.target;
+  if (!t || set.skipped) return null;
+  const effort = t.rir === undefined ? undefined : 10 - t.rir;
+  const hit = (t.weight === undefined || set.weight >= t.weight) && (t.reps === undefined || set.reps >= t.reps);
+  if (hit && (effort === undefined || set.rpe === undefined || set.rpe <= effort)) return "on target";
+  const parts = [t.weight === undefined ? "" : kg(t.weight), t.reps === undefined ? "" : String(t.reps)].filter(Boolean).join(" × ");
+  return `target ${parts}${effort === undefined ? "" : ` @ ${effortText(effort, scale)}`}`;
+}

@@ -1,4 +1,4 @@
-import { byDay, dayLabel, effortText, exerciseById, setKindInfo, kg, PR_LABEL, prTimeline, timeLabel, type Profile } from "@barpath/core";
+import { byDay, dayLabel, daySummary, effortText, exerciseById, setKindInfo, kg, PR_LABEL, prTimeline, targetText, timeLabel, type Profile } from "@barpath/core";
 import { useMemo, useState } from "react";
 import { removeSet, removeSets, useSets, type StoredSet } from "../lib/store";
 import { LogPr } from "../ui/LogPr";
@@ -61,13 +61,12 @@ export function History({ profile }: { profile: Profile }) {
       ) : (
         list.map(([day, daySets]) => {
           const ordered = daySets;
-          const volume = ordered.reduce((sum, s) => sum + s.weight * s.reps, 0);
           return (
             <section key={day} className="section" aria-label={day}>
               <div className="section-head">
                 <h2 className="h2">{dayLabel(day)}</h2>
                 <span className="day-meta">
-                  {ordered.length} sets · {kg(volume)} kg
+                  {daySummary(ordered)}
                   <button type="button" className="link-btn" onClick={() => delDay(day, ordered)}>
                     Delete day
                   </button>
@@ -80,13 +79,14 @@ export function History({ profile }: { profile: Profile }) {
                     <li key={s.id}>
                       <span className="n">{timeLabel(s.at)}</span>
                       <span>
-                        <span className="w">
+                        <span className={s.skipped ? "w skipped" : "w"}>
                           {kg(s.weight)} × {s.reps}
                         </span>{" "}
                         <span className="muted">
                           {exerciseById(s.exerciseId)?.name ?? s.exerciseId}
                           {s.kind && ` · ${setKindInfo(s.kind).name}`}
                           {s.rpe !== undefined && ` · ${effortText(s.rpe, scale)}`}
+                          {s.skipped ? " · skipped" : targetText(s, scale) ? ` · ${targetText(s, scale)}` : ""}
                         </span>
                       </span>
                       <span className="row" style={{ gap: 8 }}>

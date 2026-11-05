@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { effortText, newPlan, prefillRow, previousSets, startWorkout, type StoredSet } from "./index";
+import { bestE1rm, effortText, fromRow, isWorkSet, newPlan, prefillRow, previousSets, prTimeline, startWorkout, targetOf, targetText, toRow, type LoggedSet, type StoredSet } from "./index";
 
 const set = (id: string, at: string, weight: number, reps: number, workoutId?: string, exerciseId = "squat"): StoredSet => ({
   id,
@@ -72,5 +72,31 @@ describe("effortText", () => {
   it("shows RPE or reps in reserve", () => {
     expect(effortText(8, "rpe")).toBe("RPE 8");
     expect(effortText(8.5, "rir")).toBe("1.5 RIR");
+  });
+});
+
+describe("targets and skipped sets", () => {
+  const set = (weight: number, reps: number, extra: Partial<LoggedSet> = {}): LoggedSet => ({ exerciseId: "squat", weight, reps, at: "2026-11-05T10:00:00Z", ...extra });
+
+  it("takes the plan's target and describes a miss", () => {
+    expect(targetOf({ reps: 5, weight: 100, rir: 2 })).toEqual({ weight: 100, reps: 5, rir: 2 });
+    expect(targetOf(undefined)).toBeUndefined();
+    expect(targetText(set(100, 5, { target: { weight: 100, reps: 5 } }), "rpe")).toBe("on target");
+    expect(targetText(set(100, 4, { target: { weight: 100, reps: 5, rir: 2 } }), "rir")).toBe("target 100 × 5 @ 2 RIR");
+    expect(targetText(set(100, 5, { rpe: 9.5, target: { weight: 100, reps: 5, rir: 2 } }), "rpe")).toBe("target 100 × 5 @ RPE 8");
+    expect(targetText(set(100, 5), "rpe")).toBeNull();
+  });
+
+  it("keeps skipped sets out of records and the e1RM", () => {
+    const skipped = set(200, 5, { skipped: true });
+    expect(isWorkSet(skipped)).toBe(false);
+    expect(bestE1rm([set(100, 5), skipped])).toBeCloseTo(116.67, 1);
+    expect(prTimeline([set(100, 5, { workoutId: "w" }), { ...skipped, at: "2026-11-06T10:00:00Z", workoutId: "w" }])).toEqual([]);
+  });
+
+  it("round-trips through the server row", () => {
+    const s = { ...set(100, 4, { target: { weight: 100, reps: 5, rir: 2 }, skipped: true }), id: "a" };
+    expect(fromRow(toRow(s))).toEqual(s);
+    expect(fromRow({ ...toRow(s), target_weight: "100.00", target_rir: "2.0" }).target).toEqual({ weight: 100, reps: 5, rir: 2 });
   });
 });

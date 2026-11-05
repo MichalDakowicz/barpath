@@ -1,4 +1,4 @@
-import { byDay, dayLabel, kg, PR_LABEL, prTimeline, type EffortScale } from "@barpath/core";
+import { byDay, dayLabel, daySummary, PR_LABEL, prTimeline, type EffortScale } from "@barpath/core";
 import { useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useSets } from "../lib/sets";
@@ -34,7 +34,7 @@ export function History({ scale }: { scale: EffortScale }) {
         </Empty>
       ) : (
         days.slice(0, shown).map(([day, list]) => (
-          <Section key={day} title={dayLabel(day)} hint={`${list.length} sets · ${kg(list.reduce((t, x) => t + x.weight * x.reps, 0))} kg`}>
+          <Section key={day} title={dayLabel(day)} hint={daySummary(list)}>
             <View>
               {list.map((x) => (
                 <SetRow key={x.id} set={x} prs={prsBySet.get(x.id) ?? []} scale={scale} />

@@ -185,6 +185,14 @@ export function WorkoutScreen({ workout, bar, plates, scale, onDone }: WorkoutSc
               }
             : undefined
         }
+        onSkip={
+          tb && tr && !tr.set && typing!.row === tb.done
+            ? () => {
+                w.skip(tb);
+                setTyping(null);
+              }
+            : undefined
+        }
         onClose={() => setTyping(null)}
       />
 

@@ -1,4 +1,4 @@
-import { addExercise, addSet as addPlanSet, kg, removeExercise, removeSet as removePlanSet, restFor, rirToRpe, roundToPlates, stepLoad, updateExercise, warmupSets, withWarmups, type EffortScale, type PlateStock, type SetDraft, type SetKind, type Workout } from "@barpath/core";
+import { addExercise, addSet as addPlanSet, kg, removeExercise, removeSet as removePlanSet, restFor, rirToRpe, roundToPlates, stepLoad, targetOf, updateExercise, warmupSets, withWarmups, type EffortScale, type PlateStock, type SetDraft, type SetKind, type Workout } from "@barpath/core";
 import { useState } from "react";
 import type { KeypadKey } from "../ui/Keypad";
 import { startRestTimer, stopRestTimer } from "../lib/restTimer";
@@ -32,7 +32,8 @@ export function useWorkoutSession(workout: Workout, bar: number, scale: EffortSc
   // Digits typed since the field got focus; null until the first key, which replaces the value.
   const [buffer, setBuffer] = useState<string | null>(null);
   const blocks = useWorkoutRows(workout, bar, overrides);
-  const setCount = blocks.reduce((n, b) => n + b.done, 0);
+  // Sets actually done; skipped rows are logged but don't count.
+  const setCount = blocks.reduce((n, b) => n + b.rows.filter((r) => r.set && !r.set.skipped).length, 0);
   const plannedCount = blocks.reduce((n, b) => n + b.rows.length, 0);
 
   /** Shown value of a field, in the user's effort scale. */
@@ -88,19 +89,28 @@ export function useWorkoutSession(workout: Workout, bar: number, scale: EffortSc
     setFocus(focus.row + 1 < rows.length ? { block: focus.block, row: focus.row + 1, field: "weight" } : null);
   }
 
-  function log(b: Block) {
-    const row = b.rows[b.done];
-    if (!row || row.draft.reps < 1) return;
-    const { weight, reps, rir, kind } = row.draft;
-    const stored = addSet({
+  /** Save the block's next row: done, or skipped with the planned numbers. */
+  function save(b: Block, row: number, skipped: boolean, at = new Date().toISOString()) {
+    const r = b.rows[row];
+    if (!r || r.set || r.draft.reps < 1) return null;
+    const { weight, reps, rir, kind } = r.draft;
+    const target = targetOf(workout.exercises[b.index]!.sets[row]);
+    return addSet({
       exerciseId: b.exerciseId,
       weight,
       reps,
-      at: new Date().toISOString(),
+      at,
       workoutId: workout.id,
-      ...(rir === undefined ? {} : { rpe: rirToRpe(rir) }),
+      ...(rir === undefined || skipped ? {} : { rpe: rirToRpe(rir) }),
       ...(kind && kind !== "normal" ? { kind } : {}),
+      ...(target ? { target } : {}),
+      ...(skipped ? { skipped: true } : {}),
     });
+  }
+
+  function log(b: Block) {
+    const stored = save(b, b.done, false);
+    if (!stored) return;
     setFresh(stored.id);
     void startRestTimer(b.exerciseId, restFor(workout.exercises[b.index]!));
     setFocus(null);
@@ -191,8 +201,18 @@ export function useWorkoutSession(workout: Workout, bar: number, scale: EffortSc
       setFocus(null);
       saveWorkout(removeExercise(workout, b.index));
     },
+    /** Mark the next planned row as skipped and move on. */
+    skip: (b: Block) => {
+      save(b, b.done, true);
+      setFocus(null);
+      setBuffer(null);
+    },
+    /** Planned rows left unlogged are saved as skipped, so the plan's adherence is on record. */
     finish: () => {
       stopRestTimer();
+      const now = Date.now();
+      let n = 0;
+      for (const b of blocks) for (let row = b.done; row < b.rows.length; row++) save(b, row, true, new Date(now + n++).toISOString());
       finishWorkout(workout, setCount);
     },
   };

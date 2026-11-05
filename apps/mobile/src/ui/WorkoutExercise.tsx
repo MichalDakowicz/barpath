@@ -90,6 +90,7 @@ export function WorkoutExercise(props: WorkoutExerciseProps) {
 
       {block.rows.map((r) => {
         const done = !!r.set;
+        const skipped = !!r.set?.skipped;
         const isNext = r.index === block.done;
         const isLast = r.index === block.done - 1;
         return (
@@ -123,18 +124,20 @@ export function WorkoutExercise(props: WorkoutExerciseProps) {
             />
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={done ? `Undo set ${r.index + 1}` : `Log set ${r.index + 1}`}
+              accessibilityLabel={done ? `Undo ${skipped ? "skipped " : ""}set ${r.index + 1}` : `Log set ${r.index + 1}`}
               disabled={!(isNext || isLast)}
               onPress={done ? onUndo : onLog}
               style={[
                 s.check,
                 s.checkBtn,
-                done
+                skipped
+                  ? { borderColor: colors.line }
+                  : done
                   ? { backgroundColor: brights.green, borderColor: ink.outline }
                   : { borderColor: isNext ? colors.fg : colors.line, opacity: isNext ? 1 : 0.4 },
               ]}
             >
-              <Text style={[s.tick, { color: done ? ink.onBright : colors.fg }]}>✓</Text>
+              <Text style={[s.tick, { color: skipped ? colors.muted : done ? ink.onBright : colors.fg }]}>{skipped ? "–" : "✓"}</Text>
               {r.prs.length > 0 && (
                 <Sticker small style={s.pr}>
                   PR

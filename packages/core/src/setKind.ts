@@ -23,8 +23,8 @@ export const SET_KINDS: SetKindInfo[] = [
 
 export const setKindInfo = (kind: SetKind | undefined) => SET_KINDS.find((k) => k.kind === (kind ?? "normal"))!;
 
-/** Warm-ups and cool-downs don't count toward PRs, e1RM or volume. */
-export const isWorkSet = (s: { kind?: SetKind }) => s.kind !== "warmup" && s.kind !== "cooldown";
+/** Warm-ups, cool-downs and skipped sets don't count toward PRs, e1RM or volume. */
+export const isWorkSet = (s: { kind?: SetKind; skipped?: boolean }) => s.kind !== "warmup" && s.kind !== "cooldown" && !s.skipped;
 
 /** What the set column shows for each set: normal sets numbered 1, 2, 3…, the rest by letter. */
 export function setLabels(sets: readonly { kind?: SetKind }[]): string[] {

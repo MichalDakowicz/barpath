@@ -58,6 +58,11 @@ const MIGRATIONS = [
    alter table workout_set add column plates text;`,
   // Device-wide look preferences (black plates).
   `create table pref (key text primary key, value text not null);`,
+  // Target vs. actual, and skipped sets.
+  `alter table workout_set add column target_weight real;
+   alter table workout_set add column target_reps integer;
+   alter table workout_set add column target_rir real;
+   alter table workout_set add column skipped integer not null default 0;`,
 ];
 
 db.execSync("pragma journal_mode = wal;");
@@ -81,6 +86,10 @@ interface SetRecord {
   bodyweight: number | null;
   video_url: string | null;
   plates: string | null;
+  target_weight: number | null;
+  target_reps: number | null;
+  target_rir: number | null;
+  skipped: number;
 }
 
 const fromRecord = (r: SetRecord): StoredSet => ({
@@ -95,13 +104,24 @@ const fromRecord = (r: SetRecord): StoredSet => ({
   ...(r.bodyweight === null ? {} : { bodyweight: r.bodyweight }),
   ...(r.video_url ? { videoUrl: r.video_url } : {}),
   ...(r.plates ? { plates: JSON.parse(r.plates) as number[] } : {}),
+  ...(r.target_weight !== null || r.target_reps !== null || r.target_rir !== null
+    ? {
+        target: {
+          ...(r.target_weight === null ? {} : { weight: r.target_weight }),
+          ...(r.target_reps === null ? {} : { reps: r.target_reps }),
+          ...(r.target_rir === null ? {} : { rir: r.target_rir }),
+        },
+      }
+    : {}),
+  ...(r.skipped ? { skipped: true } : {}),
 });
 
 function insertSet(owner: string, s: StoredSet) {
   db.runSync(
-    "insert or replace into workout_set (id, owner, exercise_id, weight, reps, rpe, performed_at, workout_id, kind, bodyweight, video_url, plates) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    "insert or replace into workout_set (id, owner, exercise_id, weight, reps, rpe, performed_at, workout_id, kind, bodyweight, video_url, plates, target_weight, target_reps, target_rir, skipped) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     s.id, owner, s.exerciseId, s.weight, s.reps, s.rpe ?? null, s.at, s.workoutId ?? null, s.kind ?? null,
     s.bodyweight ?? null, s.videoUrl ?? null, s.plates?.length ? JSON.stringify(s.plates) : null,
+    s.target?.weight ?? null, s.target?.reps ?? null, s.target?.rir ?? null, s.skipped ? 1 : 0,
   );
 }
 
