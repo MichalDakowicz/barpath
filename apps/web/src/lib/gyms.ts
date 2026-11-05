@@ -108,4 +108,5 @@ const subscribe = (l: () => void) => {
 };
 
 export const useGyms = () => useSyncExternalStore(subscribe, () => gyms);
+export const getGyms = () => gyms;
 export const useGymsError = () => useSyncExternalStore(subscribe, () => error);

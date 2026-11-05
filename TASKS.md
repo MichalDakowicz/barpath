@@ -54,8 +54,9 @@ Tags: `[mobile]` `[web]` `[core]` (shared logic) `[db]` (Supabase) `[coach]` (LL
 - [x] `[db]` `exercise_pref` (like / dislike / avoid); `[web]` + `[mobile]` UI for it (Profile → Exercises; search puts liked first, avoided last with ⚠)
 - [x] `[web]` Edit a logged set (not just delete); bulk delete per day
 - [ ] `[web]` Production hosting + domain, then add the prod origin to OAuth and the Supabase `SITE_URL`
-- [ ] Full export / import (JSON with everything, no LLM keys) + CSV export of sets
-- [ ] Import from Strong / Hevy CSV, LiftLog, wger (map exercise names, confirm uncertain matches)
+- [x] Full export / import (JSON with everything, no LLM keys) + CSV export of sets (web, Profile → Your data)
+- [x] Import from Strong / Hevy CSV (map exercise names, confirm uncertain matches; each session becomes a workout)
+- [ ] Import from LiftLog and wger
 - [ ] Account deletion (offer an export first; deletes everything, including the encrypted key)
 
 ### Performance budget (mobile, measured)

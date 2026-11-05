@@ -109,4 +109,5 @@ export async function deletePlan(id: string) {
 }
 
 export const usePlans = () => useSyncExternalStore(subscribe, () => plans);
+export const getPlans = () => plans;
 export const usePlansError = () => useSyncExternalStore(subscribe, () => error);
