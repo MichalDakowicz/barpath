@@ -84,11 +84,11 @@ Tags: `[mobile]` `[web]` `[core]` (shared logic) `[db]` (Supabase) `[coach]` (LL
 
 ### Coach engine
 - [x] `[coach]` System prompt in `packages/core/src/coach/prompt.ts` (versioned, buddy / professional tone blocks; a TS string so web, mobile and the Edge Function share it)
-- [ ] `[coach]` Edge Function proxy: streams replies and calls tools with the user's JWT, so RLS applies
-- [ ] `[coach]` Read tools: `get_profile`, `get_gym`, `get_history`, `get_prs`, `get_plan`, `get_readiness`, `get_feedback`, `search_exercises`
+- [x] `[coach]` Edge Function proxy (`coach`): streams SSE replies, runs tools with the user's JWT so RLS applies, 20 calls/min per user, history from `chat_message`; core is bundled in for the function by `supabase/scripts/build-core.mjs`
+- [ ] `[coach]` Read tools: `get_profile`, `get_gym`, `get_history`, `get_prs`, `get_plan`, `search_exercises` done; `get_readiness` and `get_feedback` wait for their tables (feedback in Phase 2, readiness in Phase 3)
 - [x] `[coach]` Deterministic tools: `calc_load`, `calc_e1rm`, `weekly_volume`, `plate_math` (`core/coach/calc.ts` + `tools.ts`: the model chooses, code calculates)
-- [ ] `[coach]` Write tools: `propose_plan_change` (returns a diff to accept), `update_profile`, `save_note`
-- [ ] `[db]` `chat_message`, `coach_note`, `change_log` (with undo)
+- [x] `[coach]` Write tools: `propose_plan_change` (stores a proposal in `change_log`; the app shows the diff to accept), `update_profile`, `save_note`
+- [x] `[db]` `chat_message`, `coach_note`, `change_log` (before-state kept for undo; the undo UI comes with the chat screens)
 - [ ] `[mobile]` + `[web]` Chat with the coach; plan-change diff cards (accept / edit / reject)
 
 ### Plans

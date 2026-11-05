@@ -5,3 +5,4 @@ dist
 .env.local
 *.local
 .tmp
+supabase/functions/_shared/core.js
