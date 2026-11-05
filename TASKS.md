@@ -42,6 +42,7 @@ Tags: `[mobile]` `[web]` `[core]` (shared logic) `[db]` (Supabase) `[coach]` (LL
 - [x] `[web]` + `[core]` Records: e1RM chart over real time with periods and a hover readout, PR feed with filters (exercise, type, period)
 - [ ] `[mobile]` Records screen + e1RM charts, PR feed with filters (exercise, type, period)
 - [x] `[mobile]` + `[web]` Log a PR outside a workout (lift, weight, reps, optional RPE/RIR, date incl. past PRs); says which records it beat
+- [x] `[db]` + `[mobile]` + `[web]` PR details: custom date picker, bodyweight, video link, plates per side; Records shows the heaviest lift on a drawn barbell (black plates toggle); lift picker uses plate icons
 
 ### Data
 - [ ] `[db]` Seed exercises from free-exercise-db (873 exercises); add our own `movement_pattern`, `is_compound` and an optional `exercisedb_id` for animations
@@ -144,7 +145,7 @@ Tags: `[mobile]` `[web]` `[core]` (shared logic) `[db]` (Supabase) `[coach]` (LL
 - [ ] Short-session mode: "I have N minutes" → keep the main lifts, cut accessories
 - [ ] Set types: supersets, drop sets, myo-reps, AMRAP, cluster sets (counted correctly toward volume and e1RM)
 - [ ] PR condition tags (belt, wraps, other gym)
-- [ ] `[db]` `set_media`: video link per set/PR (YouTube unlisted, Drive, Photos), link only, nothing stored
+- [ ] `[db]` `set_media`: video link per set/PR (YouTube unlisted, Drive, Photos), link only, nothing stored (PR entries already carry one `video_url`)
 - [ ] Calendar heatmap, weeks-in-a-row counter (no rewards or pressure)
 - [ ] Bodyweight (manual or Health Connect) with a 7-day trend, measurements, progress photos as links
 - [ ] Strength level: relative to bodyweight, DOTS, optional beginner → elite scale
