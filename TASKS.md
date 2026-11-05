@@ -92,7 +92,8 @@ Tags: `[mobile]` `[web]` `[core]` (shared logic) `[db]` (Supabase) `[coach]` (LL
 - [ ] `[core]` Session-to-session loads from the current e1RM (RPE table: ≤6.5 → +5%, 7–7.5 → +2.5%, 8 → per plan, 8.5–9 → same weight, ≥9.5 → −5%)
 - [ ] `[core]` Live correction within a session (offline, no LLM); change the plan only on a 3-session trend
 - [ ] `[core]` Strength blocks: accumulation → deload → intensification → realization → test → deload
-- [ ] `[core]` Max day: opener 90–92%, second 97–100%, third (the PR attempt) only if the second was RPE ≤ 8.5; adjust after the warm-ups
+- [x] `[core]` + `[web]` + `[mobile]` "Try a PR?" on Records: verdict from manual sleep hours / sleep score and rest since the lift, max-day attempts with plates, when-to-try guide (from Brief)
+- [ ] `[core]` Max day: opener 90–92%, second 97–100%, third (the PR attempt) only if the second was RPE ≤ 8.5; adjust after the warm-ups (static plan done; live adjustment after warm-ups still open)
 - [ ] `[core]` Size mode: hard sets per muscle per week, MEV→MRV per mesocycle, double progression
 - [ ] `[db]` `session_feedback` (pump, soreness, performance), `landmark` (MEV/MRV per muscle)
 - [ ] `[mobile]` Post-workout feedback screen (always shown, skippable) + next-day soreness card

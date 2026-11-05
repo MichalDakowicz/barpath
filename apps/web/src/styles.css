@@ -1300,3 +1300,62 @@ td.hot {
   padding: 6px 14px;
   font-size: 14px;
 }
+
+/* ---------- try a PR ---------- */
+
+.try-pr {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 16px;
+}
+
+@media (max-width: 640px) {
+  .try-pr {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.try-pr-inputs {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.try-pr-inputs label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.try-pr-title {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: clamp(26px, 4vw, 36px);
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.try-pr-reasons {
+  margin: 0;
+  padding-left: 18px;
+  font-weight: 600;
+}
+
+.attempts li {
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+}
+
+.try-pr-guide summary {
+  cursor: pointer;
+  font-family: var(--mono);
+  font-size: 13px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.try-pr-guide ul {
+  margin: 10px 0 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 6px;
+}

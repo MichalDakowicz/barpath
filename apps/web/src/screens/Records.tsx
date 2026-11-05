@@ -4,6 +4,7 @@ import { useSets } from "../lib/store";
 import { LiftPicker } from "../ui/LiftPicker";
 import { LogPr } from "../ui/LogPr";
 import { Pills } from "../ui/Pills";
+import { PrAttempt } from "../ui/PrAttempt";
 import { PrRow } from "../ui/PrRow";
 import { TopBarbell } from "../ui/TopBarbell";
 import { TrendChart } from "../ui/TrendChart";
@@ -113,6 +114,8 @@ export function Records({ focus, profile }: { focus?: string; profile: Profile }
           <span className="meta muted">{lastPr ? `${PR_LABEL[lastPr.kind]}, ${when(lastPr.set.at)}` : "None yet"}</span>
         </div>
       </section>
+
+      <PrAttempt lift={current} sets={own} profile={profile} />
 
       <section className="section" aria-labelledby="trend">
         <div className="section-head">

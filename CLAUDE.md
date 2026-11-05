@@ -40,6 +40,13 @@ There is no design folder; the direction is agreed with the user and lives in th
 - Dark mode borders stay dim (`--edge`), stickers keep a black outline in both themes.
 - Anything not covered here: pick the sensible option that fits, and say so in the PR.
 
+## Brief (idea inbox)
+
+The user files one-line ideas for Barpath in Brief, project **`p-60515152` ("barpath")**, linked
+to this checkout. Before picking the next `TASKS.md` unit, call `brief_orient` with this repo's
+path and work open briefs first: claim one, append findings (lowercase, one line), and finish it
+once the change is merged. Add a matching line to `TASKS.md` when a brief becomes real work.
+
 ## Scope and order of work
 
 Go **one by one**. Finish and merge one unit before starting the next.
