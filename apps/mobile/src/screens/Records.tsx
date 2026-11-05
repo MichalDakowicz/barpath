@@ -1,25 +1,26 @@
-import { bestE1rm, daysAgo, e1rmSeries, EXERCISES, exerciseById, kg, kgHalf, PR_LABEL, prTimeline, repMaxes, when, type EffortScale } from "@barpath/core";
+import { bestE1rm, daysAgo, e1rmSeries, EXERCISES, exerciseById, kg, kgHalf, PR_LABEL, prTimeline, repMaxes, when, type Profile } from "@barpath/core";
 import { useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useSets } from "../lib/sets";
 import { Empty, Eyebrow, Section } from "../ui/Bits";
 import { Button } from "../ui/Button";
-import { Chip } from "../ui/Chip";
+import { LiftPicker } from "../ui/LiftPicker";
 import { LogPr } from "../ui/LogPr";
 import { PrList } from "../ui/PrList";
 import { RepMaxGrid } from "../ui/RepMaxGrid";
 import { Screen } from "../ui/Screen";
 import { StatCard } from "../ui/StatCard";
+import { TopBarbell } from "../ui/TopBarbell";
 import { TrendChart } from "../ui/Charts";
 import { Body, Title } from "../ui/Type";
 
 interface RecordsProps {
   focus: string | null;
   onFocus: (id: string) => void;
-  scale: EffortScale;
+  profile: Profile;
 }
 
-export function Records({ focus, onFocus, scale }: RecordsProps) {
+export function Records({ focus, onFocus, profile }: RecordsProps) {
   const sets = useSets();
   const [logging, setLogging] = useState(false);
   const timeline = prTimeline(sets);
@@ -28,7 +29,7 @@ export function Records({ focus, onFocus, scale }: RecordsProps) {
 
   // Same slot in both layouts, so the result survives the switch from the empty state.
   const logForm = logging ? (
-    <LogPr lift={current?.id ?? EXERCISES[0]!.id} scale={scale} onSaved={onFocus} onClose={() => setLogging(false)} />
+    <LogPr lift={current?.id ?? EXERCISES[0]!.id} profile={profile} onSaved={onFocus} onClose={() => setLogging(false)} />
   ) : null;
   const logButton = logging ? null : <Button label="Log a PR" variant="primary" onPress={() => setLogging(true)} />;
 
@@ -65,11 +66,9 @@ export function Records({ focus, onFocus, scale }: RecordsProps) {
       </View>
       {logForm}
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.chipsWrap} contentContainerStyle={s.chips}>
-        {logged.map((e) => (
-          <Chip key={e.id} label={e.name} on={e.id === current.id} onPress={() => onFocus(e.id)} />
-        ))}
-      </ScrollView>
+      <LiftPicker lifts={logged} value={current.id} onPick={onFocus} />
+
+      {current.barbell && <TopBarbell sets={own} profile={profile} />}
 
       <View style={s.stats}>
         <StatCard accent={current.accent} label="Estimated max" value={kgHalf(bestE1rm(own) ?? 0)} meta="From sets of 10 reps or fewer, with RPE" big />
@@ -102,8 +101,6 @@ export function Records({ focus, onFocus, scale }: RecordsProps) {
 const s = StyleSheet.create({
   head: { gap: 8, paddingTop: 8 },
   titleRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12 },
-  chipsWrap: { marginHorizontal: -16, marginTop: -12 },
-  chips: { gap: 8, paddingHorizontal: 16 },
   stats: { gap: 12 },
   pair: { flexDirection: "row", gap: 12 },
 });

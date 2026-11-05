@@ -71,7 +71,7 @@ export function AppShell({ user }: { user: User }) {
         {training ? (
           <WorkoutScreen workout={workout} bar={profile.bar_kg} plates={profile.plates} scale={profile.effort_scale} onDone={() => setPage("today")} />
         ) : page === "records" ? (
-          <Records focus={focus} onFocus={setFocus} scale={profile.effort_scale} />
+          <Records focus={focus} onFocus={setFocus} profile={profile} />
         ) : page === "history" ? (
           <History scale={profile.effort_scale} />
         ) : page === "plans" ? (
