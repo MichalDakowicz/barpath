@@ -62,7 +62,7 @@ Tags: `[mobile]` `[web]` `[core]` (shared logic) `[db]` (Supabase) `[coach]` (LL
 ### Performance budget (mobile, measured)
 - [x] Back from background to the set screen < 300 ms (measured 47–66 ms, `am start -W`, HOT)
 - [x] Cold start < 1.5 s (measured 387–559 ms from `am start` to the first real screen; lazy-loading not needed yet)
-- [ ] Saving a set is instant and local
+- [x] Saving a set is instant and local (checkmark to updated row < 300 ms on the phone; works offline, survives a restart, syncs on reconnect)
 - [ ] Battery over a 1 h session comparable to an alarm clock, not navigation
 - [x] FlashList for history (the exercise library is searched, at most 12 rows)
 - [ ] Charts render only when visible
