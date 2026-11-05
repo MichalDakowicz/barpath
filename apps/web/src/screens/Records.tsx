@@ -1,11 +1,15 @@
-import { bestE1rm, daysAgo, e1rmSeries, EXERCISES, exerciseById, kg, kgHalf, PR_LABEL, prTimeline, repMaxes, when } from "@barpath/core";
+import { useState } from "react";
+import { bestE1rm, daysAgo, e1rmSeries, EXERCISES, exerciseById, kg, kgHalf, PERIODS, PR_LABEL, pointsIn, prTimeline, repMaxes, when, type Period } from "@barpath/core";
 import { useSets } from "../lib/store";
-import { E1rmChart } from "../ui/charts";
+import { Pills } from "../ui/Pills";
+import { PrRow } from "../ui/PrRow";
+import { TrendChart } from "../ui/TrendChart";
 
 const REPS = Array.from({ length: 12 }, (_, i) => i + 1);
 
 export function Records({ focus }: { focus?: string }) {
   const sets = useSets();
+  const [period, setPeriod] = useState<Period>("6m");
   const timeline = prTimeline(sets);
   const logged = EXERCISES.filter((e) => sets.some((s) => s.exerciseId === e.id));
   const current = exerciseById(focus ?? "") ?? logged[0];
@@ -81,10 +85,11 @@ export function Records({ focus }: { focus?: string }) {
           <h2 className="h2" id="trend">
             Strength trend
           </h2>
-          <span>orange = new PR</span>
+          <Pills label="Period" options={PERIODS} value={period} onChange={setPeriod} />
         </div>
         <div className="chart">
-          <E1rmChart points={e1rmSeries(own)} prDays={prDays} />
+          <TrendChart points={pointsIn(e1rmSeries(own), period)} prDays={prDays} />
+          <p className="chart-key">orange = new PR</p>
         </div>
       </section>
 
@@ -128,30 +133,24 @@ export function Records({ focus }: { focus?: string }) {
       <section className="section" aria-labelledby="history">
         <div className="section-head">
           <h2 className="h2" id="history">
-            Recent PRs
+            Latest PRs
           </h2>
-          <span>last {Math.min(8, prs.length)}</span>
+          <a href={`#/records/prs/${current.id}`}>All PRs →</a>
         </div>
-        <ol className="sets">
-          {prs
-            .slice(-8)
-            .reverse()
-            .map((p, i) => (
-              <li key={`${p.set.at}-${p.kind}`}>
-                <span className="n">#{prs.length - i}</span>
-                <span>
-                  <span className="w">{kgHalf(p.value)} kg</span>{" "}
-                  <span className="muted">
-                    {kg(p.set.weight)} × {p.set.reps} · was {p.previous === null ? "–" : kgHalf(p.previous)}
-                  </span>
-                </span>
-                <span className="row" style={{ gap: 8 }}>
-                  <span className="badge">{PR_LABEL[p.kind]}</span>
-                  <span className="muted">{when(p.set.at)}</span>
-                </span>
-              </li>
-            ))}
-        </ol>
+        {prs.length ? (
+          <ol className="sets pr-list">
+            {prs
+              .slice(-8)
+              .reverse()
+              .map((p) => (
+                <PrRow key={`${p.set.id}-${p.kind}`} pr={p} />
+              ))}
+          </ol>
+        ) : (
+          <p className="muted" style={{ margin: 0 }}>
+            No PRs yet. The first set of a lift sets the bar; beat it next time.
+          </p>
+        )}
       </section>
     </>
   );
