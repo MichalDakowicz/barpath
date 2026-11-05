@@ -1662,3 +1662,69 @@ td.hot {
   color: var(--on-deep);
   border-color: var(--shadow);
 }
+
+/* ---------- coach connection (AI key) ---------- */
+
+.llm,
+.llm-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.llm {
+  border-top: 1.5px solid var(--line);
+  padding-top: 18px;
+}
+
+.llm-intro,
+.llm-steps {
+  margin: 0;
+}
+
+.llm-steps {
+  padding-left: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.llm-key {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--edge);
+  border-radius: 12px;
+}
+
+.llm-key-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.llm-key-head > span:nth-child(2) {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
+
+.llm-ok {
+  margin: 0;
+  padding-left: 10px;
+  border-left: 4px solid var(--green);
+  font-weight: 600;
+}
+
+.llm-note {
+  color: var(--muted);
+}
+
+.llm-form .pills {
+  align-self: flex-start;
+  max-width: 100%;
+  border-radius: 22px;
+}

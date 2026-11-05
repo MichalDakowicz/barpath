@@ -6,6 +6,7 @@ import { DataSection } from "../ui/DataSection";
 import { DeleteAccount } from "../ui/DeleteAccount";
 import { ExercisePrefs } from "../ui/ExercisePrefs";
 import { Gyms } from "../ui/Gyms";
+import { LlmKeys } from "../ui/LlmKeys";
 import type { Theme } from "../lib/theme";
 
 function Segmented<T extends string>(props: { label: string; value: T; options: Option<T>[]; onChange: (v: T) => void }) {
@@ -140,6 +141,7 @@ export function Profile(props: {
         </div>
         <div className="panel">
           <Segmented label="Tone" value={profile.tone} options={TONE_OPTIONS} onChange={(tone) => onUpdate({ tone })} />
+          {session && <LlmKeys />}
         </div>
       </section>
 
