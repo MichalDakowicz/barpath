@@ -164,7 +164,8 @@ and tests pass.
   mobile single-lift set screen, plans schema + scheduling in core,
   mobile and web plan builders, whole-workout logging with keypad, RPE/RIR setting, set types,
   live PR badge, rest timer, plate math + plate sizes, warm-ups, gym mode, history peek, setup notes.
-  Next: Records screen + e1RM charts and PR feed, then the Data section.
+  web Records charts + PR feed. Work is web-first for now (faster to test).
+  Next: the Data section, with the mobile Records port when mobile work resumes.
 
 ## When unsure
 
