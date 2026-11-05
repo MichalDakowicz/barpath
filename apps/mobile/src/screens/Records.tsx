@@ -6,6 +6,7 @@ import { Empty, Eyebrow, Section } from "../ui/Bits";
 import { Button } from "../ui/Button";
 import { LiftPicker } from "../ui/LiftPicker";
 import { LogPr } from "../ui/LogPr";
+import { PrAttempt } from "../ui/PrAttempt";
 import { PrList } from "../ui/PrList";
 import { RepMaxGrid } from "../ui/RepMaxGrid";
 import { Screen } from "../ui/Screen";
@@ -97,6 +98,8 @@ export function Records({ focus, onFocus, profile }: RecordsProps) {
           />
         </View>
       </View>
+
+      <PrAttempt lift={current} sets={own} profile={profile} />
 
       <Section title="Strength trend" hint="orange = new PR">
         {points.length < 2 ? <Body>Not enough data for a chart yet. One more session.</Body> : <TrendChart points={points} prDays={prDays} />}
