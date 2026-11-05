@@ -1,7 +1,8 @@
-import { allExercises, searchExercises, type Exercise } from "@barpath/core";
+import { allExercises, byPref, PREF_KINDS, prefOf, searchExercises, type Exercise } from "@barpath/core";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useLibraryVersion } from "../lib/exercises";
+import { usePrefs } from "../lib/prefs";
 import { fonts } from "../theme/fonts";
 import { useTheme } from "../theme/useTheme";
 import { LiftIcon } from "./LiftPicker";
@@ -11,7 +12,9 @@ export function LiftSearch({ onPick, label = "Find an exercise" }: { onPick: (e:
   useLibraryVersion();
   const { colors } = useTheme();
   const [q, setQ] = useState("");
-  const hits = searchExercises(q, 12);
+  const prefs = usePrefs();
+  // Liked lifts first and avoided ones last among all matches, then by name match.
+  const hits = byPref(searchExercises(q, Infinity), prefs).slice(0, 12);
   return (
     <View style={s.wrap}>
       <TextInput
@@ -40,6 +43,7 @@ export function LiftSearch({ onPick, label = "Find an exercise" }: { onPick: (e:
               <Text style={[s.name, { color: colors.fg }]} numberOfLines={1}>
                 {e.name}
               </Text>
+              {prefOf(prefs, e.id) ? <Text style={[s.meta, { color: colors.fg }]}>{PREF_KINDS.find((k) => k.id === prefOf(prefs, e.id))?.mark}</Text> : null}
               {e.equipment ? <Text style={[s.meta, { color: colors.muted }]}>{e.equipment}</Text> : null}
             </Pressable>
           ))}

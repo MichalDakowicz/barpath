@@ -20,3 +20,4 @@ export * from "./calendar";
 export * from "./liftIcons";
 export * from "./prAttempt";
 export * from "./gym";
+export * from "./prefs";

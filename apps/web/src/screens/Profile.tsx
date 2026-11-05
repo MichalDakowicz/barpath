@@ -2,6 +2,7 @@ import type { Session } from "@supabase/supabase-js";
 import { EFFORT_OPTIONS, GOAL_OPTIONS, TONE_OPTIONS, type Option, type Profile as ProfileData } from "@barpath/core";
 import { clearLocalSets, getSets, loadSample, useSyncStatus } from "../lib/store";
 import { supabase } from "../lib/supabase";
+import { ExercisePrefs } from "../ui/ExercisePrefs";
 import { Gyms } from "../ui/Gyms";
 import type { Theme } from "../lib/theme";
 
@@ -135,6 +136,8 @@ export function Profile(props: {
       </section>
 
       <Gyms />
+
+      <ExercisePrefs />
 
       <section className="section" aria-labelledby="coach">
         <div className="section-head">

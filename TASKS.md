@@ -51,7 +51,7 @@ Tags: `[mobile]` `[web]` `[core]` (shared logic) `[db]` (Supabase) `[coach]` (LL
 - [x] `[db]` Gym + equipment: `gym` with its items in `setup` jsonb (bars, plates with counts, microplates, dumbbell range and step, machine stack step, equipment); the active gym drives plate math
 - [x] `[mobile]` Gym templates (commercial, home barbell, dumbbells only, calisthenics), then edit
 - [x] `[web]` Manage gyms and equipment
-- [ ] `[db]` `exercise_pref` (like / dislike / avoid); `[web]` + `[mobile]` UI for it
+- [x] `[db]` `exercise_pref` (like / dislike / avoid); `[web]` + `[mobile]` UI for it (Profile → Exercises; search puts liked first, avoided last with ⚠)
 - [x] `[web]` Edit a logged set (not just delete); bulk delete per day
 - [ ] `[web]` Production hosting + domain, then add the prod origin to OAuth and the Supabase `SITE_URL`
 - [ ] Full export / import (JSON with everything, no LLM keys) + CSV export of sets
