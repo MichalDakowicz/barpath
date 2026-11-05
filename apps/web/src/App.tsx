@@ -110,7 +110,7 @@ export function App() {
         {page === "records" && param === "prs" ? (
           <PrFeed exercise={sub} />
         ) : page === "records" ? (
-          <Records focus={param} />
+          <Records focus={param} scale={profile.effort_scale} />
         ) : page === "plans" ? (
           <Plans planId={param} sessionId={sub} />
         ) : page === "history" ? (

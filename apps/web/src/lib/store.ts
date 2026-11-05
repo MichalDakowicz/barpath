@@ -173,10 +173,11 @@ export function useSyncStatus() {
 
 export const getSets = () => sets;
 
-export function addSet(set: LoggedSet) {
+export function addSet(set: LoggedSet): StoredSet {
   const stored = { ...set, id: crypto.randomUUID() };
   commit([...sets, stored]);
   enqueue({ kind: "upsert", set: stored });
+  return stored;
 }
 
 export function removeSet(id: string) {
