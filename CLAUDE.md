@@ -180,7 +180,8 @@ and tests pass.
   Done since: OpenAI-compatible adapter, key settings on web and mobile Profile (Coach section).
   Done since: coach engine (prompt, `coach` Edge Function with read / calc / write tools, chat + plan-change cards on web and phone), RPE load progression in core.
   Functions: `pnpm deploy:functions` bundles core and restarts the runtime (it keeps old code otherwise).
-  Next: plan generator and `block` schema, onboarding, post-workout feedback, then wire `nextLoad` / `liveAdjustment` into the workout screen.
+  Done since: coach chats like a person on the web (bubbles, interrupt, reply-to; phone shows bubbles).
+  Next: interrupt and reply-to in the phone chat, `block` schema, onboarding, post-workout feedback.
 
 ## When unsure
 

@@ -93,6 +93,8 @@ Tags: `[mobile]` `[web]` `[core]` (shared logic) `[db]` (Supabase) `[coach]` (LL
 - [x] `[mobile]` Chat with the coach and diff cards (Today → Open chat; same core client, streamed with expo's fetch; checked on the phone)
 - [ ] `[mobile]` + `[web]` "Edit" a coach proposal in the plan builder before accepting
 - [x] `[coach]` Questions as tiles: `ask_user` tool shows 2–6 tappable answers instead of a text question (web and phone, kept in `chat_message.ask`); generated plans and changes arrive as cards, not pasted text
+- [x] `[coach]` + `[web]` Chat like a person (from Brief): replies in 1–3 bubbles split by a `|||` marker (one row each), typing dots; sending mid-reply lets the coach finish its sentence, saves what was shown and answers the new message; reply-to quotes on both sides (`chat_message.reply_to`, `interrupted`); unsent messages kept with Retry. The phone shows the bubbles only
+- [ ] `[mobile]` Interrupt, reply-to and typing dots in the phone chat (same core helpers as the web)
 
 ### Plans
 - [ ] `[db]` `plan` → `block` → `plan_session` (prescription jsonb)
