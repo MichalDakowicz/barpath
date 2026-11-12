@@ -1,4 +1,6 @@
 import { e1rm, loadFor } from "./e1rm";
+import { exerciseById } from "./exercises";
+import { roundToPlates, STANDARD_PLATES, type PlateStock } from "./plates";
 import type { Plan, PlanExercise, PlanSession, PlanSet, Workout } from "./plan";
 
 // Strength blocks: the plan's sessions are the weekly template, and each week of the cycle
@@ -89,6 +91,12 @@ export function cyclePosition(plan: Plan, workouts: readonly Workout[]): CyclePo
 /** Rounds a load for an exercise to what can be loaded. */
 export type Round = (exerciseId: string, kg: number) => number;
 const nearest: Round = (_id, kg) => Math.round(kg / 2.5) * 2.5;
+
+/** Barbell lifts snap to what the bar and plates can build; everything else to 2.5 kg. */
+export const plateRound =
+  (bar = 20, stock: readonly PlateStock[] = STANDARD_PLATES): Round =>
+  (id, kg) =>
+    exerciseById(id)?.barbell ? roundToPlates(kg, bar, stock) : nearest(id, kg);
 
 const isNormal = (s: PlanSet) => s.kind === undefined || s.kind === "normal";
 const hasLoad = (s: PlanSet) => s.weight !== undefined && s.weight > 0;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cyclePosition, prescribe, prescribedSession, setBlockWeeks, strengthCycle, weekAt, type Plan, type PlanSession, type Workout } from "./index";
+import { cyclePosition, plateRound, prescribe, prescribedSession, setBlockWeeks, strengthCycle, weekAt, type Plan, type PlanSession, type Workout } from "./index";
 
 let n = 0;
 const cycle = () => strengthCycle(() => `b${++n}`);
@@ -174,5 +174,13 @@ describe("prescribe", () => {
   });
   it("prescribes from the position: deload week of the cycle", () => {
     expect(normals(prescribedSession(plan(), squat, many(12)))).toHaveLength(2);
+  });
+});
+
+describe("plateRound", () => {
+  it("snaps barbell lifts to the plates and other lifts to 2.5 kg", () => {
+    const round = plateRound(20, [{ kg: 20, count: 20 }, { kg: 5, count: 20 }]);
+    expect(round("squat", 97)).toBe(90);
+    expect(round("leg_curl", 41.4)).toBe(42.5);
   });
 });
