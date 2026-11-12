@@ -1,8 +1,8 @@
 import { useEffect, useRef } from "react";
-import type { ChatItem } from "../lib/chatTurn";
+import { snippet, type ChatItem } from "@barpath/core";
 import { useCoachChat } from "../lib/useCoachChat";
 import { ChangeCard } from "../ui/ChangeCard";
-import { ChatBubble, snippet, TypingBubble, WorkingBubble } from "../ui/ChatBubble";
+import { ChatBubble, TypingBubble, WorkingBubble } from "../ui/ChatBubble";
 import "./coach.css";
 
 const TOOL_LABEL: Record<string, string> = {

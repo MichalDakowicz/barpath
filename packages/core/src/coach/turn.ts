@@ -1,4 +1,5 @@
-import { streamBubbles, type ChatMessage } from "@barpath/core";
+import { streamBubbles } from "./bubbles";
+import type { ChatMessage } from "./client";
 
 /** A chat message on screen. `unsent` is a lifter message the server never took, kept so it can be retried. */
 export type ChatItem = ChatMessage & { unsent?: { replyTo?: string; partial?: string } };
@@ -51,3 +52,6 @@ export const lastReply = (messages: ChatMessage[]): string => {
   for (let i = messages.length - 1; i >= 0 && messages[i]!.role === "assistant"; i--) out.unshift(messages[i]!.content);
   return out.join(" ");
 };
+
+/** The first 80 characters of a message, for a quote. */
+export const snippet = (text: string): string => (text.length > 80 ? `${text.slice(0, 80).trimEnd()}…` : text);

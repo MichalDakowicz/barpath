@@ -1,7 +1,4 @@
-import type { ChatMessage } from "@barpath/core";
-
-/** The first 80 characters of a message, for a quote. */
-export const snippet = (text: string): string => (text.length > 80 ? `${text.slice(0, 80).trimEnd()}…` : text);
+import { snippet, type ChatMessage } from "@barpath/core";
 
 interface Props {
   message: Pick<ChatMessage, "role" | "content">;

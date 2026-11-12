@@ -1,6 +1,5 @@
-import { coachEventMessage, interruptedReply, SAVING_TOOLS, splitBubbles, type CoachChange } from "@barpath/core";
+import { bubbleCount, coachEventMessage, interruptedReply, lastReply, local, readOfOpen, SAVING_TOOLS, splitBubbles, visibleBubbles, type ChatItem, type CoachChange, type Live, type Pending } from "@barpath/core";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { bubbleCount, lastReply, local, readOfOpen, visibleBubbles, type ChatItem, type Live, type Pending } from "./chatTurn";
 import { coach } from "./coach";
 
 /** How long the typing dots show before the next bubble of a reply appears. */
