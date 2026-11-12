@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 import { applyLocal, loadOutbox, loadSets, replaceSets } from "./db";
 import { pullSets, RETRY_MS, startSync, type SyncStatus } from "./sync";
-import { flushWorkouts, refreshWorkouts } from "./workouts";
+import { flushWorkouts, refreshWorkouts, workoutExists } from "./workouts";
 
 // The signed-in user's sets: an in-memory copy of the SQLite table for instant reads,
 // written through on every change.
@@ -39,6 +39,7 @@ const sync = startSync(
     sets = sets.filter((s) => !dropped.includes(s.id)).map((s) => (detached.includes(s.id) ? { ...s, workoutId: undefined } : s));
     emit();
   },
+  workoutExists,
 );
 
 /** Load the user's sets from the device, then refresh them from the server in the background. */
@@ -86,7 +87,7 @@ async function refresh(userId: string) {
     emit();
     return retryPull();
   }
-  const merged = mergeServer(server, loadOutbox(userId, Number.MAX_SAFE_INTEGER).map((q) => q.op));
+  const merged = mergeServer(server, loadOutbox(userId, Number.MAX_SAFE_INTEGER, true).map((q) => q.op));
   replaceSets(userId, merged);
   sets = merged;
   emit();

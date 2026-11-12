@@ -19,6 +19,9 @@ export const flushWorkouts = store.flush;
 /** The server drops a finished workout once its last set is deleted, so deletes call this. */
 export const refreshWorkouts = store.refresh;
 
+/** Whether a workout is still on the device (not deleted), whether or not the server has it yet. */
+export const workoutExists = (id: string) => store.get().some((w) => w.id === id);
+
 export const activeWorkout = (workouts: readonly Workout[]) => workouts.find((w) => !w.endedAt);
 
 /** Start a workout, or return the one already in progress. */

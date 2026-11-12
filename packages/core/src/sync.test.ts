@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fromRow, mergeServer, queueOp, splitBatch, toRow, refusedSetAction, writeOutcome, type SetOp, type StoredSet } from "./index";
+import { fromRow, mergeServer, queueOp, splitBatch, toRow, judgeWrite, settleBatch, writeOutcome, type SetOp, type StoredSet } from "./index";
 
 const set = (id: string, at: string, weight = 100): StoredSet => ({ id, exerciseId: "squat", weight, reps: 5, at });
 
@@ -51,20 +51,56 @@ describe("mergeServer", () => {
   });
 });
 
-describe("refusedSetAction", () => {
-  const inWorkout = { ...set("a", "1"), workoutId: "w" };
+describe("settleBatch", () => {
+  const batch = [
+    { seq: 1, op: { kind: "upsert", set: set("a", "1") } as SetOp },
+    { seq: 2, op: { kind: "delete", id: "b" } as SetOp },
+    { seq: 3, op: { kind: "upsert", set: set("c", "2") } as SetOp },
+  ];
 
-  it("keeps a real set whose workout is missing, without the workout", () => {
-    expect(refusedSetAction(inWorkout, "23503")).toBe("detach");
+  it("settles the upserts of a clean send", () => {
+    expect(settleBatch(batch, null)).toEqual({ settled: [1, 3], refused: false, ok: true });
   });
 
-  it("drops skipped sets", () => {
-    expect(refusedSetAction({ ...inWorkout, skipped: true }, "23503")).toBe("drop");
+  it("settles nothing when offline, which comes back as an empty code", () => {
+    expect(settleBatch(batch, { code: "" })).toEqual({ settled: [], refused: false, ok: false });
   });
 
-  it("drops sets refused for any other reason", () => {
-    expect(refusedSetAction(inWorkout, "23514")).toBe("drop");
-    expect(refusedSetAction(set("a", "1"), "23503")).toBe("drop");
+  it("settles nothing on a server error", () => {
+    expect(settleBatch(batch, { code: "57014" })).toEqual({ settled: [], refused: false, ok: false });
+  });
+
+  it("asks for a one-by-one resend on a constraint error", () => {
+    expect(settleBatch(batch, { code: "23503" })).toEqual({ settled: [], refused: true, ok: false });
+  });
+});
+
+describe("judgeWrite", () => {
+  const real = { ...set("a", "1"), workoutId: "w" };
+  const skipped = { ...real, skipped: true };
+
+  it("passes through a clean send and transient errors", () => {
+    expect(judgeWrite(real, null, true)).toBe("sent");
+    expect(judgeWrite(real, { code: "" }, false)).toBe("transient");
+    expect(judgeWrite(real, { code: "PGRST301" }, false)).toBe("transient");
+  });
+
+  it("waits while the workout is still on the device", () => {
+    expect(judgeWrite(real, { code: "23503" }, true)).toBe("transient");
+  });
+
+  it("resends a real set without its workout once the workout is gone", () => {
+    expect(judgeWrite(real, { code: "23503" }, false)).toBe("detach");
+  });
+
+  it("drops skipped sets on any constraint error", () => {
+    expect(judgeWrite(skipped, { code: "23503" }, false)).toBe("drop");
+    expect(judgeWrite(skipped, { code: "23514" }, true)).toBe("drop");
+  });
+
+  it("parks real sets refused for any other reason", () => {
+    expect(judgeWrite(real, { code: "23514" }, false)).toBe("park");
+    expect(judgeWrite(set("a", "1"), { code: "23503" }, false)).toBe("park");
   });
 });
 

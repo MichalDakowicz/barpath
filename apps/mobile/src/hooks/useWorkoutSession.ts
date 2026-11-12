@@ -227,8 +227,9 @@ export function useWorkoutSession(workout: Workout, bar: number, scale: EffortSc
      */
     finish: () => {
       stopRestTimer();
-      if (setCount === 0) {
-        for (const s of getSets()) if (s.workoutId === workout.id) removeSet(s.id);
+      const mine = getSets().filter((s) => s.workoutId === workout.id);
+      if (!mine.some((s) => !s.skipped)) {
+        for (const s of mine) removeSet(s.id);
         return finishWorkout(workout, 0);
       }
       const now = Date.now();
