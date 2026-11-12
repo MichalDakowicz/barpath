@@ -111,8 +111,9 @@ Tags: `[mobile]` `[web]` `[core]` (shared logic) `[db]` (Supabase) `[coach]` (LL
 - [ ] `[web]` Plan viewer and editor (blocks, weeks, sessions)
 
 ### Onboarding (scripted, no LLM until the last step)
-- [ ] `[mobile]` Chat-style flow: goal → about you → time → gym → maxes ("I don't know" = a calibration week) → preferences/injuries → watch → AI key → first plan
-- [ ] Every step skippable, progress bar, e1RM shown live while entering maxes
+- [x] `[mobile]` Chat-style flow: goal → about you → time → gym → maxes ("I don't know" = a calibration week) → preferences/injuries → AI key → first plan (`core/onboarding.ts`; shown once to new accounts via `profile.onboarded_at`, Profile → Run setup again; the first plan is built by `generatePlan` with a session-length cap, "Change something" opens the coach; known maxes become PR entries, unknown ones get a "Calibration week" note on Today)
+- [ ] `[mobile]` Watch step in onboarding (comes with Health Connect, Phase 3)
+- [x] Every step skippable, progress bar, e1RM shown live while entering maxes
 
 ---
 
