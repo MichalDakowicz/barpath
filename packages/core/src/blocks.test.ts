@@ -122,6 +122,10 @@ describe("liftLookups", () => {
     expect(last("squat")).toEqual({ weight: 120, reps: 5, rir: 1 });
     expect(last("bench_press")).toBeUndefined();
   });
+  it("last: skips a session whose sets were all skipped", () => {
+    const { last } = liftLookups([set({ at: "2026-10-01T10:00:00Z", workoutId: "w0", weight: 110, rpe: 8 }), set({ weight: 120, skipped: true })]);
+    expect(last("squat")).toEqual({ weight: 110, reps: 5, rir: 2 });
+  });
   it("e1rm: the best from the last 90 days", () => {
     const now = Date.parse("2026-11-12T00:00:00Z");
     const { e1rm } = liftLookups([set({ weight: 300, at: "2026-01-01T10:00:00Z" }), set({ weight: 100, reps: 5, rpe: 10 })], now);

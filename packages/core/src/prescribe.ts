@@ -45,8 +45,7 @@ export function liftLookups(sets: readonly StoredSet[], now = Date.now()): Requi
   const since = new Date(now - RECENT_DAYS * 86_400_000).toISOString();
   return {
     last(exerciseId) {
-      const top = previousSets(sets, exerciseId, "")
-        .filter(isWorkSet)
+      const top = previousSets(sets.filter(isWorkSet), exerciseId, "")
         .reduce<StoredSet | undefined>((best, s) => (!best || s.weight > best.weight ? s : best), undefined);
       return top && top.weight > 0 ? { weight: top.weight, reps: top.reps, ...(top.rpe !== undefined && { rir: 10 - top.rpe }) } : undefined;
     },
