@@ -108,8 +108,12 @@ export function createDocStore<T extends { id: string }, R>({ table, columns, fr
       docs = [];
       emit();
     },
-    /** Push now, outside the usual schedule; for writes that other rows depend on. */
-    flush: pushOnce,
+    /** Push now, outside the usual schedule; for writes that other rows depend on. Resolves false when something is unsent. */
+    flush: async () => {
+      const ok = await pushOnce();
+      // Joined a push that began before the caller's save: send what it missed.
+      return ok && owner && loadDirtyDocs(table, owner).length ? pushOnce() : ok;
+    },
     /** Pull again now, for when the server changed docs as a side effect of another write. */
     refresh: () => schedule(0),
     save(changed: T[]) {

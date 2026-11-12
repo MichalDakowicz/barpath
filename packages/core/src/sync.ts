@@ -100,3 +100,42 @@ export function mergeServer(rows: readonly StoredSet[], outbox: readonly SetOp[]
   }
   return [...byId.values()].sort((a, b) => a.at.localeCompare(b.at));
 }
+
+type WriteError = { code?: string } | null;
+
+/**
+ * What a write's error means. A constraint violation (Postgres class 23: foreign key, check,
+ * not null) fails the same way on every retry; anything else (network, 5xx, auth) is worth
+ * retrying. Offline requests come back as an error with an empty code, not as an exception.
+ */
+export function writeOutcome(error: WriteError): "sent" | "permanent" | "transient" {
+  if (!error) return "sent";
+  return error.code?.startsWith("23") ? "permanent" : "transient";
+}
+
+/**
+ * Result of sending a whole outbox batch of upserts. Only a clean send settles its ops; a
+ * constraint error asks for a one-by-one resend (`refused`); anything else changes nothing.
+ */
+export function settleBatch(batch: readonly { seq: number; op: SetOp }[], error: WriteError) {
+  const outcome = writeOutcome(error);
+  return {
+    settled: outcome === "sent" ? batch.filter((q) => q.op.kind === "upsert").map((q) => q.seq) : [],
+    refused: outcome === "permanent",
+    ok: outcome === "sent",
+  };
+}
+
+/**
+ * What to do with one set after it was sent alone. `workoutKnown`: its workout is still on the
+ * device, so a missing server row just means the workout hasn't arrived yet and the set waits.
+ * Only skipped sets (adherence data) are ever discarded; a real logged set is resent without
+ * its workout when that is the problem, and otherwise parked, never deleted.
+ */
+export function judgeWrite(set: StoredSet, error: WriteError, workoutKnown: boolean): "sent" | "transient" | "detach" | "park" | "drop" {
+  const outcome = writeOutcome(error);
+  if (outcome !== "permanent") return outcome;
+  if (set.skipped) return "drop";
+  if (error?.code === "23503" && set.workoutId) return workoutKnown ? "transient" : "detach";
+  return "park";
+}

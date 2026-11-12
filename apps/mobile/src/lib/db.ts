@@ -80,6 +80,8 @@ const MIGRATIONS = [
      deleted integer not null default 0,
      primary key (owner, id)
    );`,
+  // Ops the server refused for good: kept for a later try, but left out of flushes.
+  `alter table outbox add column parked integer not null default 0;`,
 ];
 
 db.execSync("pragma journal_mode = wal;");
@@ -90,6 +92,9 @@ for (let v = version; v < MIGRATIONS.length; v++) {
     db.execSync(`pragma user_version = ${v + 1}`);
   });
 }
+
+// A parked op gets another chance after an app update or restart.
+db.runSync("update outbox set parked = 0 where parked = 1");
 
 interface SetRecord {
   id: string;
@@ -166,15 +171,53 @@ export interface QueuedOp {
   op: SetOp;
 }
 
-export function loadOutbox(owner: string, limit = 500): QueuedOp[] {
+/** Ops to send; parked ones only when `withParked`, for what a pull must not overwrite. */
+export function loadOutbox(owner: string, limit = 500, withParked = false): QueuedOp[] {
   return db
-    .getAllSync<{ seq: number; op: string }>("select seq, op from outbox where owner = ? order by seq limit ?", owner, limit)
+    .getAllSync<{ seq: number; op: string }>(
+      `select seq, op from outbox where owner = ? ${withParked ? "" : "and parked = 0"} order by seq limit ?`,
+      owner, limit,
+    )
     .map((r) => ({ seq: r.seq, op: JSON.parse(r.op) as SetOp }));
 }
 
 export function dropSent(seqs: number[]) {
   if (!seqs.length) return;
   db.runSync(`delete from outbox where seq in (${seqs.map(() => "?").join(",")})`, ...seqs);
+}
+
+export interface SentSet {
+  id: string;
+  seq: number;
+}
+
+/** Ids whose outbox op is still the one that was sent; a newer edit must not be undone. */
+function unchanged(owner: string, sets: SentSet[]): string[] {
+  return sets
+    .filter((s) => db.getFirstSync<{ seq: number }>("select seq from outbox where owner = ? and set_id = ?", owner, s.id)?.seq === s.seq)
+    .map((s) => s.id);
+}
+
+/** Forget skipped sets the server will never accept, without queueing a delete. */
+export function discardSets(owner: string, sets: SentSet[]): string[] {
+  const ids = unchanged(owner, sets);
+  db.withTransactionSync(() => {
+    for (const id of ids) db.runSync("delete from workout_set where id = ? and owner = ?", id, owner);
+  });
+  return ids;
+}
+
+/** Make sets standalone after the server refused their workout, without queueing an op. */
+export function detachSets(owner: string, sets: SentSet[]): string[] {
+  const ids = unchanged(owner, sets);
+  db.withTransactionSync(() => {
+    for (const id of ids) db.runSync("update workout_set set workout_id = null where id = ? and owner = ?", id, owner);
+  });
+  return ids;
+}
+
+export function parkOps(seqs: number[]) {
+  if (seqs.length) db.runSync(`update outbox set parked = 1 where seq in (${seqs.map(() => "?").join(",")})`, ...seqs);
 }
 
 /** Replace the owner's sets with a merged server snapshot. */

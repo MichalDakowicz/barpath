@@ -2,7 +2,7 @@ import { addExercise, addSet as addPlanSet, kg, removeExercise, removeSet as rem
 import { useState } from "react";
 import type { KeypadKey } from "../ui/Keypad";
 import { startRestTimer, stopRestTimer } from "../lib/restTimer";
-import { addSet, removeSet, updateSet } from "../lib/sets";
+import { addSet, getSets, removeSet, updateSet } from "../lib/sets";
 import { finishWorkout, saveWorkout } from "../lib/workouts";
 import { fromShown, rowKey, toShown, useWorkoutRows, type Block, type Field, type Overrides } from "./useWorkoutRows";
 
@@ -220,9 +220,18 @@ export function useWorkoutSession(workout: Workout, bar: number, scale: EffortSc
       setFocus(null);
       setBuffer(null);
     },
-    /** Planned rows left unlogged are saved as skipped, so the plan's adherence is on record. */
+    /**
+     * Planned rows left unlogged are saved as skipped, so the plan's adherence is on record.
+     * A workout with nothing done is dropped, and its skipped sets with it: they would point at
+     * a workout the server no longer has.
+     */
     finish: () => {
       stopRestTimer();
+      const mine = getSets().filter((s) => s.workoutId === workout.id);
+      if (!mine.some((s) => !s.skipped)) {
+        for (const s of mine) removeSet(s.id);
+        return finishWorkout(workout, 0);
+      }
       const now = Date.now();
       let n = 0;
       for (const b of blocks) for (let row = b.done; row < b.rows.length; row++) save(b, row, true, new Date(now + n++).toISOString());
