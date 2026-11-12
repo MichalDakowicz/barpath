@@ -1,3 +1,4 @@
+import { parseBlocks } from "./blocks";
 import { exerciseById } from "./exercises";
 import type { Gym } from "./gym";
 import type { ExerciseNote } from "./notes";
@@ -49,6 +50,14 @@ function validSet(s: Record<string, unknown>): boolean {
 
 const withId = (s: Record<string, unknown>) => typeof s.id === "string" && s.id.length > 0;
 
+/** A plan with its cycle checked: invalid blocks leave it block-less, and a start that isn't a date is dropped. */
+function cleanPlan(p: Record<string, unknown>): Plan {
+  const { blocks, cycleStart, ...rest } = p;
+  const parsed = parseBlocks(blocks);
+  const start = typeof cycleStart === "string" && !Number.isNaN(Date.parse(cycleStart)) ? cycleStart : undefined;
+  return { ...rest, ...(parsed.length ? { blocks: parsed, ...(start ? { cycleStart: start } : {}) } : {}) } as unknown as Plan;
+}
+
 export type ParsedBackup = { ok: true; parts: BackupParts; skipped: number } | { ok: false; error: string };
 
 /** Reads an export file. Bad rows are skipped and counted, not fatal. */
@@ -65,7 +74,7 @@ export function parseBackup(text: string): ParsedBackup {
   const parts: BackupParts = {
     profile: isObj(data.profile) ? (data.profile as Partial<Profile>) : {},
     sets,
-    plans: arr(data.plans).filter(withId) as unknown as Plan[],
+    plans: arr(data.plans).filter(withId).map(cleanPlan),
     workouts: arr(data.workouts).filter(withId) as unknown as Workout[],
     gyms: arr(data.gyms).filter(withId) as unknown as Gym[],
     prefs: arr(data.prefs).filter(withId) as unknown as ExercisePref[],

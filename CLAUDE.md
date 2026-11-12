@@ -181,7 +181,8 @@ and tests pass.
   Done since: coach engine (prompt, `coach` Edge Function with read / calc / write tools, chat + plan-change cards on web and phone), RPE load progression in core.
   Functions: `pnpm deploy:functions` bundles core and restarts the runtime (it keeps old code otherwise).
   Done since: coach chats like a person (bubbles, interrupt, reply-to) on web and phone, one controller in core.
-  Next: `block` schema, onboarding, post-workout feedback.
+  Done since: strength blocks (plan `blocks` + `cycle_start`, per-week prescriptions in core, cycle strip and week picker on web and phone).
+  Next: onboarding, post-workout feedback.
 
 ## When unsure
 

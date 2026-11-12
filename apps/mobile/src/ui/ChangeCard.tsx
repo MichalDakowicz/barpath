@@ -1,4 +1,4 @@
-import { brights, diffSessions, exerciseById, isStale, newPlanOf, previousActiveOf, radius, sessionsOf, toPlan, withSessions, type CoachChange } from "@barpath/core";
+import { brights, cycleWeeks, diffSessions, exerciseById, isStale, newPlanOf, previousActiveOf, radius, sessionsOf, toPlan, withSessions, type CoachChange } from "@barpath/core";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { coach } from "../lib/coach";
@@ -69,6 +69,7 @@ export function ChangeCard({ change, onDone }: { change: CoachChange; onDone: ()
           {l.text}
         </Text>
       ))}
+      {!!draft?.blocks.length && <Body style={s.line}>{cycleWeeks(draft.blocks)}-week strength cycle</Body>}
       {draft?.sessions.map((x) => (
         <Text key={x.id} style={[s.line, { color: colors.fg }]}>
           <Text style={{ color: brights.green, fontFamily: fonts.bodyBold }}>+ </Text>

@@ -6,6 +6,7 @@ import { fonts } from "../theme/fonts";
 import { useTheme } from "../theme/useTheme";
 import { Empty, Eyebrow, Section } from "../ui/Bits";
 import { AddButton } from "../ui/AddButton";
+import { CycleSection } from "../ui/CycleSection";
 import { Button } from "../ui/Button";
 import { DayPicker } from "../ui/DayPicker";
 import { IconButton } from "../ui/IconButton";
@@ -90,6 +91,8 @@ export function PlanEditor({ planId, onSession, onDone }: { planId: string; onSe
         )}
         <AddButton label="Session" onPress={() => addSession(plan)} />
       </Section>
+
+      <CycleSection plan={plan} />
 
       <Button label="Delete plan" onPress={() => confirmDelete(plan)} />
     </Screen>

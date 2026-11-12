@@ -83,3 +83,19 @@ describe("generatePlan", () => {
     expect(toPlan(p, "id", "t")).toMatchObject({ id: "id", active: false, name: "Size 3 days" });
   });
 });
+
+describe("generatePlan strength cycle", () => {
+  it("gives strength and hybrid plans the 11-week cycle and size plans none", () => {
+    for (const goal of ["strength", "hybrid"] as const) {
+      const p = ok(generatePlan(base({ goal })));
+      expect(p.blocks.map((b) => [b.kind, b.weeks])).toEqual([["accumulation", 4], ["deload", 1], ["intensification", 3], ["realization", 1], ["test", 1], ["deload", 1]]);
+      expect(new Set(p.blocks.map((b) => b.id)).size).toBe(6);
+      expect(p.notes.join(" ")).toMatch(/strength cycle of 11 weeks \(accumulation 4, deload 1, intensification 3, realization 1, test 1, deload 1\)/);
+      expect(toPlan(p, "id", "t")).toMatchObject({ blocks: p.blocks, cycleStart: "t" });
+    }
+    const size = ok(generatePlan(base({ goal: "hypertrophy" })));
+    expect(size.blocks).toEqual([]);
+    expect(size.notes.join(" ")).not.toMatch(/cycle/);
+    expect(toPlan(size, "id", "t")).not.toHaveProperty("blocks");
+  });
+});

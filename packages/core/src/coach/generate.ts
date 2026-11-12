@@ -3,6 +3,7 @@ import type { Goal } from "../profile";
 import { plateMath, STANDARD_PLATES } from "../plates";
 import { loadFor } from "../e1rm";
 import type { Plan, PlanExercise, PlanSession, PlanSet } from "../plan";
+import { BLOCK_LABEL, strengthCycle, type PlanBlock } from "../blocks";
 
 // A first plan, built by code: split by days per week, exercises by movement slot from what the
 // gym has and the lifter does not avoid, main-lift loads from their e1RM. The coach explains it
@@ -110,6 +111,8 @@ export interface GeneratedPlan {
   name: string;
   trainingDays: number[];
   sessions: PlanSession[];
+  /** A strength cycle over the sessions; empty for size plans. */
+  blocks: PlanBlock[];
   /** Plain-language assumptions and gaps, for the coach to tell the lifter. */
   notes: string[];
 }
@@ -171,9 +174,23 @@ export function generatePlan(input: GenerateInput): GeneratedPlan | { error: str
   if (unloaded.size) notes.push(`No e1RM yet for ${[...unloaded].join(", ")}: weights are blank and fill in from what you lift first.`);
   notes.push(`Loads start at about RIR ${scheme.mainRir} (two reps in reserve) from your e1RMs and are rounded to your plates.`);
 
+  const blocks = input.goal === "hypertrophy" ? [] : strengthCycle(input.newId);
+  if (blocks.length) {
+    const weeks = blocks.reduce((n, b) => n + b.weeks, 0);
+    notes.push(`Runs a strength cycle of ${weeks} weeks (${blocks.map((b) => `${BLOCK_LABEL[b.kind].toLowerCase()} ${b.weeks}`).join(", ")}). The sessions are the template; each week's sets, reps, RIR and loads come from the block, and the test week is a max day for the main lift.`);
+  }
+
   const label = { strength: "Strength", hypertrophy: "Size", hybrid: "Hybrid" }[input.goal];
-  return { name: input.name?.trim().slice(0, 80) || `${label} ${input.daysPerWeek} days`, trainingDays: split.weekdays, sessions, notes };
+  return { name: input.name?.trim().slice(0, 80) || `${label} ${input.daysPerWeek} days`, trainingDays: split.weekdays, sessions, blocks, notes };
 }
 
-/** A generated plan as a Plan row the apps can save (inactive; accepting activates it). */
-export const toPlan = (g: GeneratedPlan, id: string, now: string): Plan => ({ id, name: g.name, trainingDays: g.trainingDays, active: false, sessions: g.sessions, updatedAt: now });
+/** A generated plan as a Plan row the apps can save (inactive; accepting activates it). A cycle starts now. */
+export const toPlan = (g: GeneratedPlan, id: string, now: string): Plan => ({
+  id,
+  name: g.name,
+  trainingDays: g.trainingDays,
+  active: false,
+  sessions: g.sessions,
+  updatedAt: now,
+  ...(g.blocks.length ? { blocks: g.blocks, cycleStart: now } : {}),
+});

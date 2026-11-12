@@ -1,5 +1,7 @@
-import { exerciseById, move, previousLabels, removeExercise, removeSession, restFor, updateExercise, updateSession, type PlanSession } from "@barpath/core";
+import { cycleWeeks, exerciseById, liftLookups, move, prescribe, previousLabels, removeExercise, removeSession, restFor, updateExercise, updateSession, weekAt, type PlanSession, type PlateStock } from "@barpath/core";
+import { useMemo, useState } from "react";
 import { Alert, StyleSheet, Text, TextInput, View } from "react-native";
+import { useRound } from "../lib/cycle";
 import { savePlan, usePlans } from "../lib/plans";
 import { useSets } from "../lib/sets";
 import { fonts } from "../theme/fonts";
@@ -12,21 +14,33 @@ import { RestStepper } from "../ui/RestStepper";
 import { Screen } from "../ui/Screen";
 import { SetTable } from "../ui/SetTable";
 import { Body } from "../ui/Type";
+import { WeekPicker } from "../ui/WeekPicker";
+import { WeekPreview } from "../ui/WeekPreview";
 
 interface SessionEditorProps {
   planId: string;
   sessionId: string;
   onAddExercise: () => void;
   onDone: () => void;
+  bar: number;
+  plates: readonly PlateStock[];
 }
 
 /** One session's page: every exercise with its planned sets and last time beside them. */
-export function SessionEditor({ planId, sessionId, onAddExercise, onDone }: SessionEditorProps) {
+export function SessionEditor({ planId, sessionId, onAddExercise, onDone, bar, plates }: SessionEditorProps) {
   const { colors } = useTheme();
   const sets = useSets();
+  const round = useRound(bar, plates);
+  const [picked, setWeek] = useState<number | null>(null);
+  const lookups = useMemo(() => liftLookups(sets), [sets]);
   const plan = usePlans().find((p) => p.id === planId);
   const session = plan?.sessions.find((x) => x.id === sessionId);
   if (!plan || !session) return null;
+  const blocks = plan.blocks ?? [];
+  // A week that a shorter cycle no longer has goes back to the template.
+  const week = picked !== null && picked < cycleWeeks(blocks) ? picked : null;
+  if (picked !== null && week === null) setWeek(null);
+  const at = week === null ? null : weekAt(blocks, week);
   const save = (next: PlanSession) => savePlan(updateSession(plan, session.id, () => next));
 
   function confirm(title: string, message: string, action: string, onYes: () => void) {
@@ -52,7 +66,14 @@ export function SessionEditor({ planId, sessionId, onAddExercise, onDone }: Sess
         />
       </View>
 
-      {session.exercises.length === 0 ? (
+      {blocks.length > 0 && <WeekPicker blocks={blocks} value={week} onChange={setWeek} />}
+
+      {at ? (
+        <>
+          <WeekPreview session={prescribe(session, at.block.kind, at.week, { round, ...lookups })} />
+          <Body>Computed from the template. Switch to Template to edit.</Body>
+        </>
+      ) : session.exercises.length === 0 ? (
         <Empty>
           <Body>No exercises yet. Add one, then set its weights and reps.</Body>
         </Empty>
@@ -82,9 +103,9 @@ export function SessionEditor({ planId, sessionId, onAddExercise, onDone }: Sess
         </View>
       )}
 
-      <AddButton label="Exercise" onPress={onAddExercise} />
+      {!at && <AddButton label="Exercise" onPress={onAddExercise} />}
 
-      {plan.sessions.length > 1 && (
+      {!at && plan.sessions.length > 1 && (
         <Button
           label="Delete session"
           onPress={() =>

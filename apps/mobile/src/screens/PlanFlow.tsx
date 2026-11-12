@@ -1,4 +1,4 @@
-import { addExercise, updateSession } from "@barpath/core";
+import { addExercise, updateSession, type PlateStock } from "@barpath/core";
 import { savePlan, usePlans } from "../lib/plans";
 import { ExercisePicker } from "./ExercisePicker";
 import { PlanEditor } from "./PlanEditor";
@@ -19,7 +19,7 @@ export function planRouteUp(r: PlanRoute): PlanRoute | null {
 }
 
 /** Plan pages, one level per page: plan → session (→ exercise list when adding one). */
-export function PlanFlow({ route, onRoute, onExit }: { route: PlanRoute; onRoute: (r: PlanRoute) => void; onExit: () => void }) {
+export function PlanFlow({ route, onRoute, onExit, bar, plates }: { route: PlanRoute; onRoute: (r: PlanRoute) => void; onExit: () => void; bar: number; plates: readonly PlateStock[] }) {
   const plan = usePlans().find((p) => p.id === route.planId);
   const { planId, sessionId, picking } = route;
   const session = plan?.sessions.find((x) => x.id === sessionId);
@@ -44,6 +44,8 @@ export function PlanFlow({ route, onRoute, onExit }: { route: PlanRoute; onRoute
       sessionId={sessionId}
       onAddExercise={() => onRoute({ planId, sessionId, picking: true })}
       onDone={() => onRoute({ planId })}
+      bar={bar}
+      plates={plates}
     />
   );
 }

@@ -103,7 +103,7 @@ export function AppShell({ user }: { user: User }) {
         ) : page === "newPlan" ? (
           <NewPlan onCreated={openPlan} />
         ) : page === "plan" && planRoute ? (
-          <PlanFlow route={planRoute} onRoute={setPlanRoute} onExit={() => setPage("plans")} />
+          <PlanFlow route={planRoute} onRoute={setPlanRoute} onExit={() => setPage("plans")} bar={live.bar_kg} plates={live.plates} />
         ) : page === "gyms" ? (
           <Gyms
             onOpen={(id) => {
@@ -118,7 +118,7 @@ export function AppShell({ user }: { user: User }) {
         ) : page === "profile" ? (
           <Profile email={user.email} profile={profile} error={error} onUpdate={(p) => void update(p)} onPlans={() => setPage("plans")} onGyms={() => setPage("gyms")} />
         ) : (
-          <Today onLift={openLift} onTrain={() => setPage("workout")} onPlans={() => setPage("plans")} onCoach={() => setPage("coach")} />
+          <Today bar={live.bar_kg} plates={live.plates} onLift={openLift} onTrain={() => setPage("workout")} onPlans={() => setPage("plans")} onCoach={() => setPage("coach")} />
         )}
       </View>
       {!training && !chatting && <TabBar tabs={TABS} active={tabFor(page)} onChange={setPage} />}

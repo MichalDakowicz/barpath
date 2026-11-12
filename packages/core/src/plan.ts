@@ -1,3 +1,4 @@
+import type { PlanBlock } from "./blocks";
 import type { SetKind } from "./setKind";
 
 // Hand-built plans: sessions of exercises with per-set targets, and which session is up next.
@@ -31,6 +32,10 @@ export interface Plan {
   trainingDays: number[];
   active: boolean;
   sessions: PlanSession[];
+  /** A strength cycle over the sessions; empty or missing: the plan just loops its sessions. */
+  blocks?: PlanBlock[];
+  /** When the current cycle began; earlier workouts don't count toward its position. */
+  cycleStart?: string;
   updatedAt: string;
 }
 
@@ -52,10 +57,12 @@ export interface PlanRow {
   training_days: number[];
   active: boolean;
   sessions: PlanSession[];
+  blocks: PlanBlock[] | null;
+  cycle_start: string | null;
   updated_at: string;
 }
 
-export const PLAN_COLUMNS = "id, name, training_days, active, sessions, updated_at";
+export const PLAN_COLUMNS = "id, name, training_days, active, sessions, blocks, cycle_start, updated_at";
 
 export const planFromRow = (r: PlanRow): Plan => ({
   id: r.id,
@@ -64,6 +71,8 @@ export const planFromRow = (r: PlanRow): Plan => ({
   active: r.active,
   sessions: r.sessions,
   updatedAt: r.updated_at,
+  ...(r.blocks?.length ? { blocks: r.blocks } : {}),
+  ...(r.cycle_start ? { cycleStart: r.cycle_start } : {}),
 });
 
 export const planToRow = (p: Plan) => ({
@@ -72,6 +81,9 @@ export const planToRow = (p: Plan) => ({
   training_days: p.trainingDays,
   active: p.active,
   sessions: p.sessions,
+  // Only sent when the plan carries them, so a copy that never saw the cycle can't wipe it.
+  ...("blocks" in p && { blocks: p.blocks ?? [] }),
+  ...("cycleStart" in p && { cycle_start: p.cycleStart ?? null }),
 });
 
 export const isoWeekday = (d: Date) => ((d.getDay() + 6) % 7) + 1;

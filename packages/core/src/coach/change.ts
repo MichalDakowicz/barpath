@@ -1,5 +1,6 @@
 import type { PlanSession, PlanSet } from "../plan";
 import { SET_KINDS } from "../setKind";
+import { parseBlocks, type PlanBlock } from "../blocks";
 
 const KINDS: string[] = SET_KINDS.map((k) => k.kind);
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
@@ -53,6 +54,8 @@ export interface NewPlanDraft {
   name: string;
   trainingDays: number[];
   sessions: PlanSession[];
+  /** Empty for changes proposed before blocks existed, and for size plans. */
+  blocks: PlanBlock[];
 }
 
 export function newPlanOf(after: unknown): NewPlanDraft | null {
@@ -60,7 +63,7 @@ export function newPlanOf(after: unknown): NewPlanDraft | null {
   const days = after.trainingDays;
   if (!days.every((d) => Number.isInteger(d) && d >= 1 && d <= 7)) return null;
   const parsed = parseSessions(after.sessions);
-  return "sessions" in parsed ? { name: after.name, trainingDays: days as number[], sessions: parsed.sessions } : null;
+  return "sessions" in parsed ? { name: after.name, trainingDays: days as number[], sessions: parsed.sessions, blocks: parseBlocks(after.blocks) } : null;
 }
 
 /** The plan that was active when a new plan was proposed, to reactivate if it is undone. */

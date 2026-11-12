@@ -1,5 +1,7 @@
 import { exerciseById, move, newSession, sessionName, setsSummary, toggleDay, type Plan, type PlanSession } from "@barpath/core";
 import { deletePlan, savePlan, setActivePlan } from "../lib/plans";
+import { useCycleWorkouts } from "../lib/workouts";
+import { CycleSection } from "../ui/CycleSection";
 import { DayToggles } from "../ui/DayToggles";
 
 const outline = (x: PlanSession) =>
@@ -8,6 +10,7 @@ const outline = (x: PlanSession) =>
 /** `#/plans/<id>`: name, training days and the sessions, each opening its own page. */
 export function PlanEditor({ plan }: { plan: Plan }) {
   const save = (next: Plan) => savePlan(next);
+  const cycle = useCycleWorkouts(plan);
 
   function addSession() {
     const session = newSession(crypto.randomUUID(), sessionName(plan));
@@ -95,6 +98,8 @@ export function PlanEditor({ plan }: { plan: Plan }) {
           Session
         </button>
       </section>
+
+      <CycleSection plan={plan} cycle={cycle} />
 
       <div>
         <button className="btn" type="button" onClick={remove}>
