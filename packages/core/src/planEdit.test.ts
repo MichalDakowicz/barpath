@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activate, addSet, addStrengthCycle, removeCycle, restartCycle, setPlanBlockWeeks, move, newPlan, sessionName, setsSummary, toggleDay, updateSet, type PlanExercise } from "./index";
+import { activate, addSet, addStrengthCycle, planFromRow, planToRow, removeCycle, restartCycle, setPlanBlockWeeks, move, newPlan, sessionName, setsSummary, toggleDay, updateSet, type PlanExercise } from "./index";
 
 const plan = newPlan("p", "s1", "2026-11-05T00:00:00Z");
 
@@ -40,9 +40,9 @@ describe("strength cycle edits", () => {
     expect(withCycle.cycleStart).toBe("2026-11-10T00:00:00Z");
     expect(restartCycle(withCycle, "2026-12-01T00:00:00Z").cycleStart).toBe("2026-12-01T00:00:00Z");
     const removed = removeCycle(withCycle);
-    expect(removed).not.toHaveProperty("blocks");
-    expect(removed).not.toHaveProperty("cycleStart");
-    expect(removed).toEqual(plan);
+    expect(removed.blocks).toEqual([]);
+    expect(removed.cycleStart).toBeUndefined();
+    expect("cycleStart" in removed).toBe(true);
   });
   it("changes one block's weeks within 1 to 8", () => {
     const withCycle = addStrengthCycle(plan, ids(), "t");
@@ -50,5 +50,24 @@ describe("strength cycle edits", () => {
     expect(setPlanBlockWeeks(withCycle, "b1", 20).blocks![0]!.weeks).toBe(8);
     expect(setPlanBlockWeeks(withCycle, "b2", 0).blocks![1]!.weeks).toBe(1);
     expect(withCycle.blocks![0]!.weeks).toBe(4);
+  });
+});
+
+describe("plan rows and the cycle", () => {
+  const row = { id: "p", name: "P", training_days: [1], active: true, sessions: [], blocks: [{ id: "a", kind: "deload" as const, weeks: 1 }], cycle_start: "2026-11-02T00:00:00Z", updated_at: "t" };
+  it("round-trips blocks and the cycle start", () => {
+    const { updated_at: _u, ...sent } = row;
+    expect(planToRow(planFromRow(row))).toEqual(sent);
+  });
+  it("sends the removal of a cycle", () => {
+    const r = planToRow(removeCycle(planFromRow(row)));
+    expect(r.blocks).toEqual([]);
+    expect(r.cycle_start).toBeNull();
+    expect(planFromRow({ ...row, blocks: [], cycle_start: null })).not.toHaveProperty("blocks");
+  });
+  it("leaves the cycle columns out for a plan that never carried them", () => {
+    const r = planToRow(planFromRow({ ...row, blocks: [], cycle_start: null }));
+    expect(r).not.toHaveProperty("blocks");
+    expect(r).not.toHaveProperty("cycle_start");
   });
 });

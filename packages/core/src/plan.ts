@@ -81,8 +81,9 @@ export const planToRow = (p: Plan) => ({
   training_days: p.trainingDays,
   active: p.active,
   sessions: p.sessions,
-  blocks: p.blocks ?? [],
-  cycle_start: p.cycleStart ?? null,
+  // Only sent when the plan carries them, so a copy that never saw the cycle can't wipe it.
+  ...("blocks" in p && { blocks: p.blocks ?? [] }),
+  ...("cycleStart" in p && { cycle_start: p.cycleStart ?? null }),
 });
 
 export const isoWeekday = (d: Date) => ((d.getDay() + 6) % 7) + 1;

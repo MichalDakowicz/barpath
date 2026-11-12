@@ -1,7 +1,4 @@
-import { e1rm, loadFor } from "./e1rm";
-import { exerciseById } from "./exercises";
-import { roundToPlates, STANDARD_PLATES, type PlateStock } from "./plates";
-import type { Plan, PlanExercise, PlanSession, PlanSet, Workout } from "./plan";
+import { isoWeekday, type Plan, type Workout } from "./plan";
 
 // Strength blocks: the plan's sessions are the weekly template, and each week of the cycle
 // changes their sets, reps, RIR and loads by fixed rules. Nothing here is stored per week.
@@ -74,122 +71,47 @@ export interface CyclePosition extends BlockWeek {
   cycle: number;
 }
 
-/** Where the next session falls in the plan's cycle; null when the plan has no blocks. */
-export function cyclePosition(plan: Plan, workouts: readonly Workout[]): CyclePosition | null {
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+const MAX_BLOCKS = 12;
+
+/** Blocks read from untrusted input (a coach proposal, an import); anything malformed means no blocks. */
+export function parseBlocks(input: unknown): PlanBlock[] {
+  if (!Array.isArray(input) || input.length > MAX_BLOCKS) return [];
+  const ok = input.every((b) => isObj(b) && typeof b.id === "string" && !!b.id && isBlockKind(b.kind) && Number.isInteger(b.weeks) && (b.weeks as number) >= BLOCK_WEEKS_MIN && (b.weeks as number) <= BLOCK_WEEKS_MAX);
+  if (!ok || new Set(input.map((b) => b.id)).size !== input.length) return [];
+  return input.map((b) => ({ id: b.id, kind: b.kind, weeks: b.weeks }));
+}
+
+/** Local midnight of the Monday of `d`'s week. */
+const weekStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate() - (isoWeekday(d) - 1)).getTime();
+
+/**
+ * Where the next session falls in the plan's cycle; null when the plan has no blocks. The cycle
+ * moves by calendar weeks (Monday start): each earlier week with a finished workout of this plan
+ * since the cycle began counts once, so all sessions of a week share a prescription and a week
+ * off pauses the cycle.
+ */
+export function cyclePosition(plan: Plan, workouts: readonly Workout[], now = new Date()): CyclePosition | null {
   const blocks = plan.blocks ?? [];
   const totalWeeks = cycleWeeks(blocks);
   if (totalWeeks <= 0) return null;
   const from = plan.cycleStart ? Date.parse(plan.cycleStart) : -Infinity;
-  const done = workouts.filter((w) => w.planId === plan.id && w.endedAt && Date.parse(w.startedAt) >= from).length;
-  const perWeek = Math.max(1, plan.trainingDays.length || plan.sessions.length);
-  const weeksDone = Math.floor(done / perWeek);
+  const weeks = new Set<number>();
+  for (const w of workouts) {
+    if (w.planId === plan.id && w.endedAt && Date.parse(w.startedAt) >= from) weeks.add(weekStart(new Date(w.startedAt)));
+  }
+  const current = weekStart(now);
+  const weeksDone = [...weeks].filter((t) => t < current).length;
   const at = weekAt(blocks, weeksDone);
   if (!at) return null;
   return { ...at, weeks: at.block.weeks, cycleWeek: weeksDone % totalWeeks, totalWeeks, cycle: Math.floor(weeksDone / totalWeeks) + 1 };
 }
 
-/** Rounds a load for an exercise to what can be loaded. */
-export type Round = (exerciseId: string, kg: number) => number;
-const nearest: Round = (_id, kg) => Math.round(kg / 2.5) * 2.5;
-
-/** Barbell lifts snap to what the bar and plates can build; everything else to 2.5 kg. */
-export const plateRound =
-  (bar = 20, stock: readonly PlateStock[] = STANDARD_PLATES): Round =>
-  (id, kg) =>
-    exerciseById(id)?.barbell ? roundToPlates(kg, bar, stock) : nearest(id, kg);
-
-const isNormal = (s: PlanSet) => s.kind === undefined || s.kind === "normal";
-const hasLoad = (s: PlanSet) => s.weight !== undefined && s.weight > 0;
-const baseRir = (s: PlanSet) => s.rir ?? 2;
-const countNormal = (e: PlanExercise) => e.sets.filter(isNormal).length;
-/** Cut RIR by `by`, but not below 1 (a set that already starts below that stays put). */
-const lowerRir = (base: number, by: number) => Math.max(Math.min(base, 1), base - by);
-/** One set fewer, but never under 2 (a single set stays single). */
-const trim = (n: number) => (n < 2 ? n : Math.max(2, n - 1));
-
-/** The same set at new reps and RIR: the load follows from the e1RM the template implies. */
-function reload(s: PlanSet, reps: number, rir: number, id: string, round: Round): PlanSet {
-  const unchanged = reps === s.reps && rir === baseRir(s);
-  const out: PlanSet = { ...s, reps, rir };
-  if (unchanged && s.rir === undefined) delete out.rir;
-  if (!unchanged && hasLoad(s)) out.weight = round(id, loadFor(e1rm(s.weight!, s.reps, 10 - baseRir(s)), reps, rir));
-  return out;
-}
-
 /**
- * Rebuild an exercise's normal sets as `made`, in the place of the template's normal sets;
- * warm-up, drop, failure and cool-down sets keep their positions.
+ * How many weeks the stepper may set for a block: blocks already passed are fixed, and the
+ * current one can't shrink under the week you are in.
  */
-function remake(e: PlanExercise, made: PlanSet[]): PlanExercise {
-  const total = countNormal(e);
-  const out: PlanSet[] = [];
-  let seen = 0;
-  for (const s of e.sets) {
-    if (!isNormal(s)) out.push(s);
-    else {
-      if (seen < made.length) out.push(made[seen]!);
-      if (++seen === total) out.push(...made.slice(seen));
-    }
-  }
-  return { ...e, sets: out };
-}
-
-/** Straight sets: the first `sets` normal sets, each changed. */
-const straight = (e: PlanExercise, sets: number, change: (s: PlanSet) => PlanSet) => remake(e, e.sets.filter(isNormal).slice(0, sets).map(change));
-
-function deload(e: PlanExercise, round: Round): PlanExercise {
-  const n = countNormal(e);
-  return straight(e, Math.max(1, Math.ceil(n / 2)), (s) => ({
-    ...s,
-    rir: Math.min(10, baseRir(s) + 2),
-    ...(hasLoad(s) && { weight: round(e.exerciseId, s.weight! * 0.9) }),
-  }));
-}
-
-/** Opener, second and PR attempt of a max day, as in the PR attempt plan: about 91%, 98% and 102% of the e1RM. */
-const LADDER = [
-  { pct: 0.91, rir: 2 },
-  { pct: 0.98, rir: 1 },
-  { pct: 1.02, rir: 0 },
-];
-
-function maxDay(e: PlanExercise, round: Round): PlanExercise {
-  const best = Math.max(0, ...e.sets.filter((s) => isNormal(s) && hasLoad(s)).map((s) => e1rm(s.weight!, s.reps, 10 - baseRir(s))));
-  return remake(e, LADDER.map(({ pct, rir }): PlanSet => ({ reps: 1, rir, ...(best > 0 && { weight: round(e.exerciseId, best * pct) }) })));
-}
-
-/** The test week's max-day lift: the first with a loaded normal set, else the first with any normal set. */
-function maxDayLift(session: PlanSession): number {
-  const loaded = session.exercises.findIndex((e) => e.sets.some((s) => isNormal(s) && hasLoad(s)));
-  return loaded >= 0 ? loaded : session.exercises.findIndex((e) => countNormal(e) > 0);
-}
-
-/** The session as it is trained in `week` (0-based) of a block of this kind; sets of other kinds are untouched. */
-export function prescribe(session: PlanSession, kind: BlockKind, week: number, round: Round = nearest): PlanSession {
-  if (kind === "accumulation" && week === 0) return session;
-  const testAt = kind === "test" ? maxDayLift(session) : -1;
-  const exercises = session.exercises.map((e, i): PlanExercise => {
-    const id = e.exerciseId;
-    const n = countNormal(e);
-    if (!n) return e;
-    switch (kind) {
-      case "accumulation":
-        return straight(e, n, (s) => reload(s, s.reps, lowerRir(baseRir(s), Math.floor(week / 2)), id, round));
-      case "intensification":
-        return straight(e, trim(n), (s) => reload(s, Math.min(s.reps, Math.max(2, s.reps - 2)), lowerRir(baseRir(s), week >= 1 ? 1 : 0), id, round));
-      case "realization":
-        return straight(e, trim(n), (s) => reload(s, Math.min(s.reps, 2), 1, id, round));
-      case "test":
-        return i === testAt ? maxDay(e, round) : deload(e, round);
-      case "deload":
-        return deload(e, round);
-    }
-  });
-  return { ...session, exercises };
-}
-
-/** The session to train next: the plan's template, or that template at the plan's current week of the cycle. */
-export function prescribedSession(plan: Plan, session: PlanSession, workouts: readonly Workout[], round?: Round): PlanSession {
-  const at = cyclePosition(plan, workouts);
-  return at ? prescribe(session, at.block.kind, at.week, round) : session;
+export function blockWeeksRange(at: CyclePosition | null, index: number, block: PlanBlock): { min: number; max: number } {
+  if (at && index < at.blockIndex) return { min: block.weeks, max: block.weeks };
+  return { min: at?.blockIndex === index ? Math.max(BLOCK_WEEKS_MIN, at.week + 1) : BLOCK_WEEKS_MIN, max: BLOCK_WEEKS_MAX };
 }

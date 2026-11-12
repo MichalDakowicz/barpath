@@ -1,5 +1,5 @@
-import { exerciseById, move, prescribe, previousLabels, removeExercise, removeSession, restFor, updateExercise, updateSession, weekAt, type PlanSession, type PlateStock } from "@barpath/core";
-import { useState } from "react";
+import { cycleWeeks, exerciseById, liftLookups, move, prescribe, previousLabels, removeExercise, removeSession, restFor, updateExercise, updateSession, weekAt, type PlanSession, type PlateStock } from "@barpath/core";
+import { useMemo, useState } from "react";
 import { Alert, StyleSheet, Text, TextInput, View } from "react-native";
 import { useRound } from "../lib/cycle";
 import { savePlan, usePlans } from "../lib/plans";
@@ -31,11 +31,15 @@ export function SessionEditor({ planId, sessionId, onAddExercise, onDone, bar, p
   const { colors } = useTheme();
   const sets = useSets();
   const round = useRound(bar, plates);
-  const [week, setWeek] = useState<number | null>(null);
+  const [picked, setWeek] = useState<number | null>(null);
+  const lookups = useMemo(() => liftLookups(sets), [sets]);
   const plan = usePlans().find((p) => p.id === planId);
   const session = plan?.sessions.find((x) => x.id === sessionId);
   if (!plan || !session) return null;
   const blocks = plan.blocks ?? [];
+  // A week that a shorter cycle no longer has goes back to the template.
+  const week = picked !== null && picked < cycleWeeks(blocks) ? picked : null;
+  if (picked !== null && week === null) setWeek(null);
   const at = week === null ? null : weekAt(blocks, week);
   const save = (next: PlanSession) => savePlan(updateSession(plan, session.id, () => next));
 
@@ -66,7 +70,7 @@ export function SessionEditor({ planId, sessionId, onAddExercise, onDone, bar, p
 
       {at ? (
         <>
-          <WeekPreview session={prescribe(session, at.block.kind, at.week, round)} />
+          <WeekPreview session={prescribe(session, at.block.kind, at.week, { round, ...lookups })} />
           <Body>Computed from the template. Switch to Template to edit.</Body>
         </>
       ) : session.exercises.length === 0 ? (

@@ -1,4 +1,4 @@
-import { BLOCK_LABEL, BLOCK_WEEKS_MAX, BLOCK_WEEKS_MIN, cycleWeeks, type CyclePosition, type PlanBlock } from "@barpath/core";
+import { BLOCK_LABEL, blockWeeksRange, cycleWeeks, type CyclePosition, type PlanBlock } from "@barpath/core";
 import { StyleSheet, Text, View } from "react-native";
 import { fonts } from "../theme/fonts";
 import { useTheme } from "../theme/useTheme";
@@ -17,15 +17,16 @@ export function CycleStrip({ blocks, at, onWeeks }: CycleStripProps) {
     <View>
       {blocks.map((b, i) => {
         const here = at?.blockIndex === i;
+        const range = blockWeeksRange(at, i, b);
         return (
           <View key={b.id} style={[s.row, i > 0 && { borderTopWidth: 1.5, borderColor: colors.line }]}>
             <View style={s.main}>
               <Text style={[s.name, { color: colors.fg }]}>{BLOCK_LABEL[b.kind]}</Text>
               {here && <Text style={[s.here, { color: colors.muted }]}>You are here · week {at.week + 1}</Text>}
             </View>
-            <IconButton icon="−" label={`Fewer weeks of ${BLOCK_LABEL[b.kind]}`} disabled={b.weeks <= BLOCK_WEEKS_MIN} onPress={() => onWeeks(b.id, b.weeks - 1)} />
+            <IconButton icon="−" label={`Fewer weeks of ${BLOCK_LABEL[b.kind]}`} disabled={b.weeks <= range.min} onPress={() => onWeeks(b.id, b.weeks - 1)} />
             <Text style={[s.weeks, { color: colors.fg }]}>{b.weeks === 1 ? "1 week" : `${b.weeks} weeks`}</Text>
-            <IconButton icon="+" label={`More weeks of ${BLOCK_LABEL[b.kind]}`} disabled={b.weeks >= BLOCK_WEEKS_MAX} onPress={() => onWeeks(b.id, b.weeks + 1)} />
+            <IconButton icon="+" label={`More weeks of ${BLOCK_LABEL[b.kind]}`} disabled={b.weeks >= range.max} onPress={() => onWeeks(b.id, b.weeks + 1)} />
           </View>
         );
       })}

@@ -83,7 +83,7 @@ export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(
         let q = db.from("workout").select("id, plan_id, session_id, name, started_at, ended_at").eq("plan_id", plan.id).not("ended_at", "is", null);
         if (plan.cycleStart) q = q.gte("started_at", plan.cycleStart);
         const done = (must(await q) as Parameters<typeof workoutFromRow>[0][]).map((r) => workoutFromRow({ ...r, exercises: [] }));
-        const at = cyclePosition(plan, done);
+        const at = cyclePosition(plan, done, new Date());
         return { ...plan, position: at && { block: BLOCK_LABEL[at.block.kind], block_week: at.week + 1, block_weeks: at.weeks, cycle_week: at.cycleWeek + 1, cycle_weeks: at.totalWeeks, cycle: at.cycle } };
       }
       case "search_exercises": {

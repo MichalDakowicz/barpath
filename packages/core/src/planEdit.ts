@@ -22,10 +22,8 @@ export function sessionName(plan: Plan): string {
 /** Add the default strength cycle; it starts now, so earlier workouts don't count toward it. */
 export const addStrengthCycle = (plan: Plan, newId: () => string, now: string): Plan => ({ ...plan, blocks: strengthCycle(newId), cycleStart: now });
 
-export function removeCycle(plan: Plan): Plan {
-  const { blocks: _b, cycleStart: _c, ...rest } = plan;
-  return rest;
-}
+/** Keeps the keys, empty, so the removal syncs instead of looking like a plan that never had a cycle. */
+export const removeCycle = (plan: Plan): Plan => ({ ...plan, blocks: [], cycleStart: undefined });
 
 /** Back to week 1 of the cycle. */
 export const restartCycle = (plan: Plan, now: string): Plan => ({ ...plan, cycleStart: now });

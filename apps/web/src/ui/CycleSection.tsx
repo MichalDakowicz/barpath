@@ -1,12 +1,11 @@
-import { addStrengthCycle, BLOCK_LABEL, BLOCK_WEEKS_MAX, BLOCK_WEEKS_MIN, cyclePosition, cycleWeeks, removeCycle, restartCycle, setPlanBlockWeeks, type Plan } from "@barpath/core";
+import { addStrengthCycle, BLOCK_LABEL, blockWeeksRange, cyclePosition, cycleWeeks, removeCycle, restartCycle, setPlanBlockWeeks, type Plan } from "@barpath/core";
 import { savePlan } from "../lib/plans";
-import { useWorkouts } from "../lib/workouts";
+import type { CycleWorkouts } from "../lib/workouts";
 
 /** The plan's strength cycle: add one, set each block's length, see where you are, start over or remove it. */
-export function CycleSection({ plan }: { plan: Plan }) {
-  const workouts = useWorkouts();
+export function CycleSection({ plan, cycle }: { plan: Plan; cycle: CycleWorkouts }) {
   const blocks = plan.blocks ?? [];
-  const at = cyclePosition(plan, workouts);
+  const at = cycle.workouts ? cyclePosition(plan, cycle.workouts) : null;
   const now = () => new Date().toISOString();
 
   function startOver() {
@@ -36,21 +35,27 @@ export function CycleSection({ plan }: { plan: Plan }) {
         </>
       ) : (
         <>
+          {cycle.error && (
+            <p className="alert" role="alert">
+              {cycle.error}
+            </p>
+          )}
           <ol className="cycle-strip">
             {blocks.map((b, i) => {
               const here = at?.blockIndex === i;
+              const range = blockWeeksRange(at, i, b);
               return (
                 <li key={b.id} className={`cycle-block kind-${b.kind}${here ? " here" : ""}`} aria-current={here ? "step" : undefined}>
                   <span className="label">{BLOCK_LABEL[b.kind]}</span>
                   <div className="cycle-weeks">
-                    <button type="button" className="icon-btn" aria-label={`Fewer weeks of ${BLOCK_LABEL[b.kind]}`} disabled={b.weeks <= BLOCK_WEEKS_MIN} onClick={() => savePlan(setPlanBlockWeeks(plan, b.id, b.weeks - 1))}>
+                    <button type="button" className="icon-btn" aria-label={`Fewer weeks of ${BLOCK_LABEL[b.kind]}`} disabled={b.weeks <= range.min} onClick={() => savePlan(setPlanBlockWeeks(plan, b.id, b.weeks - 1))}>
                       −
                     </button>
                     <strong>
                       {b.weeks}
                       <small> {b.weeks === 1 ? "week" : "weeks"}</small>
                     </strong>
-                    <button type="button" className="icon-btn" aria-label={`More weeks of ${BLOCK_LABEL[b.kind]}`} disabled={b.weeks >= BLOCK_WEEKS_MAX} onClick={() => savePlan(setPlanBlockWeeks(plan, b.id, b.weeks + 1))}>
+                    <button type="button" className="icon-btn" aria-label={`More weeks of ${BLOCK_LABEL[b.kind]}`} disabled={b.weeks >= range.max} onClick={() => savePlan(setPlanBlockWeeks(plan, b.id, b.weeks + 1))}>
                       +
                     </button>
                   </div>

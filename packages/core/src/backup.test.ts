@@ -23,6 +23,18 @@ describe("backup", () => {
     expect(r.ok && r.parts.plans).toEqual([plan]);
   });
 
+  it("checks blocks and the cycle start of imported plans", () => {
+    const base = { id: "p", name: "P", trainingDays: [1], active: true, sessions: [], updatedAt: "x" };
+    const blocks = [{ id: "a", kind: "deload", weeks: 2 }];
+    const read = (extra: object) => {
+      const r = parseBackup(JSON.stringify({ version: 2, plans: [{ ...base, ...extra }] }));
+      return r.ok ? r.parts.plans[0] : null;
+    };
+    expect(read({ blocks, cycleStart: "2026-11-02T00:00:00Z" })).toEqual({ ...base, blocks, cycleStart: "2026-11-02T00:00:00Z" });
+    expect(read({ blocks, cycleStart: "nope" })).toEqual({ ...base, blocks });
+    expect(read({ blocks: [{ id: "a", kind: "bogus", weeks: 2 }], cycleStart: "2026-11-02T00:00:00Z" })).toEqual(base);
+  });
+
   it("rejects files that aren't exports", () => {
     expect(parseBackup("nope")).toEqual({ ok: false, error: "That file isn't JSON." });
     expect(parseBackup('{"sets": []}').ok).toBe(false);

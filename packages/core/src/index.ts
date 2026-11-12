@@ -10,6 +10,7 @@ export * from "./progress";
 export * from "./plan";
 export * from "./planEdit";
 export * from "./blocks";
+export * from "./prescribe";
 export * from "./workout";
 export * from "./setKind";
 export * from "./rest";

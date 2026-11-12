@@ -1,7 +1,8 @@
-import { addExercise, EXERCISES, move, previousLabels, removeExercise, removeSession, updateExercise, updateSession, type Plan, type PlanSession } from "@barpath/core";
+import { addExercise, cycleWeeks, EXERCISES, move, previousLabels, removeExercise, removeSession, updateExercise, updateSession, type Plan, type PlanSession } from "@barpath/core";
 import { useState } from "react";
 import { savePlan } from "../lib/plans";
 import { useSets } from "../lib/store";
+import { useCycleWorkouts } from "../lib/workouts";
 import { ExerciseTable } from "../ui/ExerciseTable";
 import { LiftSearch } from "../ui/LiftSearch";
 import { WeekPicker } from "../ui/WeekPicker";
@@ -9,8 +10,12 @@ import { WeekPicker } from "../ui/WeekPicker";
 /** `#/plans/<id>/<session>`: one session's exercises and their planned sets. */
 export function SessionPage({ plan, session }: { plan: Plan; session: PlanSession }) {
   const [picking, setPicking] = useState(false);
-  const [week, setWeek] = useState<number | null>(null);
+  const [picked, setWeek] = useState<number | null>(null);
   const sets = useSets();
+  const cycle = useCycleWorkouts(plan);
+  // A week that a shorter cycle no longer has goes back to the template.
+  const week = picked !== null && picked < cycleWeeks(plan.blocks ?? []) ? picked : null;
+  if (picked !== null && week === null) setWeek(null);
   const save = (next: PlanSession) => savePlan(updateSession(plan, session.id, () => next));
 
   function remove() {
@@ -46,7 +51,7 @@ export function SessionPage({ plan, session }: { plan: Plan; session: PlanSessio
         </div>
       </header>
 
-      {plan.blocks?.length ? <WeekPicker plan={plan} session={session} week={week} onPick={setWeek} /> : null}
+      {plan.blocks?.length ? <WeekPicker plan={plan} session={session} cycle={cycle} week={week} onPick={setWeek} /> : null}
 
       {week === null && (
         <section className="section" aria-labelledby="exercises">

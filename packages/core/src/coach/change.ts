@@ -1,6 +1,6 @@
 import type { PlanSession, PlanSet } from "../plan";
 import { SET_KINDS } from "../setKind";
-import { BLOCK_WEEKS_MAX, BLOCK_WEEKS_MIN, isBlockKind, type PlanBlock } from "../blocks";
+import { parseBlocks, type PlanBlock } from "../blocks";
 
 const KINDS: string[] = SET_KINDS.map((k) => k.kind);
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
@@ -9,7 +9,6 @@ const optNum = (v: unknown, min: number, max: number) => v === undefined || (typ
 export const MAX_SESSIONS = 14;
 export const MAX_EXERCISES = 20;
 export const MAX_SETS = 20;
-const MAX_BLOCKS = 12;
 
 /**
  * Checks plan sessions the coach proposed and returns them cleaned (unknown fields dropped), or
@@ -57,14 +56,6 @@ export interface NewPlanDraft {
   sessions: PlanSession[];
   /** Empty for changes proposed before blocks existed, and for size plans. */
   blocks: PlanBlock[];
-}
-
-/** The blocks of a proposed plan; anything malformed means no blocks rather than a rejected plan. */
-function parseBlocks(input: unknown): PlanBlock[] {
-  if (!Array.isArray(input) || input.length > MAX_BLOCKS) return [];
-  const ok = input.every((b) => isObj(b) && typeof b.id === "string" && !!b.id && isBlockKind(b.kind) && Number.isInteger(b.weeks) && (b.weeks as number) >= BLOCK_WEEKS_MIN && (b.weeks as number) <= BLOCK_WEEKS_MAX);
-  if (!ok || new Set(input.map((b) => b.id)).size !== input.length) return [];
-  return input.map((b) => ({ id: b.id, kind: b.kind, weeks: b.weeks }));
 }
 
 export function newPlanOf(after: unknown): NewPlanDraft | null {

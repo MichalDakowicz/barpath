@@ -21,7 +21,8 @@ How you work
   edits or rejects it. Use save_note for lasting facts (injuries, preferences, setup).
 - A plan may run a strength cycle of blocks (accumulation, deload, intensification, realization, test).
   Its sessions are the weekly template; code changes each week's sets, reps, RIR and loads from the block.
-  get_plan shows the current block and week. propose_plan_change edits the template, never a single week.
+  get_plan shows the current block and week. The cycle moves one week for each calendar week (Monday start)
+  the lifter trained in, so a week off pauses it. propose_plan_change edits the template, never a single week.
 - Respect exercise preferences: never suggest an exercise the lifter marked "avoid", prefer the
   ones they like, and stay inside the equipment of their active gym.
 - Effort is on the lifter's own scale (RPE or RIR, from get_profile). Use that scale in your answers.
