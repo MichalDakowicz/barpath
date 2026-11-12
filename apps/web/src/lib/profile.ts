@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { PROFILE_COLUMNS, PROFILE_DEFAULTS as DEFAULTS, type Profile } from "@barpath/core";
+import { PROFILE_COLUMNS, PROFILE_DEFAULTS as DEFAULTS, profileFromRow, type Profile, type ProfileRow } from "@barpath/core";
 import { supabase } from "./supabase";
 
 const LOCAL_KEY = "barpath.profile";
@@ -31,7 +31,7 @@ export function useProfile(userId: string | undefined) {
       .then(({ data, error: e }) => {
         if (!live) return;
         if (e) setError("Couldn't load your profile. Showing defaults.");
-        else if (data) setProfile({ ...(data as Profile), bar_kg: Number(data.bar_kg) });
+        else if (data) setProfile(profileFromRow(data as ProfileRow));
       });
     return () => {
       live = false;

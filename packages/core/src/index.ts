@@ -30,3 +30,5 @@ export * from "./llmClient";
 export * from "./coach";
 export * from "./progression";
 export * from "./hints";
+export * from "./onboarding";
+export * from "./maxDraft";

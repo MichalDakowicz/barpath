@@ -2,6 +2,7 @@ import type { Gym } from "../gym";
 import type { Goal } from "../profile";
 import { plateMath, STANDARD_PLATES } from "../plates";
 import { loadFor } from "../e1rm";
+import { exerciseById } from "../exercises";
 import type { Plan, PlanExercise, PlanSession, PlanSet } from "../plan";
 import { BLOCK_LABEL, strengthCycle, type PlanBlock } from "../blocks";
 
@@ -39,6 +40,26 @@ const SLOTS = {
 
 type Slot = keyof typeof SLOTS;
 
+const SLOT_WORDS: Record<Slot, string> = {
+  squat: "squat",
+  hpush: "horizontal push",
+  hinge: "hinge",
+  vpush: "vertical push",
+  hpull: "horizontal pull",
+  vpull: "vertical pull",
+  quads: "quads",
+  hams: "hamstrings",
+  chest: "chest",
+  back: "back",
+  delts: "shoulders",
+  triceps: "triceps",
+  biceps: "biceps",
+  calves: "calves",
+  core: "core",
+};
+
+const nameOf = (id: string) => exerciseById(id)?.name ?? id.replace(/[_-]+/g, " ");
+
 /** Loaded with plates: their weights round to what the gym can build. */
 const BARBELL = new Set(Object.values(SLOTS).flat().filter((ch) => ch.needs.includes("barbell")).map((ch) => ch.id));
 
@@ -69,6 +90,16 @@ const SPLITS: Record<number, { days: Day[]; weekdays: number[] }> = {
   5: { days: [UPPER_A, LOWER_A, PUSH, PULL, LEGS], weekdays: [1, 2, 4, 5, 6] },
   6: { days: [PUSH, PULL, LEGS, { ...PUSH, name: "Push 2" }, { ...PULL, name: "Pull 2" }, { ...LEGS, name: "Legs 2" }], weekdays: [1, 2, 3, 4, 5, 6] },
 };
+
+/** Whether an exercise id is one of the main lifts that get loads from an e1RM. */
+export const isMainLift = (id: string) => MAIN.some((m) => SLOTS[m].some((ch) => ch.id === id));
+
+const BODYWEIGHT = new Set(["pullup", "chin-up", "pushups"]);
+
+/** A main lift that is loaded with weight; bodyweight ones have no e1RM to calibrate. */
+export const isLoadedMainLift = (id: string) => isMainLift(id) && !BODYWEIGHT.has(id);
+
+const SESSION_CAP: Record<number, number> = { 45: 4, 60: 5, 90: 6 };
 
 export const MIN_DAYS = 2;
 export const MAX_DAYS = 6;
@@ -103,6 +134,10 @@ export interface GenerateInput {
   avoid: ReadonlySet<string>;
   /** Exercise ids the lifter likes: chosen first when a slot has several. */
   liked?: ReadonlySet<string>;
+  /** Longest session the lifter wants; caps the exercises per session. Omitted: no cap. */
+  sessionMinutes?: number;
+  /** Strength priority lifts: kept when a session is trimmed to fit the time. */
+  priority?: readonly string[];
   newId: () => string;
   name?: string;
 }
@@ -154,6 +189,7 @@ export function generatePlan(input: GenerateInput): GeneratedPlan | { error: str
   const sets = (n: number, reps: number, rir: number, weight?: number): PlanSet[] =>
     Array.from({ length: n }, () => ({ reps, rir, ...(weight !== undefined && { weight }) }));
 
+  let trimmed = false;
   const sessions = split.days.map((day): PlanSession => {
     const used = new Set<string>();
     const exercises: PlanExercise[] = [];
@@ -166,12 +202,21 @@ export function generatePlan(input: GenerateInput): GeneratedPlan | { error: str
       const [n, reps, rir] = !main ? [scheme.accSets, scheme.accReps, scheme.accRir] : first ? [scheme.mainSets, scheme.mainReps, scheme.mainRir] : [scheme.secondSets, scheme.secondReps, scheme.mainRir];
       exercises.push({ exerciseId: ch.id, sets: sets(n, reps, rir, main ? loadOf(ch.id, reps, rir) : undefined) });
     });
+    const cap = SESSION_CAP[input.sessionMinutes ?? 0];
+    while (cap !== undefined && exercises.length > cap) {
+      let drop = exercises.length - 1;
+      while (drop > 0 && input.priority?.includes(exercises[drop]!.exerciseId)) drop--;
+      if (drop === 0) break;
+      exercises.splice(drop, 1);
+      trimmed = true;
+    }
     return { id: input.newId(), name: day.name, exercises };
   });
 
-  if (missing.size) notes.push(`The gym has nothing for: ${[...missing].join(", ")}. Those slots are left out.`);
-  const unloaded = new Set(sessions.flatMap((s) => s.exercises.map((e) => e.exerciseId)).filter((id) => MAIN.some((m) => SLOTS[m].some((ch) => ch.id === id)) && !input.e1rms[id]));
-  if (unloaded.size) notes.push(`No e1RM yet for ${[...unloaded].join(", ")}: weights are blank and fill in from what you lift first.`);
+  if (missing.size) notes.push(`The gym has nothing for: ${[...missing].map((m) => SLOT_WORDS[m]).join(", ")}. Those slots are left out.`);
+  const unloaded = new Set(sessions.flatMap((s) => s.exercises.map((e) => e.exerciseId)).filter((id) => isLoadedMainLift(id) && !input.e1rms[id]));
+  if (unloaded.size) notes.push(`No e1RM yet for ${[...unloaded].map(nameOf).join(", ")}: weights are blank and fill in from what you lift first.`);
+  if (trimmed) notes.push(`Sessions are trimmed to fit about ${input.sessionMinutes} minutes: the last accessories are left out.`);
   notes.push(`Loads start at about RIR ${scheme.mainRir} (two reps in reserve) from your e1RMs and are rounded to your plates.`);
 
   const blocks = input.goal === "hypertrophy" ? [] : strengthCycle(input.newId);

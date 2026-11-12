@@ -182,7 +182,8 @@ and tests pass.
   Functions: `pnpm deploy:functions` bundles core and restarts the runtime (it keeps old code otherwise).
   Done since: coach chats like a person (bubbles, interrupt, reply-to) on web and phone, one controller in core.
   Done since: strength blocks (plan `blocks` + `cycle_start`, per-week prescriptions in core, cycle strip and week picker on web and phone).
-  Next: onboarding, post-workout feedback.
+  Done since: phone onboarding (scripted chat, first plan by code, calibration week note).
+  Next: post-workout feedback.
 
 ## When unsure
 

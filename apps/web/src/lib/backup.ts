@@ -1,6 +1,8 @@
 import {
+  BACKUP_PROFILE_FIELDS,
   buildBackup,
   exerciseById,
+  importableProfile,
   NOTE_COLUMNS,
   noteFromRow,
   noteToRow,
@@ -44,8 +46,7 @@ async function serverOnly(signedIn: boolean) {
 
 export async function exportJson(profile: Profile, signedIn: boolean) {
   const { workouts, notes } = await serverOnly(signedIn);
-  const { display_name, goal, tone, bar_kg, effort_scale, plates } = profile;
-  const backup = buildBackup({ profile: { display_name, goal, tone, bar_kg, effort_scale, plates }, sets: getSets(), plans: getPlans(), workouts, gyms: getGyms(), prefs: getPrefs(), notes });
+  const backup = buildBackup({ profile: Object.fromEntries(BACKUP_PROFILE_FIELDS.map((k) => [k, profile[k]])), sets: getSets(), plans: getPlans(), workouts, gyms: getGyms(), prefs: getPrefs(), notes });
   download(`barpath-${stamp()}.json`, "application/json", JSON.stringify(backup, null, 2));
 }
 
@@ -98,8 +99,8 @@ export async function importParts(parts: BackupParts, signedIn: boolean, onProfi
       if (!error) notes = parts.notes.length;
     }
   }
-  const { goal, tone, effort_scale } = parts.profile;
-  if (goal || tone || effort_scale) onProfile({ ...(goal ? { goal } : {}), ...(tone ? { tone } : {}), ...(effort_scale ? { effort_scale } : {}) });
+  const settings = importableProfile(parts.profile);
+  if (Object.keys(settings).length) onProfile(settings);
   return { sets, unknown: parts.sets.length - known.length, plans: plans.length, gyms: gyms.length, prefs: prefs.length, workouts, notes };
 }
 

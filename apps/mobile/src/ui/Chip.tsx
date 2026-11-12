@@ -3,11 +3,12 @@ import { fonts } from "../theme/fonts";
 import { useTheme } from "../theme/useTheme";
 
 /** Pill toggle for picking one of a few items (the lift on Records). */
-export function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+export function Chip({ label, on, onPress, accessibilityLabel }: { label: string; on: boolean; onPress: () => void; accessibilityLabel?: string }) {
   const { colors } = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ selected: on }}
       onPress={onPress}
       style={[s.chip, { borderColor: colors.edge, backgroundColor: on ? colors.fg : colors.surface }]}

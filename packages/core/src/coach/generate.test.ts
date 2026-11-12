@@ -66,7 +66,8 @@ describe("generatePlan", () => {
     expect(ids).not.toContain("squat");
     expect(ids).not.toContain("bench");
     expect(ids).toContain("pushups");
-    expect(p.notes.join(" ")).toMatch(/nothing for/);
+    expect(p.notes.join(" ")).toMatch(/nothing for: .*horizontal pull/);
+    expect(p.notes.join(" ")).not.toMatch(/hpull|vpush/);
   });
 
   it("never repeats an exercise inside one session", () => {
@@ -79,7 +80,9 @@ describe("generatePlan", () => {
   it("notes lifts without an e1RM and names the plan by goal", () => {
     const p = ok(generatePlan(base({ e1rms: {}, goal: "hypertrophy", daysPerWeek: 3 })));
     expect(p.name).toBe("Size 3 days");
-    expect(p.notes.join(" ")).toMatch(/No e1RM yet/);
+    const note = p.notes.find((n) => n.startsWith("No e1RM yet")) ?? "";
+    expect(note).toMatch(/Back squat/);
+    expect(note).not.toMatch(/pullup|Pull-up|_/);
     expect(toPlan(p, "id", "t")).toMatchObject({ id: "id", active: false, name: "Size 3 days" });
   });
 });
@@ -97,5 +100,33 @@ describe("generatePlan strength cycle", () => {
     expect(size.blocks).toEqual([]);
     expect(size.notes.join(" ")).not.toMatch(/cycle/);
     expect(toPlan(size, "id", "t")).not.toHaveProperty("blocks");
+  });
+});
+
+describe("generatePlan session length", () => {
+  const counts = (m: number | undefined) => ok(generatePlan(base({ daysPerWeek: 5, sessionMinutes: m }))).sessions.map((s) => s.exercises.length);
+
+  it("caps exercises per session at 4, 5 and 6 for 45, 60 and 90 minutes, and not at 120", () => {
+    expect(Math.max(...counts(45))).toBe(4);
+    expect(Math.max(...counts(60))).toBe(5);
+    expect(Math.max(...counts(90))).toBe(6);
+    expect(counts(120)).toEqual(counts(undefined));
+  });
+
+  it("trims accessories from the end and keeps the main lift", () => {
+    const full = ok(generatePlan(base({ daysPerWeek: 3 })));
+    const short = ok(generatePlan(base({ daysPerWeek: 3, sessionMinutes: 45 })));
+    short.sessions.forEach((s, i) => {
+      const ids = full.sessions[i]!.exercises.map((e) => e.exerciseId);
+      expect(s.exercises.map((e) => e.exerciseId)).toEqual(ids.slice(0, 4));
+    });
+    expect(short.notes.join(" ")).toMatch(/trimmed to fit about 45 minutes/);
+    expect(full.notes.join(" ")).not.toMatch(/trimmed/);
+  });
+
+  it("keeps priority lifts when trimming", () => {
+    const p = ok(generatePlan(base({ daysPerWeek: 3, sessionMinutes: 45, goal: "strength", avoid: new Set(["romanian_deadlift"]), priority: ["lying_leg_curls"] })));
+    expect(exerciseIdsIn(p.sessions)).toContain("lying_leg_curls");
+    expect(p.sessions.every((s) => s.exercises.length <= 4)).toBe(true);
   });
 });

@@ -4,7 +4,7 @@ import type { Gym } from "./gym";
 import type { ExerciseNote } from "./notes";
 import type { Plan, Workout } from "./plan";
 import type { ExercisePref } from "./prefs";
-import type { Profile } from "./profile";
+import { EXPERIENCE_OPTIONS, SEX_OPTIONS, SESSION_MINUTES, type Profile } from "./profile";
 import type { StoredSet } from "./sync";
 
 // Full export and import. Everything the user owns, as JSON; never LLM keys (those can't be
@@ -56,6 +56,28 @@ function cleanPlan(p: Record<string, unknown>): Plan {
   const parsed = parseBlocks(blocks);
   const start = typeof cycleStart === "string" && !Number.isNaN(Date.parse(cycleStart)) ? cycleStart : undefined;
   return { ...rest, ...(parsed.length ? { blocks: parsed, ...(start ? { cycleStart: start } : {}) } : {}) } as unknown as Plan;
+}
+
+/** The profile fields an export carries (not the onboarding stamp: an import never marks setup as done). */
+export const BACKUP_PROFILE_FIELDS = ["display_name", "goal", "tone", "bar_kg", "effort_scale", "plates", "experience", "bodyweight_kg", "height_cm", "sex", "birth_year", "days_per_week", "session_minutes", "priority_lifts"] as const;
+
+const inRange = (v: unknown, min: number, max: number): v is number => typeof v === "number" && v >= min && v <= max;
+
+/** The settings from an export's profile that are valid to apply; files from before onboarding lack the newer ones. */
+export function importableProfile(p: Partial<Profile>): Partial<Profile> {
+  const out: Partial<Profile> = {};
+  if (p.goal === "strength" || p.goal === "hypertrophy" || p.goal === "hybrid") out.goal = p.goal;
+  if (p.tone === "buddy" || p.tone === "professional") out.tone = p.tone;
+  if (p.effort_scale === "rpe" || p.effort_scale === "rir") out.effort_scale = p.effort_scale;
+  if (p.experience && EXPERIENCE_OPTIONS.some((o) => o.value === p.experience)) out.experience = p.experience;
+  if (p.sex && SEX_OPTIONS.some((o) => o.value === p.sex)) out.sex = p.sex;
+  if (inRange(p.bodyweight_kg, 20, 400)) out.bodyweight_kg = p.bodyweight_kg;
+  if (inRange(p.height_cm, 100, 250)) out.height_cm = p.height_cm;
+  if (inRange(p.birth_year, 1900, 2100) && Number.isInteger(p.birth_year)) out.birth_year = p.birth_year;
+  if (inRange(p.days_per_week, 2, 6) && Number.isInteger(p.days_per_week)) out.days_per_week = p.days_per_week;
+  if (SESSION_MINUTES.some((m) => m === p.session_minutes)) out.session_minutes = p.session_minutes!;
+  if (Array.isArray(p.priority_lifts) && p.priority_lifts.every((x) => typeof x === "string")) out.priority_lifts = p.priority_lifts;
+  return out;
 }
 
 export type ParsedBackup = { ok: true; parts: BackupParts; skipped: number } | { ok: false; error: string };
