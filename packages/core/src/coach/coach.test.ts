@@ -58,6 +58,13 @@ describe("coachSystemPrompt", () => {
     expect(coachSystemPrompt("professional")).toMatch(/No hype/);
     expect(coachSystemPrompt("buddy")).toContain(`v${COACH_PROMPT_VERSION}`);
   });
+  it("teaches bubbles, interruptions and replies", () => {
+    const p = coachSystemPrompt("buddy");
+    expect(COACH_PROMPT_VERSION).toBe(5);
+    expect(p).toContain("only ||| between bubbles");
+    expect(p).toContain("[interrupted by the lifter]");
+    expect(p).toContain("(replying to your earlier message");
+  });
   it("tells the model to use tools for numbers", () => expect(coachSystemPrompt("buddy")).toMatch(/calc_load/));
 });
 

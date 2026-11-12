@@ -81,3 +81,16 @@ test("a tool that returns a question ends the turn with it, so the lifter can ta
   assert.equal(requests, 1);
   assert.deepEqual(events.at(-1), { type: "done", text: "How many days?", ask });
 });
+
+test("text before a tool call becomes its own bubble and is kept in the saved text", async () => {
+  const withText = sse(
+    { choices: [{ delta: { content: "Let me look." }, finish_reason: null }] },
+    { choices: [{ delta: { tool_calls: [{ index: 0, id: "c1", function: { name: "calc_e1rm", arguments: "{}" } }] }, finish_reason: "tool_calls" }] },
+  );
+  const replies = [withText, text("About 117 kg.")];
+  const fetchImpl = (async () => replies.shift()!) as typeof fetch;
+  const events = await collect(runCoach(provider, { ...base, runTool: async () => ({}) }, fetchImpl));
+  const streamed = events.flatMap((e) => (e.type === "text" ? [e.delta] : [])).join("");
+  assert.equal(streamed, "Let me look.\n|||\nAbout 117 kg.");
+  assert.equal((events.at(-1) as { text: string }).text, "Let me look.\n|||\nAbout 117 kg.");
+});

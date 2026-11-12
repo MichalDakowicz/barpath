@@ -8,6 +8,8 @@ export interface ChatMessage {
   at: string;
   /** A question with tappable answers; `content` is the question. */
   options?: string[];
+  /** The message this one quotes (the lifter's reply-to, or the coach answering a quoted message). */
+  replyTo?: string;
 }
 
 /** What the coach streams back while it works. */
@@ -54,6 +56,11 @@ export function coachErrorMessage(code: string | number | undefined): string {
     case "not_configured":
     case 503:
       return "The coach isn't set up on the server yet.";
+    case "server_error":
+    case 500:
+      return "The coach hit a problem on our side. Try again in a moment.";
+    case "cannot_use_key":
+      return "The coach couldn't use your saved key. Check it on Profile → Coach.";
     case "bad_message":
       return "That message is empty or too long (up to 2000 characters).";
     default:
@@ -63,7 +70,7 @@ export function coachErrorMessage(code: string | number | undefined): string {
 
 /** The message for an error event: the function's own code when it sent one, else what the provider's status says. */
 export function coachEventMessage(e: Extract<CoachEvent, { type: "error" }>): string {
-  const codes = ["no_key", "rate_limited", "not_signed_in", "not_configured", "bad_message"];
+  const codes = ["no_key", "rate_limited", "not_signed_in", "not_configured", "bad_message", "server_error", "cannot_use_key"];
   if (e.detail && codes.includes(e.detail)) return coachErrorMessage(e.detail);
   if (e.status === 0) return "Couldn't reach the coach. Check your connection and try again.";
   if (e.status === 503 || e.status === 429 || e.status === 529) return "The AI provider is busy right now. Try again in a moment.";
@@ -98,7 +105,7 @@ function tryParse(text: string): unknown {
   }
 }
 
-type Row = { id: string; role: "user" | "assistant"; content: string; created_at: string; ask: { options?: unknown } | null };
+type Row = { id: string; role: "user" | "assistant"; content: string; created_at: string; ask: { options?: unknown } | null; reply_to: string | null };
 const optionsOf = (ask: Row["ask"]): { options?: string[] } => (Array.isArray(ask?.options) && ask.options.every((o) => typeof o === "string") ? { options: ask.options as string[] } : {});
 
 type ChangeRow = { id: string; kind: "plan" | "profile"; status: ChangeStatus; summary: string; plan_id: string | null; before: unknown; after: unknown; created_at: string };
@@ -113,8 +120,17 @@ export function createCoachClient(backend: CoachBackend | null) {
   const db = backend;
 
   return {
-    /** Sends one message and reports events as they stream in. Resolves when the turn ends. */
-    async send(message: string, onEvent: (e: CoachEvent) => void, opts: { provider?: string; signal?: AbortSignal } = {}): Promise<void> {
+    /**
+     * Sends one message and reports events as they stream in. Resolves when the turn ends. Aborting
+     * `signal` ends it quietly. `replyTo` quotes an earlier message; `partial` is the coach text the
+     * lifter saw before they cut it off, so the server can save exactly that. `onAccepted` fires once the
+     * server has taken the message (it saves it before it starts the reply).
+     */
+    async send(
+      message: string,
+      onEvent: (e: CoachEvent) => void,
+      opts: { provider?: string; signal?: AbortSignal; replyTo?: string; partial?: string; onAccepted?: () => void } = {},
+    ): Promise<void> {
       if (!db) return onEvent({ type: "error", status: 401 });
       const token = await db.accessToken();
       if (!token) return onEvent({ type: "error", status: 401 });
@@ -123,11 +139,11 @@ export function createCoachClient(backend: CoachBackend | null) {
         res = await db.fetch(`${db.url}/functions/v1/coach`, {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, apikey: db.anonKey },
-          body: JSON.stringify({ message, provider: opts.provider }),
+          body: JSON.stringify({ message, provider: opts.provider, replyTo: opts.replyTo, partial: opts.partial }),
           signal: opts.signal,
         });
       } catch {
-        return onEvent({ type: "error", status: 0 });
+        return opts.signal?.aborted ? undefined : onEvent({ type: "error", status: 0 });
       }
       if (!res.ok || !res.body) {
         let code: string | undefined;
@@ -138,21 +154,22 @@ export function createCoachClient(backend: CoachBackend | null) {
         }
         return onEvent({ type: "error", status: res.status, detail: code });
       }
+      opts.onAccepted?.();
       try {
         for await (const ev of sseEvents(res.body as unknown as AsyncIterable<Uint8Array>)) {
           if (ev && typeof ev === "object") onEvent(ev as CoachEvent);
         }
       } catch {
-        onEvent({ type: "error", status: 0 });
+        if (!opts.signal?.aborted) onEvent({ type: "error", status: 0 });
       }
     },
 
     /** The saved chat, oldest first. */
     async history(limit = 60): Promise<ChatMessage[]> {
       if (!db) return [];
-      const { data, error } = await db.from("chat_message").select("id, role, content, created_at, ask").order("created_at", { ascending: false }).limit(limit);
+      const { data, error } = await db.from("chat_message").select("id, role, content, created_at, ask, reply_to").order("created_at", { ascending: false }).limit(limit);
       if (error) throw new Error("history");
-      return (data as Row[]).reverse().map((r) => ({ id: r.id, role: r.role, content: r.content, at: r.created_at, ...optionsOf(r.ask) }));
+      return (data as Row[]).reverse().map((r) => ({ id: r.id, role: r.role, content: r.content, at: r.created_at, ...optionsOf(r.ask), ...(r.reply_to ? { replyTo: r.reply_to } : {}) }));
     },
 
     async clear(): Promise<void> {
