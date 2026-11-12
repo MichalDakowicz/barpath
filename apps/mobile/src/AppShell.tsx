@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { BackHandler, View } from "react-native";
 import { useProfile } from "./hooks/useProfile";
 import { useGyms } from "./lib/gyms";
+import { endSessionChat } from "./lib/useCoachChat";
 import { activeWorkout, useWorkouts } from "./lib/workouts";
 import { Coach } from "./screens/Coach";
 import { GymScreen } from "./screens/GymScreen";
@@ -44,6 +45,9 @@ export function AppShell({ user }: { user: User }) {
   const live = withGym(profile, activeGym(useGyms()));
   const [gymId, setGymId] = useState<string | null>(null);
   const workout = activeWorkout(useWorkouts());
+
+  // The coach chat lives as long as this signed-in session, not the Coach screen.
+  useEffect(() => endSessionChat, []);
 
   useEffect(() => {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {

@@ -6,14 +6,30 @@ import { BubbleBox } from "./ChatBubble";
 const DOTS = [0, 1, 2];
 const STEP_MS = 160;
 
-function useReduceMotion() {
-  const [reduce, setReduce] = useState(false);
+// Asked once for the whole app; the dots stay still until the answer is in.
+let reduced: boolean | null = null;
+const listeners = new Set<(v: boolean) => void>();
+function setReduced(v: boolean) {
+  reduced = v;
+  listeners.forEach((f) => f(v));
+}
+let watching = false;
+function watchReduceMotion() {
+  if (watching) return;
+  watching = true;
+  void AccessibilityInfo.isReduceMotionEnabled().then(setReduced);
+  AccessibilityInfo.addEventListener("reduceMotionChanged", setReduced);
+}
+
+function useReduceMotion(): boolean | null {
+  const [value, setValue] = useState(reduced);
   useEffect(() => {
-    void AccessibilityInfo.isReduceMotionEnabled().then(setReduce);
-    const sub = AccessibilityInfo.addEventListener("reduceMotionChanged", setReduce);
-    return () => sub.remove();
+    watchReduceMotion();
+    listeners.add(setValue);
+    setValue(reduced);
+    return () => void listeners.delete(setValue);
   }, []);
-  return reduce;
+  return value;
 }
 
 /** The coach is typing: three dots that rise in turn, or sit still when the phone asks for less motion. */
@@ -23,7 +39,7 @@ export function TypingDots() {
   const phase = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    if (reduce) return;
+    if (reduce !== false) return;
     const loop = Animated.loop(Animated.timing(phase, { toValue: 1, duration: STEP_MS * 6, useNativeDriver: true }));
     loop.start();
     return () => {
@@ -37,7 +53,7 @@ export function TypingDots() {
       <View accessible accessibilityLabel="Coach is typing" accessibilityLiveRegion="polite" style={s.row}>
         {DOTS.map((i) => {
           const at = i / 6;
-          const dot = reduce
+          const dot = reduce !== false
             ? { opacity: 0.6 }
             : {
                 opacity: phase.interpolate({ inputRange: [0, at, at + 0.17, at + 0.34, 1], outputRange: [0.35, 0.35, 1, 0.35, 0.35], extrapolate: "clamp" }),

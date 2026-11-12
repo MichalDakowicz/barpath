@@ -27,6 +27,7 @@ export function ChatBubble({ message, quote, onReply, onRetry }: Props) {
     <View style={[s.wrap, message.role === "user" ? s.user : s.assistant]}>
       <Pressable
         onLongPress={onReply}
+        accessibilityHint={onReply ? "Long-press to reply" : undefined}
         accessibilityActions={onReply ? [{ name: "reply", label: "Reply" }] : undefined}
         onAccessibilityAction={(e) => e.nativeEvent.actionName === "reply" && onReply?.()}
       >

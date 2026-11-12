@@ -1,6 +1,7 @@
-import { brights, ink, radius, type ChatItem } from "@barpath/core";
+import { brights, ink, radius, snippet, type ChatItem } from "@barpath/core";
 import { useRef } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance, type TextInputInstance } from "react-native";
+import { useAnnounce } from "../lib/useAnnounce";
 import { useCoachChat } from "../lib/useCoachChat";
 import { useKeyboardHeight } from "../lib/useKeyboardHeight";
 import { fonts } from "../theme/fonts";
@@ -29,13 +30,18 @@ const TOOL_LABEL: Record<string, string> = {
 export function Coach() {
   const { colors } = useTheme();
   const chat = useCoachChat();
-  const { messages, bubbles, queued, replying } = chat;
+  const { items: messages, bubbles, pending: queued, replying } = chat;
   const list = useRef<ScrollViewInstance>(null);
   const input = useRef<TextInputInstance>(null);
   const keyboard = useKeyboardHeight();
+  const atBottom = useRef(true);
+
+  useAnnounce(chat.said);
+  useAnnounce(chat.error);
+  useAnnounce(replying ? `Replying to: ${snippet(replying.content)}` : null);
 
   const reply = (m: ChatItem) => {
-    chat.setReplying(m);
+    chat.chat.startReply(m);
     input.current?.focus();
   };
   const quoteOf = (replyTo?: string) => (replyTo ? messages.find((m) => m.id === replyTo)?.content : undefined);
@@ -43,14 +49,23 @@ export function Coach() {
 
   return (
     <View style={[s.root, { paddingBottom: keyboard }]}>
-      <ScrollView ref={list} keyboardShouldPersistTaps="handled" contentContainerStyle={s.content} onContentSizeChange={() => list.current?.scrollToEnd({ animated: true })}>
+      <ScrollView
+        ref={list}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={s.content}
+        scrollEventThrottle={64}
+        onScroll={(e) => {
+          const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+          atBottom.current = contentOffset.y + layoutMeasurement.height >= contentSize.height - 40;
+        }}
+        // The keyboard or the reply chip shrinks the list: stay at the bottom if the lifter was there.
+        onLayout={() => atBottom.current && list.current?.scrollToEnd({ animated: false })}
+        onContentSizeChange={() => list.current?.scrollToEnd({ animated: true })}
+      >
         <View style={s.head}>
           <Eyebrow items={["Coach"]} />
           <Title>Ask your coach</Title>
         </View>
-        <Text accessibilityLiveRegion="polite" style={s.said}>
-          {chat.said}
-        </Text>
         {messages.length === 0 && !chat.busy && (
           <Label>Ask about your next session, a load for today, or how to move your bench. The coach reads your history, records and plan, and never changes a plan without your OK.</Label>
         )}
@@ -58,7 +73,7 @@ export function Coach() {
           m.options && i === messages.length - 1 && !chat.busy ? (
             <CoachQuestion key={m.id} question={m.content} options={m.options} onPick={chat.submit} />
           ) : (
-            <ChatBubble key={m.id} message={m} quote={quoteOf(m.replyTo)} onReply={m.id.startsWith("local-") ? undefined : () => reply(m)} onRetry={m.unsent && !chat.busy ? () => chat.retry(m.id) : undefined} />
+            <ChatBubble key={m.id} message={m} quote={quoteOf(m.replyTo)} onReply={m.id.startsWith("local-") ? undefined : () => reply(m)} onRetry={m.unsent && !chat.busy ? () => chat.chat.retry(m.id) : undefined} />
           ),
         )}
         {bubbles.map((b, i) => (
@@ -74,18 +89,22 @@ export function Coach() {
           ))}
         {queued && <ChatBubble message={{ role: "user", content: queued.text }} quote={quoteOf(queued.replyTo)} />}
         {chat.changes.map((c) => (
-          <ChangeCard key={c.id} change={c} onDone={() => void chat.reload()} />
+          <ChangeCard key={c.id} change={c} onDone={() => void chat.chat.load()} />
         ))}
-        {chat.error && <Body style={s.alert}>{chat.error}</Body>}
+        {chat.error && (
+          <View accessibilityLiveRegion="assertive">
+            <Body style={s.alert}>{chat.error}</Body>
+          </View>
+        )}
         {messages.length > 0 && !chat.busy && (
-          <Pressable accessibilityRole="button" onPress={() => void chat.clear()} style={s.clear}>
+          <Pressable accessibilityRole="button" onPress={() => void chat.chat.clear()} style={s.clear}>
             <Label>Clear chat</Label>
           </Pressable>
         )}
       </ScrollView>
 
       <View style={[s.bar, { borderColor: colors.edge, backgroundColor: colors.bg }]}>
-        {replying && <ReplyChip text={replying.content} onClose={() => chat.setReplying(null)} />}
+        {replying && <ReplyChip text={replying.content} onClose={chat.chat.cancelReply} />}
         <View style={s.row}>
           <TextInput
             ref={input}
@@ -111,7 +130,6 @@ const s = StyleSheet.create({
   root: { flex: 1 },
   content: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 16, gap: 12 },
   head: { gap: 8, paddingTop: 8 },
-  said: { position: "absolute", width: 1, height: 1, overflow: "hidden" },
   alert: { backgroundColor: brights.yellow, color: ink.onBright, borderWidth: 2, borderColor: ink.outline, borderRadius: 12, padding: 12, fontSize: 15 },
   clear: { alignSelf: "center", padding: 10 },
   bar: { gap: 8, paddingHorizontal: 16, paddingVertical: 10, borderTopWidth: 1 },
