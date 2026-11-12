@@ -50,6 +50,16 @@ describe("send", () => {
     expect(await run(backend(new Error("offline")))).toEqual([{ type: "error", status: 0 }]);
     expect(await run(null)).toEqual([{ type: "error", status: 401 }]);
   });
+  it("sends the quoted message and the partial reply, and stays quiet when aborted", async () => {
+    const b = backend(new Response('data: {"type":"done"}\n\n'));
+    await createCoachClient(b).send("why?", () => {}, { replyTo: "m1", partial: "Bench is fine." });
+    expect(JSON.parse(String(b.calls[0]!.init.body))).toMatchObject({ message: "why?", replyTo: "m1", partial: "Bench is fine." });
+    const ac = new AbortController();
+    ac.abort();
+    const events: CoachEvent[] = [];
+    await createCoachClient(backend(new Error("aborted"))).send("hi", (e) => events.push(e), { signal: ac.signal });
+    expect(events).toEqual([]);
+  });
   it("explains the common codes", () => {
     expect(coachErrorMessage("no_key")).toMatch(/Profile/);
     expect(coachErrorMessage(429)).toMatch(/quickly/);
@@ -102,13 +112,15 @@ describe("coachEventMessage", () => {
 describe("history", () => {
   it("returns messages oldest first and keeps a question's options", async () => {
     const rows = [
-      { id: "2", role: "assistant", content: "How many days?", created_at: "t2", ask: { question: "How many days?", options: ["3 days", "4 days"] } },
-      { id: "1", role: "user", content: "plan please", created_at: "t1", ask: null },
+      { id: "2", role: "assistant", content: "How many days?", created_at: "t2", ask: { question: "How many days?", options: ["3 days", "4 days"] }, reply_to: "1" },
+      { id: "1", role: "user", content: "plan please", created_at: "t1", ask: null, reply_to: null },
     ];
     const chain = { select: () => chain, order: () => chain, limit: async () => ({ data: rows, error: null }) };
     const msgs = await createCoachClient({ ...backend(new Response("")), from: () => chain }).history();
     expect(msgs.map((m) => m.id)).toEqual(["1", "2"]);
     expect(msgs[0]).not.toHaveProperty("options");
     expect(msgs[1]!.options).toEqual(["3 days", "4 days"]);
+    expect(msgs[1]!.replyTo).toBe("1");
+    expect(msgs[0]).not.toHaveProperty("replyTo");
   });
 });

@@ -1,7 +1,7 @@
-import { coachEventMessage, type ChatMessage, type CoachChange } from "@barpath/core";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { coach } from "../lib/coach";
+import { useEffect, useRef } from "react";
+import { useCoachChat } from "../lib/useCoachChat";
 import { ChangeCard } from "../ui/ChangeCard";
+import { ChatBubble, snippet, TypingBubble } from "../ui/ChatBubble";
 import "./coach.css";
 
 const TOOL_LABEL: Record<string, string> = {
@@ -15,68 +15,16 @@ const TOOL_LABEL: Record<string, string> = {
   save_note: "Saving a note",
   update_profile: "Updating your profile",
 };
-const working = (tool: string) => TOOL_LABEL[tool] ?? "Working it out";
 
-/** Chat with the coach. Replies stream in; plan changes arrive as cards you accept or reject. */
+/** Chat with the coach. Replies stream in as separate bubbles; plan changes arrive as cards you accept or reject. */
 export function Coach({ signedIn }: { signedIn: boolean }) {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [changes, setChanges] = useState<CoachChange[]>([]);
-  const [draft, setDraft] = useState("");
-  const [reply, setReply] = useState<string | null>(null);
-  const [tool, setTool] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const chat = useCoachChat(signedIn);
+  const { messages, bubbles, queued, replying } = chat;
   const end = useRef<HTMLDivElement>(null);
-
-  const load = useCallback(async () => {
-    try {
-      const [m, c] = await Promise.all([coach.history(), coach.changes()]);
-      setMessages(m);
-      setChanges(c);
-    } catch {
-      setError("Couldn't load your chat. Check your connection and reload.");
-    }
-  }, []);
-
-  useEffect(() => {
-    if (signedIn) void load();
-  }, [signedIn, load]);
 
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
-  }, [messages, reply, tool, changes]);
-
-  async function send(answer?: string) {
-    const text = (answer ?? draft).trim();
-    if (!text || reply !== null) return;
-    if (answer === undefined) setDraft("");
-    setError(null);
-    setReply("");
-    setMessages((m) => [...m, { id: `local-${Date.now()}`, role: "user", content: text, at: new Date().toISOString() }]);
-    let failed = false;
-    await coach.send(text, (e) => {
-      if (e.type === "text") {
-        setTool(null);
-        setReply((r) => (r ?? "") + e.delta);
-      } else if (e.type === "tool") setTool(e.name);
-      else if (e.type === "error") {
-        failed = true;
-        setError(coachEventMessage(e));
-      }
-    });
-    setReply(null);
-    setTool(null);
-    await load();
-    if (failed && answer === undefined) setDraft(text);
-  }
-
-  async function clear() {
-    try {
-      await coach.clear();
-      setMessages([]);
-    } catch {
-      setError("Couldn't clear the chat.");
-    }
-  }
+  }, [messages, bubbles, chat.typing, chat.tool, chat.changes, queued]);
 
   if (!signedIn) {
     return (
@@ -85,6 +33,9 @@ export function Coach({ signedIn }: { signedIn: boolean }) {
       </div>
     );
   }
+
+  const quoteOf = (replyTo?: string) => (replyTo ? messages.find((m) => m.id === replyTo)?.content : undefined);
+  const quotedByQueue = quoteOf(queued?.replyTo);
 
   return (
     <div className="coach">
@@ -96,74 +47,86 @@ export function Coach({ signedIn }: { signedIn: boolean }) {
           <h1 className="title">Ask your coach</h1>
         </div>
         {messages.length > 0 && (
-          <button className="btn" onClick={() => void clear()} disabled={reply !== null}>
+          <button className="btn" onClick={() => void chat.clear()} disabled={chat.busy}>
             Clear chat
           </button>
         )}
       </header>
 
       <div className="chat" aria-live="polite">
-        {messages.length === 0 && reply === null && (
+        {messages.length === 0 && !chat.busy && (
           <p className="muted chat-empty">
             Ask about your next session, a load for today, or how to move your bench. The coach reads your history, records and plan, and never changes a plan without your OK.
           </p>
         )}
         {messages.map((m, i) =>
-          m.options && i === messages.length - 1 && reply === null ? (
+          m.options && i === messages.length - 1 && !chat.busy ? (
             <div key={m.id} className="ask">
               <p className="ask-question">{m.content}</p>
               <div className="tiles">
                 {m.options.map((o) => (
-                  <button key={o} className="tile" onClick={() => void send(o)}>
+                  <button key={o} className="tile" onClick={() => chat.submit(o)}>
                     {o}
                   </button>
                 ))}
               </div>
             </div>
           ) : (
-            <p key={m.id} className={`bubble ${m.role}`}>
-              {m.content}
-            </p>
+            <ChatBubble key={m.id} message={m} quote={quoteOf(m.replyTo)} onReply={m.id.startsWith("local-") ? undefined : () => chat.setReplying(m)} />
           ),
         )}
-        {reply !== null && (reply ? <p className="bubble assistant">{reply}</p> : <p className="bubble assistant working">{tool ? working(tool) : "Thinking"}…</p>)}
-        {changes.map((c) => (
-          <ChangeCard key={c.id} change={c} onDone={() => void load()} />
+        {bubbles.map((b, i) => (
+          <ChatBubble key={`live-${i}`} message={{ role: "assistant", content: b }} />
+        ))}
+        {chat.typing && (chat.tool ? <p className="bubble assistant working">{TOOL_LABEL[chat.tool] ?? "Working it out"}…</p> : <TypingBubble />)}
+        {queued && <ChatBubble message={{ role: "user", content: queued.text }} quote={quotedByQueue} />}
+        {chat.changes.map((c) => (
+          <ChangeCard key={c.id} change={c} onDone={() => void chat.reload()} />
         ))}
         <div ref={end} />
       </div>
 
-      {error && (
+      {chat.error && (
         <p className="alert" role="alert">
-          {error}
+          {chat.error}
         </p>
       )}
 
-      <form
-        className="chat-form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void send();
-        }}
-      >
-        <textarea
-          value={draft}
-          rows={2}
-          maxLength={2000}
-          placeholder="Message your coach"
-          aria-label="Message your coach"
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
-              e.preventDefault();
-              void send();
-            }
+      <div className="chat-compose">
+        {replying && (
+          <p className="reply-chip">
+            <span className="reply-text">Replying to: {snippet(replying.content)}</span>
+            <button type="button" className="reply-close" aria-label="Cancel reply" onClick={() => chat.setReplying(null)}>
+              ×
+            </button>
+          </p>
+        )}
+        <form
+          className="chat-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            chat.submit();
           }}
-        />
-        <button className="btn primary" type="submit" disabled={!draft.trim() || reply !== null}>
-          Send
-        </button>
-      </form>
+        >
+          <textarea
+            value={chat.draft}
+            rows={2}
+            maxLength={2000}
+            placeholder="Message your coach"
+            aria-label="Message your coach"
+            onChange={(e) => chat.setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                chat.submit();
+              }
+            }}
+          />
+          <button className="btn primary" type="submit" disabled={!chat.draft.trim() || queued !== null}>
+            Send
+          </button>
+        </form>
+      </div>
     </div>
   );
 }
