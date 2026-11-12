@@ -100,3 +100,22 @@ export function mergeServer(rows: readonly StoredSet[], outbox: readonly SetOp[]
   }
   return [...byId.values()].sort((a, b) => a.at.localeCompare(b.at));
 }
+
+/**
+ * What a failed write means for the outbox. A constraint violation (Postgres class 23: foreign
+ * key, check, not null) will fail the same way on every retry, so the op is dropped; anything
+ * else (network, 5xx, auth) is worth retrying.
+ */
+export function writeOutcome(error: { code?: string } | null): "sent" | "permanent" | "transient" {
+  if (!error) return "sent";
+  return error.code?.startsWith("23") ? "permanent" : "transient";
+}
+
+/**
+ * What to do with a set the server refused for good. A skipped set is only adherence data, so
+ * it goes. A real set refused over its workout (23503) is kept as a standalone set: losing a
+ * logged lift is worse than losing its link to the workout.
+ */
+export function refusedSetAction(set: StoredSet, code: string | undefined): "drop" | "detach" {
+  return !set.skipped && set.workoutId && code === "23503" ? "detach" : "drop";
+}

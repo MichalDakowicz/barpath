@@ -35,6 +35,10 @@ const sync = startSync(
   },
   flushWorkouts,
   refreshWorkouts,
+  (dropped, detached) => {
+    sets = sets.filter((s) => !dropped.includes(s.id)).map((s) => (detached.includes(s.id) ? { ...s, workoutId: undefined } : s));
+    emit();
+  },
 );
 
 /** Load the user's sets from the device, then refresh them from the server in the background. */

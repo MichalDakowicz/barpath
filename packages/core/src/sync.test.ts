@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fromRow, mergeServer, queueOp, splitBatch, toRow, type SetOp, type StoredSet } from "./index";
+import { fromRow, mergeServer, queueOp, splitBatch, toRow, refusedSetAction, writeOutcome, type SetOp, type StoredSet } from "./index";
 
 const set = (id: string, at: string, weight = 100): StoredSet => ({ id, exerciseId: "squat", weight, reps: 5, at });
 
@@ -48,5 +48,36 @@ describe("mergeServer", () => {
       { kind: "upsert", set: set("c", "0") },
     ];
     expect(mergeServer(server, outbox)).toEqual([set("c", "0"), set("a", "2", 105)]);
+  });
+});
+
+describe("refusedSetAction", () => {
+  const inWorkout = { ...set("a", "1"), workoutId: "w" };
+
+  it("keeps a real set whose workout is missing, without the workout", () => {
+    expect(refusedSetAction(inWorkout, "23503")).toBe("detach");
+  });
+
+  it("drops skipped sets", () => {
+    expect(refusedSetAction({ ...inWorkout, skipped: true }, "23503")).toBe("drop");
+  });
+
+  it("drops sets refused for any other reason", () => {
+    expect(refusedSetAction(inWorkout, "23514")).toBe("drop");
+    expect(refusedSetAction(set("a", "1"), "23503")).toBe("drop");
+  });
+});
+
+describe("writeOutcome", () => {
+  it("treats no error as sent", () => {
+    expect(writeOutcome(null)).toBe("sent");
+  });
+
+  it("treats constraint violations as permanent", () => {
+    for (const code of ["23503", "23514", "23502", "23505"]) expect(writeOutcome({ code })).toBe("permanent");
+  });
+
+  it("retries everything else", () => {
+    for (const code of ["", "57014", "PGRST301", "42501", undefined]) expect(writeOutcome({ code })).toBe("transient");
   });
 });

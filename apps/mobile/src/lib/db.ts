@@ -177,6 +177,20 @@ export function dropSent(seqs: number[]) {
   db.runSync(`delete from outbox where seq in (${seqs.map(() => "?").join(",")})`, ...seqs);
 }
 
+/** Forget sets the server will never accept, without queueing a delete. */
+export function discardSets(owner: string, ids: string[]) {
+  db.withTransactionSync(() => {
+    for (const id of ids) db.runSync("delete from workout_set where id = ? and owner = ?", id, owner);
+  });
+}
+
+/** Make sets standalone after the server refused their workout, without queueing an op. */
+export function detachSets(owner: string, ids: string[]) {
+  db.withTransactionSync(() => {
+    for (const id of ids) db.runSync("update workout_set set workout_id = null where id = ? and owner = ?", id, owner);
+  });
+}
+
 /** Replace the owner's sets with a merged server snapshot. */
 export function replaceSets(owner: string, sets: StoredSet[]) {
   db.withTransactionSync(() => {
