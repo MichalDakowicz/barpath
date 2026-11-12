@@ -35,7 +35,7 @@ There is no design folder; the direction is agreed with the user and lives in th
 - The giant headline with a tilted sticker word is only for the landing page and "go train"
   moments (e.g. "Time to [squat.]"). Regular screens get compact titles.
 - Header: logo, nav, avatar → Profile. No divider line, no footer, no theme toggle. On mobile
-  the nav is a bottom tab bar (Today, Records, History) and the header keeps logo + avatar;
+  the nav is a bottom tab bar (Today, Records, History, Plans, Coach; phone app and web at phone width) and the header keeps logo + avatar;
   screens follow the web layout with fewer boxes (sections sit on the background).
 - Dark mode borders stay dim (`--edge`), stickers keep a black outline in both themes.
 - Anything not covered here: pick the sensible option that fits, and say so in the PR.
