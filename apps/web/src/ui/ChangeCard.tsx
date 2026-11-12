@@ -1,4 +1,4 @@
-import { diffSessions, exerciseById, isStale, newPlanOf, previousActiveOf, sessionsOf, toPlan, withSessions, type CoachChange, type Plan } from "@barpath/core";
+import { cycleWeeks, diffSessions, exerciseById, isStale, newPlanOf, previousActiveOf, sessionsOf, toPlan, withSessions, type CoachChange, type Plan } from "@barpath/core";
 import { useState } from "react";
 import { coach } from "../lib/coach";
 import { deletePlan, getPlans, savePlan, setActivePlan } from "../lib/plans";
@@ -63,6 +63,7 @@ export function ChangeCard({ change, onDone }: { change: CoachChange; onDone: ()
           ))}
         </ul>
       )}
+      {draft && draft.blocks.length > 0 && <p className="label">{cycleWeeks(draft.blocks)}-week strength cycle</p>}
       {draft && (
         <ul className="change-lines">
           {draft.sessions.map((s) => (

@@ -4,10 +4,12 @@ import { savePlan } from "../lib/plans";
 import { useSets } from "../lib/store";
 import { ExerciseTable } from "../ui/ExerciseTable";
 import { LiftSearch } from "../ui/LiftSearch";
+import { WeekPicker } from "../ui/WeekPicker";
 
 /** `#/plans/<id>/<session>`: one session's exercises and their planned sets. */
 export function SessionPage({ plan, session }: { plan: Plan; session: PlanSession }) {
   const [picking, setPicking] = useState(false);
+  const [week, setWeek] = useState<number | null>(null);
   const sets = useSets();
   const save = (next: PlanSession) => savePlan(updateSession(plan, session.id, () => next));
 
@@ -44,63 +46,67 @@ export function SessionPage({ plan, session }: { plan: Plan; session: PlanSessio
         </div>
       </header>
 
-      <section className="section" aria-labelledby="exercises">
-        <div className="section-head">
-          <h2 className="h2" id="exercises">
-            Exercises
-          </h2>
-          <span>leave kg blank to start from last time</span>
-        </div>
-        {session.exercises.length === 0 ? (
-          <div className="empty">
-            <p>No exercises yet. Add one, then set its reps and weights.</p>
+      {plan.blocks?.length ? <WeekPicker plan={plan} session={session} week={week} onPick={setWeek} /> : null}
+
+      {week === null && (
+        <section className="section" aria-labelledby="exercises">
+          <div className="section-head">
+            <h2 className="h2" id="exercises">
+              Exercises
+            </h2>
+            <span>leave kg blank to start from last time</span>
           </div>
-        ) : (
-          <div className="plan-ex-list">
-            {session.exercises.map((e, i) => (
-              <ExerciseTable
-                key={`${e.exerciseId}-${i}`}
-                exercise={e}
-                previous={previousLabels(sets, e.exerciseId)}
-                first={i === 0}
-                last={i === session.exercises.length - 1}
-                onChange={(next) => save(updateExercise(session, i, () => next))}
-                onMove={(by) => save({ ...session, exercises: move(session.exercises, i, by) })}
-                onRemove={() => save(removeExercise(session, i))}
-              />
-            ))}
-          </div>
-        )}
-        {picking ? (
-          <div className="add-exercise">
-          <div className="chips" role="group" aria-label="Add exercise">
-            {EXERCISES.map((x) => (
-              <button
-                key={x.id}
-                type="button"
-                className="chip"
-                onClick={() => {
-                  save(addExercise(session, x.id));
-                  setPicking(false);
-                }}
-              >
-                {x.name}
-              </button>
-            ))}
-          </div>
-          <LiftSearch
-            onPick={(x) => {
-              save(addExercise(session, x.id));
-              setPicking(false);
-            }}
-          />
-          </div>
-        ) : (
-          <button type="button" className="plan-add" aria-label="Add exercise" onClick={() => setPicking(true)}>
-            Exercise
-          </button>
-        )}
-      </section>
+          {session.exercises.length === 0 ? (
+            <div className="empty">
+              <p>No exercises yet. Add one, then set its reps and weights.</p>
+            </div>
+          ) : (
+            <div className="plan-ex-list">
+              {session.exercises.map((e, i) => (
+                <ExerciseTable
+                  key={`${e.exerciseId}-${i}`}
+                  exercise={e}
+                  previous={previousLabels(sets, e.exerciseId)}
+                  first={i === 0}
+                  last={i === session.exercises.length - 1}
+                  onChange={(next) => save(updateExercise(session, i, () => next))}
+                  onMove={(by) => save({ ...session, exercises: move(session.exercises, i, by) })}
+                  onRemove={() => save(removeExercise(session, i))}
+                />
+              ))}
+            </div>
+          )}
+          {picking ? (
+            <div className="add-exercise">
+            <div className="chips" role="group" aria-label="Add exercise">
+              {EXERCISES.map((x) => (
+                <button
+                  key={x.id}
+                  type="button"
+                  className="chip"
+                  onClick={() => {
+                    save(addExercise(session, x.id));
+                    setPicking(false);
+                  }}
+                >
+                  {x.name}
+                </button>
+              ))}
+            </div>
+            <LiftSearch
+              onPick={(x) => {
+                save(addExercise(session, x.id));
+                setPicking(false);
+              }}
+            />
+            </div>
+          ) : (
+            <button type="button" className="plan-add" aria-label="Add exercise" onClick={() => setPicking(true)}>
+              Exercise
+            </button>
+          )}
+        </section>
+      )}
 
       {plan.sessions.length > 1 && (
         <div>

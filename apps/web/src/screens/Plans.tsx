@@ -1,4 +1,4 @@
-import { exerciseById, setsSummary, WEEKDAYS, type Plan } from "@barpath/core";
+import { cycleWeeks, exerciseById, setsSummary, WEEKDAYS, type Plan } from "@barpath/core";
 import { usePlans, usePlansError } from "../lib/plans";
 import { NewPlan } from "./NewPlan";
 import { PlanEditor } from "./PlanEditor";
@@ -59,7 +59,10 @@ export function Plans({ planId, sessionId }: { planId?: string; sessionId?: stri
                 <h2 className="h2">{p.name}</h2>
                 {p.active && <span className="badge">Active</span>}
               </div>
-              <p className="label">{days(p)}</p>
+              <p className="label">
+                {days(p)}
+                {p.blocks?.length ? ` · ${cycleWeeks(p.blocks)}-week cycle` : ""}
+              </p>
               <ul className="plan-card-sessions">
                 {p.sessions.map((x) => (
                   <li key={x.id}>
