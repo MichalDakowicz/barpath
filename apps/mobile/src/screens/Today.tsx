@@ -1,4 +1,4 @@
-import { daysAgo, e1rmSeries, exerciseById, PR_LABEL, prTimeline, summarize, when } from "@barpath/core";
+import { daysAgo, e1rmSeries, exerciseById, PR_LABEL, prTimeline, summarize, when, type PlateStock } from "@barpath/core";
 import { StyleSheet, View } from "react-native";
 import { usePlans } from "../lib/plans";
 import { useSets } from "../lib/sets";
@@ -12,13 +12,15 @@ import { TodayPlan } from "../ui/TodayPlan";
 import { Body, H2 } from "../ui/Type";
 
 interface TodayProps {
+  bar: number;
+  plates: readonly PlateStock[];
   onLift: (exerciseId: string) => void;
   onTrain: () => void;
   onPlans: () => void;
   onCoach: () => void;
 }
 
-export function Today({ onLift, onTrain, onPlans, onCoach }: TodayProps) {
+export function Today({ bar, plates, onLift, onTrain, onPlans, onCoach }: TodayProps) {
   const sets = useSets();
   const plans = usePlans();
   const workouts = useWorkouts();
@@ -27,7 +29,7 @@ export function Today({ onLift, onTrain, onPlans, onCoach }: TodayProps) {
 
   return (
     <Screen>
-      <TodayPlan plan={plans.find((p) => p.active)} workouts={workouts} sets={sets} onTrain={onTrain} onPlans={onPlans} />
+      <TodayPlan plan={plans.find((p) => p.active)} workouts={workouts} sets={sets} bar={bar} plates={plates} onTrain={onTrain} onPlans={onPlans} />
 
       <Section title="Your maxes" hint={`${recent.length} PRs this week`}>
         {lifts.length === 0 ? (

@@ -1,5 +1,7 @@
-import { exerciseById, planDay, setsSummary, type Accent, type Plan, type PlanSession, type StoredSet, type Workout } from "@barpath/core";
+import { cyclePosition, exerciseById, planDay, prescribedSession, setsSummary, type Accent, type Plan, type PlanSession, type PlateStock, type StoredSet, type Workout } from "@barpath/core";
+import { useMemo } from "react";
 import { StyleSheet, View } from "react-native";
+import { positionLabel, useRound } from "../lib/cycle";
 import { activeWorkout, beginWorkout } from "../lib/workouts";
 import { Eyebrow } from "./Bits";
 import { Button } from "./Button";
@@ -19,16 +21,20 @@ interface TodayPlanProps {
   plan: Plan | undefined;
   workouts: Workout[];
   sets: StoredSet[];
+  bar: number;
+  plates: readonly PlateStock[];
   onTrain: () => void;
   onPlans: () => void;
 }
 
 /** Top of Today: the workout in progress, today's planned session, a rest day, or no plan yet. */
-export function TodayPlan({ plan, workouts, sets, onTrain, onPlans }: TodayPlanProps) {
+export function TodayPlan({ plan, workouts, sets, bar, plates, onTrain, onPlans }: TodayPlanProps) {
+  const round = useRound(bar, plates);
   const open = activeWorkout(workouts);
   const day = plan ? planDay(plan, workouts) : null;
+  const at = useMemo(() => (plan ? cyclePosition(plan, workouts) : null), [plan, workouts]);
   const start = (session?: PlanSession) => {
-    beginWorkout(session && plan, session);
+    beginWorkout(session && plan, session && plan ? prescribedSession(plan, session, workouts, round) : session);
     onTrain();
   };
 
@@ -84,8 +90,9 @@ export function TodayPlan({ plan, workouts, sets, onTrain, onPlans }: TodayPlanP
   const index = plan.sessions.findIndex((x) => x.id === day.session.id);
   return (
     <View style={s.hype}>
-      <Eyebrow items={["Today", plan.name]} />
+      <Eyebrow items={at ? ["Today", plan.name, positionLabel(at)] : ["Today", plan.name]} />
       <Mega lead="Time to" word={`${day.session.name}.`} accent={ACCENTS[index % ACCENTS.length]} />
+      {at?.block.kind === "test" && <Body style={s.lead}>Test week: max day. Work up to heavy singles.</Body>}
       <Body style={s.lead}>{outline(day.session)}</Body>
       <Button variant="primary" big label="Start workout" onPress={() => start(day.session)} />
     </View>
