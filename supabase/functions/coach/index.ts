@@ -88,10 +88,10 @@ async function handle(req: Request): Promise<Response> {
   const [profile, past, quoted] = await Promise.all([
     db.from("profile").select("tone").maybeSingle(),
     db.from("chat_message").select("id, role, content, interrupted, reply_to, created_at").order("created_at", { ascending: false }).limit(HISTORY),
-    quoteId ? db.from("chat_message").select("id, content").eq("id", quoteId).maybeSingle() : Promise.resolve({ data: null }),
+    quoteId ? db.from("chat_message").select("id, role, content").eq("id", quoteId).maybeSingle() : Promise.resolve({ data: null }),
   ]);
   const earlier = ((past.data ?? []) as Row[]).reverse();
-  const quote = (quoted.data as { id: string; content: string } | null) ?? null;
+  const quote = (quoted.data as { id: string; role: "user" | "assistant"; content: string } | null) ?? null;
 
   // What the lifter saw of a reply they cut off. The cancelled request saves nothing, so it is saved
   // here, unless that request had already saved its whole reply (the chat then ends with the coach).
@@ -121,19 +121,24 @@ async function handle(req: Request): Promise<Response> {
     { baseUrl, key, model: found.data.model },
     {
       system: coachSystemPrompt(tone),
-      history: [...modelHistory([...earlier, ...partialRows]), { role: "user", content: withQuote(message, quote?.content) }],
+      history: [...modelHistory([...earlier, ...partialRows]), { role: "user", content: withQuote(message, quote) }],
       tools,
       runTool: coachTools(db),
-      signal: AbortSignal.any([abort.signal, AbortSignal.timeout(110_000)]),
+      signal: AbortSignal.any([abort.signal, req.signal, AbortSignal.timeout(110_000)]),
     },
   );
 
   // The coach's reply is saved as one row per bubble, the question's options on the last one, the
-  // first quoting the lifter's message when that one quoted something.
-  const saveReply = async (text: string, ask: unknown) => {
+  // first quoting the lifter's message when that one quoted something. If the lifter's message is no
+  // longer the newest row, they interrupted and the next request has taken over: save nothing.
+  // Returns false when the save failed.
+  const saveReply = async (text: string, ask: unknown): Promise<boolean> => {
     const bubbles = splitBubbles(text.slice(0, MAX_REPLY));
-    if (!bubbles.length) return;
-    await db.from("chat_message").insert(
+    if (!bubbles.length) return true;
+    const newest = await db.from("chat_message").select("id").order("created_at", { ascending: false }).limit(1).maybeSingle();
+    if (newest.error) return false;
+    if (newest.data?.id !== messageId) return true;
+    const { error } = await db.from("chat_message").insert(
       bubbles.map((content, i) => ({
         role: "assistant",
         content,
@@ -142,6 +147,7 @@ async function handle(req: Request): Promise<Response> {
         created_at: next(),
       })),
     );
+    return !error;
   };
 
   const enc = new TextEncoder();
@@ -155,8 +161,7 @@ async function handle(req: Request): Promise<Response> {
         for await (const ev of turn) {
           if (cancelled) break;
           if (ev.type === "done") {
-            await saveReply(ev.text, ev.ask);
-            send({ type: "done" });
+            send((await saveReply(ev.text, ev.ask)) ? { type: "done" } : { type: "error", status: 500, detail: "server_error" });
           } else send(ev);
         }
       } catch (e) {

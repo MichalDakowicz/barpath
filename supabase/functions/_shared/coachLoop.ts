@@ -25,6 +25,8 @@ export interface CoachRun {
 // A tool result is data for the model, never more than this much of it.
 const MAX_RESULT = 12_000;
 const FALLBACK = "I could not finish that. Please try again.";
+// Text a step wrote before it called a tool is its own bubble; the chat splits on this.
+const BREAK = "\n|||\n";
 
 const asText = (v: unknown) => {
   const s = JSON.stringify(v ?? null);
@@ -34,6 +36,7 @@ const asText = (v: unknown) => {
 export async function* runCoach(p: Provider, run: CoachRun, fetchImpl: typeof fetch = fetch): AsyncGenerator<CoachEvent> {
   const messages: Message[] = [{ role: "system", content: run.system }, ...run.history];
   const known = new Set(run.tools.map((t) => t.name));
+  const earlier: string[] = [];
   const isAsk = (v: unknown): v is { ask: Ask } => !!v && typeof v === "object" && "ask" in v && typeof (v as { ask: Ask }).ask?.question === "string";
 
   for (let step = 0; step < (run.maxSteps ?? 6); step++) {
@@ -44,8 +47,12 @@ export async function* runCoach(p: Provider, run: CoachRun, fetchImpl: typeof fe
     }
     if (!result) break;
     if (!result.toolCalls.length) {
-      yield { type: "done", text: result.text };
+      yield { type: "done", text: [...earlier, result.text].join(BREAK) };
       return;
+    }
+    if (result.text.trim()) {
+      earlier.push(result.text.trim());
+      yield { type: "text", delta: BREAK };
     }
     messages.push({
       role: "assistant",
@@ -70,10 +77,10 @@ export async function* runCoach(p: Provider, run: CoachRun, fetchImpl: typeof fe
     }
     // A question ends the turn: the lifter's tap is the next message.
     if (asked) {
-      yield { type: "done", text: asked.question, ask: asked };
+      yield { type: "done", text: [...earlier, asked.question].join(BREAK), ask: asked };
       return;
     }
   }
   yield { type: "text", delta: FALLBACK };
-  yield { type: "done", text: FALLBACK };
+  yield { type: "done", text: [...earlier, FALLBACK].join(BREAK) };
 }

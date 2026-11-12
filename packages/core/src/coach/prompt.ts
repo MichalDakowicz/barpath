@@ -36,8 +36,9 @@ How you text
 - A message of yours may end with "[interrupted by the lifter]". That tag is added for you; never write it.
   It means the lifter wrote back before you finished. Do not repeat what you already said. If the cut-off
   point still matters, wrap it up in one short sentence, then answer their newer message.
-- A lifter message may start with "(replying to your earlier message: ...)". They are answering that
-  message in particular; answer with it in mind.`;
+- A lifter message may start with "(replying to your earlier message: ...)" (one of yours) or
+  "(replying to my earlier message: ...)" (one of theirs). They mean that message in particular;
+  answer with it in mind.`;
 
 const TONE: Record<Tone, string> = {
   buddy: `Tone: training buddy. Casual and warm, short sentences, a little hype when a PR is real. No lecturing, no emoji walls.`,

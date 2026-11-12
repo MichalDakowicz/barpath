@@ -8,7 +8,11 @@ describe("splitBubbles", () => {
     expect(splitBubbles("")).toEqual([]);
     expect(splitBubbles("|||\n|||")).toEqual([]);
   });
-  it("leaves a marker inside a line alone", () => expect(splitBubbles("a ||| b")).toEqual(["a ||| b"]));
+  it("splits on an inline marker too, with any spacing", () => {
+    expect(splitBubbles("a ||| b|||c\n||| d")).toEqual(["a", "b", "c", "d"]);
+    expect(splitBubbles("a||||b")).toEqual(["a", "b"]);
+  });
+  it("drops a stray interrupted tag", () => expect(splitBubbles("Bench.\n[interrupted by the lifter]\n|||\nNext")).toEqual(["Bench.", "Next"]));
 });
 
 describe("streamBubbles", () => {
@@ -24,8 +28,18 @@ describe("streamBubbles", () => {
   it("never shows a half-arrived marker", () => {
     expect(streamBubbles("One.\n|")).toEqual({ done: [], open: "One." });
     expect(streamBubbles("One.\n||")).toEqual({ done: [], open: "One." });
+    expect(streamBubbles("One. |")).toEqual({ done: [], open: "One." });
     expect(streamBubbles("One.\n|||\n|")).toEqual({ done: ["One."], open: "" });
   });
+  it("splits inline and malformed markers, and a closed bubble never re-merges", () => {
+    expect(streamBubbles("One. ||| Two ||| Thr")).toEqual({ done: ["One.", "Two"], open: "Thr" });
+    expect(streamBubbles("One. |||| Two")).toEqual({ done: ["One."], open: "Two" });
+    expect(streamBubbles("One. ||| ||| Two")).toEqual({ done: ["One."], open: "Two" });
+    // The bubble reads the same while its marker arrives: "One." open, then done.
+    expect(streamBubbles("One. ||").open).toBe("One.");
+    expect(streamBubbles("One. |||").done).toEqual(["One."]);
+  });
+  it("hides a stray interrupted tag", () => expect(streamBubbles("Hi [interrupted by the lifter]")).toEqual({ done: [], open: "Hi" }));
   it("matches the finished split once complete", () => {
     const text = "a\n|||\nb\n|||\nc";
     const { done, open } = streamBubbles(text);
@@ -38,6 +52,13 @@ describe("interruptCut", () => {
     expect(interruptCut("Bench is fine. Squat is next, but wait for it.", 5)).toBe("Bench is fine.");
     expect(interruptCut("Bench is fine. Squat is next, but wait", 16)).toBeNull();
     expect(interruptCut("Is it 3.5 kg? Yes. Next", 3)).toBe("Is it 3.5 kg?");
+  });
+  it("counts a sentence that ends at what was seen as finished", () => {
+    expect(interruptCut("Hello. World", 6)).toBe("Hello.");
+    expect(interruptCut('Say "go." Then', 8)).toBe('Say "go."');
+    expect(interruptCut("Done.", 5)).toBe("Done.");
+    expect(interruptCut("Done.", 2)).toBeNull();
+    expect(interruptCut("Hello. World", 7)).toBeNull();
   });
   it("waits while the sentence runs, then cuts at the cap", () => {
     expect(interruptCut("No end yet", 0)).toBeNull();
@@ -60,6 +81,10 @@ describe("interruptedReply", () => {
     expect(interruptedReply("One.\n|||\nTwo is long. And more", 2, 2)).toBe("One.\n|||\nTwo is long.");
     expect(interruptedReply("Hold on", 1, 3)).toBeNull();
   });
+  it("does not cut while a tool that saves data runs", () => {
+    expect(interruptedReply("One.\n|||\n", 1, 0, true)).toBeNull();
+    expect(interruptedReply("", 0, 0, true)).toBeNull();
+  });
 });
 
 describe("modelHistory", () => {
@@ -81,8 +106,9 @@ describe("modelHistory", () => {
 });
 
 describe("withQuote", () => {
-  it("adds the quoted message for the model only when there is one", () => {
-    expect(withQuote("why?", "Add 2.5 kg")).toBe('(replying to your earlier message: "Add 2.5 kg")\nwhy?');
+  it("adds the quoted message for the model, from the right side, only when there is one", () => {
+    expect(withQuote("why?", { role: "assistant", content: "Add 2.5 kg" })).toBe('(replying to your earlier message: "Add 2.5 kg")\nwhy?');
+    expect(withQuote("ok", { role: "user", content: "Too heavy?" })).toBe('(replying to my earlier message: "Too heavy?")\nok');
     expect(withQuote("why?", null)).toBe("why?");
   });
 });

@@ -54,6 +54,10 @@ describe("send", () => {
     const b = backend(new Response('data: {"type":"done"}\n\n'));
     await createCoachClient(b).send("why?", () => {}, { replyTo: "m1", partial: "Bench is fine." });
     expect(JSON.parse(String(b.calls[0]!.init.body))).toMatchObject({ message: "why?", replyTo: "m1", partial: "Bench is fine." });
+    let accepted = 0;
+    await createCoachClient(backend(new Response('data: {"type":"done"}\n\n'))).send("hi", () => {}, { onAccepted: () => accepted++ });
+    await createCoachClient(backend(Response.json({ error: "no_key" }, { status: 409 }))).send("hi", () => {}, { onAccepted: () => accepted++ });
+    expect(accepted).toBe(1);
     const ac = new AbortController();
     ac.abort();
     const events: CoachEvent[] = [];
@@ -105,6 +109,9 @@ describe("coachEventMessage", () => {
     expect(coachEventMessage(err(503, "This model is currently experiencing high demand"))).toMatch(/busy/);
     expect(coachEventMessage(err(401, "API key not valid"))).toMatch(/rejected your key/);
     expect(coachEventMessage(err(0))).toMatch(/reach the coach/);
+    expect(coachEventMessage(err(500, "server_error"))).toMatch(/our side/);
+    expect(coachEventMessage(err(500))).not.toMatch(/key/);
+    expect(coachEventMessage(err(500, "cannot_use_key"))).toMatch(/saved key/);
     expect(coachEventMessage(err(400, "Request contains an invalid argument"))).toMatch(/couldn't answer/);
   });
 });

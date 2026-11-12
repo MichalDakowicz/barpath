@@ -3,11 +3,24 @@ import type { ChatMessage } from "@barpath/core";
 /** The first 80 characters of a message, for a quote. */
 export const snippet = (text: string): string => (text.length > 80 ? `${text.slice(0, 80).trimEnd()}…` : text);
 
+interface Props {
+  message: Pick<ChatMessage, "role" | "content">;
+  quote?: string;
+  onReply?: () => void;
+  /** A lifter message the server never took: shows "Not sent" and a Retry button. */
+  onRetry?: () => void;
+}
+
 /** One chat bubble, with the message it quotes above it and a reply button beside it. */
-export function ChatBubble({ message, quote, onReply }: { message: Pick<ChatMessage, "role" | "content">; quote?: string; onReply?: () => void }) {
+export function ChatBubble({ message, quote, onReply, onRetry }: Props) {
   return (
     <div className={`msg ${message.role}`}>
-      {quote && <p className="quote">{snippet(quote)}</p>}
+      {quote && (
+        <blockquote className="quote">
+          <span className="sr-only">In reply to: </span>
+          {snippet(quote)}
+        </blockquote>
+      )}
       <div className="msg-row">
         <p className={`bubble ${message.role}`}>{message.content}</p>
         {onReply && (
@@ -18,6 +31,14 @@ export function ChatBubble({ message, quote, onReply }: { message: Pick<ChatMess
           </button>
         )}
       </div>
+      {onRetry && (
+        <p className="unsent">
+          Not sent
+          <button className="btn" type="button" onClick={onRetry}>
+            Retry
+          </button>
+        </p>
+      )}
     </div>
   );
 }
@@ -31,6 +52,15 @@ export function TypingBubble() {
         <span />
         <span />
       </p>
+    </div>
+  );
+}
+
+/** What the coach is doing while it works (reading data, drafting a change). */
+export function WorkingBubble({ label }: { label: string }) {
+  return (
+    <div className="msg assistant">
+      <p className="bubble assistant working">{label}…</p>
     </div>
   );
 }

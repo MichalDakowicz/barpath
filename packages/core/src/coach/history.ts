@@ -34,6 +34,6 @@ export function modelHistory(rows: HistoryRow[]): { role: "user" | "assistant"; 
   return out;
 }
 
-/** The lifter's message as the model gets it when they replied to an earlier one. */
-export const withQuote = (message: string, quoted: string | null | undefined): string =>
-  quoted ? `(replying to your earlier message: "${quoted.slice(0, 500)}")\n${message}` : message;
+/** The lifter's message as the model gets it when they replied to an earlier one (theirs or the coach's). */
+export const withQuote = (message: string, quoted: { role: "user" | "assistant"; content: string } | null | undefined): string =>
+  quoted ? `(replying to ${quoted.role === "user" ? "my" : "your"} earlier message: "${quoted.content.slice(0, 500)}")\n${message}` : message;

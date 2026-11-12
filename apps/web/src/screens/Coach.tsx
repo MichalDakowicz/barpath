@@ -1,7 +1,8 @@
 import { useEffect, useRef } from "react";
+import type { ChatItem } from "../lib/chatTurn";
 import { useCoachChat } from "../lib/useCoachChat";
 import { ChangeCard } from "../ui/ChangeCard";
-import { ChatBubble, snippet, TypingBubble } from "../ui/ChatBubble";
+import { ChatBubble, snippet, TypingBubble, WorkingBubble } from "../ui/ChatBubble";
 import "./coach.css";
 
 const TOOL_LABEL: Record<string, string> = {
@@ -21,6 +22,7 @@ export function Coach({ signedIn }: { signedIn: boolean }) {
   const chat = useCoachChat(signedIn);
   const { messages, bubbles, queued, replying } = chat;
   const end = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
@@ -34,6 +36,10 @@ export function Coach({ signedIn }: { signedIn: boolean }) {
     );
   }
 
+  const reply = (m: ChatItem) => {
+    chat.setReplying(m);
+    input.current?.focus();
+  };
   const quoteOf = (replyTo?: string) => (replyTo ? messages.find((m) => m.id === replyTo)?.content : undefined);
   const quotedByQueue = quoteOf(queued?.replyTo);
 
@@ -53,7 +59,10 @@ export function Coach({ signedIn }: { signedIn: boolean }) {
         )}
       </header>
 
-      <div className="chat" aria-live="polite">
+      <p className="sr-only" aria-live="polite">
+        {chat.said}
+      </p>
+      <div className="chat">
         {messages.length === 0 && !chat.busy && (
           <p className="muted chat-empty">
             Ask about your next session, a load for today, or how to move your bench. The coach reads your history, records and plan, and never changes a plan without your OK.
@@ -72,13 +81,13 @@ export function Coach({ signedIn }: { signedIn: boolean }) {
               </div>
             </div>
           ) : (
-            <ChatBubble key={m.id} message={m} quote={quoteOf(m.replyTo)} onReply={m.id.startsWith("local-") ? undefined : () => chat.setReplying(m)} />
+            <ChatBubble key={m.id} message={m} quote={quoteOf(m.replyTo)} onReply={m.id.startsWith("local-") ? undefined : () => reply(m)} onRetry={m.unsent && !chat.busy ? () => chat.retry(m.id) : undefined} />
           ),
         )}
         {bubbles.map((b, i) => (
           <ChatBubble key={`live-${i}`} message={{ role: "assistant", content: b }} />
         ))}
-        {chat.typing && (chat.tool ? <p className="bubble assistant working">{TOOL_LABEL[chat.tool] ?? "Working it out"}…</p> : <TypingBubble />)}
+        {chat.typing && (chat.tool ? <WorkingBubble label={TOOL_LABEL[chat.tool] ?? "Working it out"} /> : <TypingBubble />)}
         {queued && <ChatBubble message={{ role: "user", content: queued.text }} quote={quotedByQueue} />}
         {chat.changes.map((c) => (
           <ChangeCard key={c.id} change={c} onDone={() => void chat.reload()} />
@@ -109,6 +118,7 @@ export function Coach({ signedIn }: { signedIn: boolean }) {
           }}
         >
           <textarea
+            ref={input}
             value={chat.draft}
             rows={2}
             maxLength={2000}

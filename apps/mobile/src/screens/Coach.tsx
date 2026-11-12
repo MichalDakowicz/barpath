@@ -1,4 +1,4 @@
-import { brights, coachEventMessage, ink, radius, type ChatMessage, type CoachChange } from "@barpath/core";
+import { brights, coachEventMessage, ink, radius, streamBubbles, type ChatMessage, type CoachChange } from "@barpath/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from "react-native";
 import { coach } from "../lib/coach";
@@ -93,6 +93,9 @@ export function Coach() {
     }
   }
 
+  const live = reply === null ? { done: [] as string[], open: "" } : streamBubbles(reply);
+  const liveBubbles = live.open ? [...live.done, live.open] : live.done;
+
   const bubble = (role: "user" | "assistant") => [s.bubble, role === "user" ? s.user : s.assistant, { borderColor: colors.edge, backgroundColor: role === "user" ? colors.tint : colors.surface }];
 
   return (
@@ -123,9 +126,14 @@ export function Coach() {
             </View>
           ),
         )}
-        {reply !== null && (
+        {liveBubbles.map((b, i) => (
+          <View key={i} style={bubble("assistant")}>
+            <Body>{b}</Body>
+          </View>
+        ))}
+        {reply !== null && !live.open && (
           <View style={bubble("assistant")}>
-            {reply ? <Body>{reply}</Body> : <Label>{tool ? (TOOL_LABEL[tool] ?? "Working it out") : "Thinking"}…</Label>}
+            <Label>{tool ? (TOOL_LABEL[tool] ?? "Working it out") : "Thinking"}…</Label>
           </View>
         )}
         {changes.map((c) => (

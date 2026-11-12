@@ -56,6 +56,11 @@ export function coachErrorMessage(code: string | number | undefined): string {
     case "not_configured":
     case 503:
       return "The coach isn't set up on the server yet.";
+    case "server_error":
+    case 500:
+      return "The coach hit a problem on our side. Try again in a moment.";
+    case "cannot_use_key":
+      return "The coach couldn't use your saved key. Check it on Profile → Coach.";
     case "bad_message":
       return "That message is empty or too long (up to 2000 characters).";
     default:
@@ -65,7 +70,7 @@ export function coachErrorMessage(code: string | number | undefined): string {
 
 /** The message for an error event: the function's own code when it sent one, else what the provider's status says. */
 export function coachEventMessage(e: Extract<CoachEvent, { type: "error" }>): string {
-  const codes = ["no_key", "rate_limited", "not_signed_in", "not_configured", "bad_message"];
+  const codes = ["no_key", "rate_limited", "not_signed_in", "not_configured", "bad_message", "server_error", "cannot_use_key"];
   if (e.detail && codes.includes(e.detail)) return coachErrorMessage(e.detail);
   if (e.status === 0) return "Couldn't reach the coach. Check your connection and try again.";
   if (e.status === 503 || e.status === 429 || e.status === 529) return "The AI provider is busy right now. Try again in a moment.";
@@ -118,12 +123,13 @@ export function createCoachClient(backend: CoachBackend | null) {
     /**
      * Sends one message and reports events as they stream in. Resolves when the turn ends. Aborting
      * `signal` ends it quietly. `replyTo` quotes an earlier message; `partial` is the coach text the
-     * lifter saw before they cut it off, so the server can save exactly that.
+     * lifter saw before they cut it off, so the server can save exactly that. `onAccepted` fires once the
+     * server has taken the message (it saves it before it starts the reply).
      */
     async send(
       message: string,
       onEvent: (e: CoachEvent) => void,
-      opts: { provider?: string; signal?: AbortSignal; replyTo?: string; partial?: string } = {},
+      opts: { provider?: string; signal?: AbortSignal; replyTo?: string; partial?: string; onAccepted?: () => void } = {},
     ): Promise<void> {
       if (!db) return onEvent({ type: "error", status: 401 });
       const token = await db.accessToken();
@@ -148,6 +154,7 @@ export function createCoachClient(backend: CoachBackend | null) {
         }
         return onEvent({ type: "error", status: res.status, detail: code });
       }
+      opts.onAccepted?.();
       try {
         for await (const ev of sseEvents(res.body as unknown as AsyncIterable<Uint8Array>)) {
           if (ev && typeof ev === "object") onEvent(ev as CoachEvent);
