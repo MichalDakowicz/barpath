@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { BackHandler, View } from "react-native";
 import { useProfile } from "./hooks/useProfile";
 import { useGyms } from "./lib/gyms";
+import { useKeyboardHeight } from "./lib/useKeyboardHeight";
 import { endSessionChat } from "./lib/useCoachChat";
 import { activeWorkout, useWorkouts } from "./lib/workouts";
 import { Coach } from "./screens/Coach";
@@ -27,10 +28,13 @@ const TABS: Tab<Page>[] = [
   { key: "today", label: "Today" },
   { key: "records", label: "Records" },
   { key: "history", label: "History" },
+  { key: "plans", label: "Plans" },
+  { key: "coach", label: "Coach" },
 ];
 
-/** The tab a page lives under; Profile and the plan screens have none. */
-const tabFor = (p: Page): Page | null => (p === "prFeed" ? "records" : ["profile", "plans", "newPlan", "plan", "gyms", "gym", "coach"].includes(p) ? null : p);
+/** The tab a page lives under; Profile and the gym screens have none. */
+const tabFor = (p: Page): Page | null =>
+  p === "prFeed" ? "records" : p === "newPlan" || p === "plan" ? "plans" : ["profile", "gyms", "gym"].includes(p) ? null : p;
 
 /**
  * Signed-in app: header, the current page, bottom nav. Android back returns to Today; inside
@@ -70,7 +74,9 @@ export function AppShell({ user }: { user: User }) {
     setPage("records");
   };
   const training = page === "workout" && workout;
-  const chatting = page === "coach";
+  // The coach composer sits on the keyboard, so the nav steps aside while it is open.
+  const keyboardOpen = useKeyboardHeight() > 0;
+  const hideNav = training || (page === "coach" && keyboardOpen);
 
   return (
     <View style={{ flex: 1 }}>
@@ -121,7 +127,7 @@ export function AppShell({ user }: { user: User }) {
           <Today bar={live.bar_kg} plates={live.plates} onLift={openLift} onTrain={() => setPage("workout")} onPlans={() => setPage("plans")} onCoach={() => setPage("coach")} />
         )}
       </View>
-      {!training && !chatting && <TabBar tabs={TABS} active={tabFor(page)} onChange={setPage} />}
+      {!hideNav && <TabBar tabs={TABS} active={tabFor(page)} onChange={setPage} />}
     </View>
   );
 }

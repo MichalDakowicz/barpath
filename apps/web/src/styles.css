@@ -274,15 +274,26 @@ a {
   }
   .topbar {
     gap: 10px;
+    justify-content: space-between;
+    /* a blur filter would make the fixed nav inside position against the header */
+    backdrop-filter: none;
   }
   .nav {
-    gap: 2px;
-    min-width: 0;
-    overflow-x: auto;
-    scrollbar-width: none;
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 10;
+    margin: 0;
+    gap: 4px;
+    padding: 8px 12px calc(10px + env(safe-area-inset-bottom));
+    background: var(--bg);
   }
   .nav a {
-    padding: 7px 9px;
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    display: grid;
+    place-items: center;
+    padding: 0 2px;
     font-size: 14px;
     white-space: nowrap;
   }
@@ -297,6 +308,12 @@ main {
   display: flex;
   flex-direction: column;
   gap: clamp(36px, 5vw, 56px);
+}
+
+@media (max-width: 560px) {
+  main {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  }
 }
 
 /* ---------- type ---------- */

@@ -22,7 +22,7 @@ export function TabBar<T extends string>({ tabs, active, onChange }: { tabs: Tab
             onPress={() => onChange(t.key)}
             style={[s.tab, on && { backgroundColor: colors.fg }]}
           >
-            <Text style={[s.label, { color: on ? colors.bg : colors.fg }]}>{t.label}</Text>
+            <Text numberOfLines={1} style={[s.label, { color: on ? colors.bg : colors.fg }]}>{t.label}</Text>
           </Pressable>
         );
       })}
@@ -31,7 +31,7 @@ export function TabBar<T extends string>({ tabs, active, onChange }: { tabs: Tab
 }
 
 const s = StyleSheet.create({
-  bar: { flexDirection: "row", gap: 6, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 10 },
+  bar: { flexDirection: "row", gap: 4, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10 },
   tab: { flex: 1, minHeight: 48, borderRadius: 999, alignItems: "center", justifyContent: "center" },
-  label: { fontFamily: fonts.bodySemi, fontSize: 15 },
+  label: { fontFamily: fonts.bodySemi, fontSize: 14 },
 });
