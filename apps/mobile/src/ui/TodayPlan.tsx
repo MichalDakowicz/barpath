@@ -1,10 +1,11 @@
-import { cyclePosition, exerciseById, liftLookups, planDay, prescribedSession, setsSummary, type Accent, type Plan, type PlanSession, type PlateStock, type StoredSet, type Workout } from "@barpath/core";
+import { calibrationLifts, cyclePosition, exerciseById, liftLookups, planDay, prescribedSession, setsSummary, type Accent, type Plan, type PlanSession, type PlateStock, type StoredSet, type Workout } from "@barpath/core";
 import { useMemo } from "react";
 import { StyleSheet, View } from "react-native";
 import { positionLabel, useRound } from "../lib/cycle";
 import { activeWorkout, beginWorkout } from "../lib/workouts";
 import { Eyebrow } from "./Bits";
 import { Button } from "./Button";
+import { CalibrationNote } from "./CalibrationNote";
 import { Mega } from "./Mega";
 import { Body, Title } from "./Type";
 
@@ -36,6 +37,11 @@ export function TodayPlan({ plan, workouts, sets, bar, plates, onTrain, onPlans 
   const lookups = useMemo(() => liftLookups(sets), [sets]);
   const next = day?.session;
   const made = useMemo(() => (plan && next ? prescribedSession(plan, next, workouts, { round, ...lookups }) : null), [plan, next, workouts, round, lookups]);
+  const calibrating = useMemo(() => {
+    if (!made) return [];
+    const e1rms = Object.fromEntries(made.exercises.flatMap((e) => { const v = lookups.e1rm(e.exerciseId); return v ? [[e.exerciseId, v]] : []; }));
+    return calibrationLifts(made, e1rms);
+  }, [made, lookups]);
   const start = (planned: boolean) => {
     beginWorkout(planned && plan ? plan : undefined, planned && made ? made : undefined);
     onTrain();
@@ -97,6 +103,7 @@ export function TodayPlan({ plan, workouts, sets, bar, plates, onTrain, onPlans 
       <Mega lead="Time to" word={`${day.session.name}.`} accent={ACCENTS[index % ACCENTS.length]} />
       {at?.block.kind === "test" && <Body style={s.lead}>Test week: max day. Work up to heavy singles.</Body>}
       <Body style={s.lead}>{outline(made ?? day.session)}</Body>
+      {calibrating.length > 0 && <CalibrationNote lifts={calibrating} />}
       <Button variant="primary" big label="Start workout" onPress={() => start(true)} />
     </View>
   );

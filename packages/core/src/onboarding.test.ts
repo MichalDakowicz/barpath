@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { ageToBirthYear, birthYearToAge, calibrationLifts, MAX_LIFTS, maxE1rm, maxPrEntry, onboardingGenerateInput, onboardingProfilePatch, ONBOARDING_STEPS, POPULAR_EXERCISES, stepProgress } from "./onboarding";
+import { ageToBirthYear, birthYearToAge, profileAnswers, calibrationLifts, MAX_LIFTS, maxE1rm, maxPrEntry, onboardingGenerateInput, onboardingProfilePatch, ONBOARDING_STEPS, POPULAR_EXERCISES, stepProgress } from "./onboarding";
 import { exerciseById } from "./exercises";
 import { prEntry } from "./prEntry";
 import { generatePlan } from "./coach/generate";
+import { PROFILE_DEFAULTS } from "./profile";
 
 const now = new Date(2026, 10, 12, 10);
 
@@ -107,5 +108,16 @@ describe("calibrationLifts", () => {
       ],
     };
     expect(calibrationLifts(session, { deadlift: 200 })).toEqual(["squat"]);
+  });
+});
+
+describe("profileAnswers", () => {
+  it("starts a re-run from what the profile holds", () => {
+    const p = { ...PROFILE_DEFAULTS, goal: "strength" as const, priority_lifts: ["squat"], experience: "3to5" as const, bodyweight_kg: 82, birth_year: 1996, days_per_week: 4, session_minutes: 90 as const };
+    expect(profileAnswers(p, now)).toEqual({ goal: "strength", priority: ["squat"], experience: "3to5", bodyweight: 82, age: 30, days: 4, minutes: 90 });
+  });
+
+  it("leaves unanswered fields out", () => {
+    expect(profileAnswers(PROFILE_DEFAULTS, now)).toEqual({ goal: "hybrid" });
   });
 });

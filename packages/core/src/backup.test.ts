@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildBackup, newById, parseBackup, setsToCsv, type StoredSet } from "./index";
+import { buildBackup, importableProfile, newById, parseBackup, setsToCsv, type StoredSet } from "./index";
 
 const set = (id: string, extra: Partial<StoredSet> = {}): StoredSet => ({ id, exerciseId: "squat", weight: 100, reps: 5, at: "2026-11-05T10:30:00.000Z", ...extra });
 
@@ -42,6 +42,18 @@ describe("backup", () => {
 
   it("keeps only what isn't here yet", () => {
     expect(newById([set("a")], [set("a"), set("b")]).map((s) => s.id)).toEqual(["b"]);
+  });
+});
+
+describe("importableProfile", () => {
+  it("applies the onboarding fields and ignores bad values and the stamp", () => {
+    const r = importableProfile({ goal: "strength", experience: "1to3", bodyweight_kg: 82.5, height_cm: 5, sex: "male", birth_year: 1990, days_per_week: 4, session_minutes: 90, priority_lifts: ["squat"], onboarded_at: "2026-01-01" });
+    expect(r).toEqual({ goal: "strength", experience: "1to3", bodyweight_kg: 82.5, sex: "male", birth_year: 1990, days_per_week: 4, session_minutes: 90, priority_lifts: ["squat"] });
+  });
+
+  it("reads a file from before onboarding", () => {
+    expect(importableProfile({ goal: "hybrid", tone: "buddy", effort_scale: "rir" })).toEqual({ goal: "hybrid", tone: "buddy", effort_scale: "rir" });
+    expect(importableProfile({})).toEqual({});
   });
 });
 

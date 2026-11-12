@@ -11,7 +11,7 @@ import { Body, Label } from "./Type";
 type Note = { text: string; good: boolean };
 
 /** The user's own AI key for the coach: saved keys with Test and Remove, and the form to add one. */
-export function LlmKeys() {
+export function LlmKeys({ onLoaded }: { onLoaded?: (keys: LlmKeyInfo[]) => void }) {
   const { colors } = useTheme();
   const [keys, setKeys] = useState<LlmKeyInfo[] | null>(null);
   const [notes, setNotes] = useState<Record<string, Note | undefined>>({});
@@ -20,12 +20,14 @@ export function LlmKeys() {
 
   const load = useCallback(async () => {
     try {
-      setKeys(await listLlmKeys());
+      const list = await listLlmKeys();
+      setKeys(list);
+      onLoaded?.(list);
       setLoadError(false);
     } catch {
       setLoadError(true);
     }
-  }, []);
+  }, [onLoaded]);
 
   useEffect(() => {
     void load();

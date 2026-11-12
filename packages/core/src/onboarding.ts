@@ -159,3 +159,20 @@ export function calibrationLifts(session: PlanSession, e1rms: Readonly<Record<st
     .filter((e) => isMainLift(e.exerciseId) && !e1rms[e.exerciseId] && e.sets.every((s) => s.weight === undefined))
     .map((e) => e.exerciseId);
 }
+
+/** The answers a re-run starts from: what the profile already holds. */
+export function profileAnswers(p: Profile, now = new Date()): OnboardingAnswers {
+  const age = p.birth_year === null ? null : birthYearToAge(p.birth_year, now);
+  const a: OnboardingAnswers = {
+    goal: p.goal,
+    priority: p.goal === "strength" && p.priority_lifts.length ? p.priority_lifts : undefined,
+    experience: p.experience ?? undefined,
+    bodyweight: p.bodyweight_kg ?? undefined,
+    height: p.height_cm ?? undefined,
+    sex: p.sex ?? undefined,
+    age: age ?? undefined,
+    days: p.days_per_week ?? undefined,
+    minutes: p.session_minutes ?? undefined,
+  };
+  return Object.fromEntries(Object.entries(a).filter(([, v]) => v !== undefined));
+}

@@ -45,8 +45,9 @@ export function Profile(props: {
   onUpdate: (patch: Partial<ProfileData>) => void;
   onPlans: () => void;
   onGyms: () => void;
+  onSetup: () => void;
 }) {
-  const { email, profile, error, onUpdate, onPlans, onGyms } = props;
+  const { email, profile, error, onUpdate, onPlans, onGyms, onSetup } = props;
   const { colors } = useTheme();
   const { theme, setTheme } = useThemeSetting();
   const sync = useSyncStatus();
@@ -86,6 +87,7 @@ export function Profile(props: {
 
       <Section title="Training" hint="the coach plans around this">
         <Button label="Plans" onPress={onPlans} />
+        <Button label="Run setup again" onPress={onSetup} />
         <Segmented label="Goal" value={profile.goal} options={GOAL_OPTIONS} onChange={(goal) => onUpdate({ goal })} />
         <Segmented label="Effort" value={profile.effort_scale} options={EFFORT_OPTIONS} onChange={(effort_scale) => onUpdate({ effort_scale })} />
       </Section>

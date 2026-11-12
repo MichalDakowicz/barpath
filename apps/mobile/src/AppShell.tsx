@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { BackHandler, View } from "react-native";
 import { useProfile } from "./hooks/useProfile";
 import { useGyms } from "./lib/gyms";
+import { useOnboardingGate } from "./lib/useOnboardingGate";
 import { useKeyboardHeight } from "./lib/useKeyboardHeight";
 import { endSessionChat } from "./lib/useCoachChat";
 import { activeWorkout, useWorkouts } from "./lib/workouts";
@@ -12,6 +13,7 @@ import { GymScreen } from "./screens/GymScreen";
 import { Gyms } from "./screens/Gyms";
 import { History } from "./screens/History";
 import { NewPlan } from "./screens/NewPlan";
+import { Onboarding } from "./screens/Onboarding";
 import { PlanFlow, planRouteUp, type PlanRoute } from "./screens/PlanFlow";
 import { Plans } from "./screens/Plans";
 import { PrFeed } from "./screens/PrFeed";
@@ -44,7 +46,8 @@ export function AppShell({ user }: { user: User }) {
   const [page, setPage] = useState<Page>("today");
   const [focus, setFocus] = useState<string | null>(null);
   const [planRoute, setPlanRoute] = useState<PlanRoute | null>(null);
-  const { profile, update, error } = useProfile(user.id);
+  const { profile, update, error, loaded } = useProfile(user.id);
+  const setup = useOnboardingGate(user.id, profile, loaded, update);
   // What the screens read: the active gym's bar and plates over the profile's.
   const live = withGym(profile, activeGym(useGyms()));
   const [gymId, setGymId] = useState<string | null>(null);
@@ -54,6 +57,7 @@ export function AppShell({ user }: { user: User }) {
   useEffect(() => endSessionChat, []);
 
   useEffect(() => {
+    if (setup.open) return;
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
       if (page === "today") return false;
       const up = page === "plan" && planRoute ? planRouteUp(planRoute) : null;
@@ -62,7 +66,7 @@ export function AppShell({ user }: { user: User }) {
       return true;
     });
     return () => sub.remove();
-  }, [page, planRoute]);
+  }, [page, planRoute, setup.open]);
 
   const meta = user.user_metadata as { full_name?: string; avatar_url?: string };
   const openPlan = (id: string) => {
@@ -73,22 +77,34 @@ export function AppShell({ user }: { user: User }) {
     setFocus(id);
     setPage("records");
   };
+  const go = (p: Page) => !setup.open && setPage(p);
   const training = page === "workout" && workout;
   // The coach composer sits on the keyboard, so the nav steps aside while it is open.
   const keyboardOpen = useKeyboardHeight() > 0;
-  const hideNav = training || (page === "coach" && keyboardOpen);
+  const hideNav = setup.open || training || (page === "coach" && keyboardOpen);
 
   return (
     <View style={{ flex: 1 }}>
       <Header
         name={profile.display_name ?? meta.full_name ?? user.email ?? null}
         photo={meta.avatar_url}
-        onLogo={() => setPage("today")}
-        onProfile={() => setPage("profile")}
+        onLogo={() => go("today")}
+        onProfile={() => go("profile")}
         profileActive={page === "profile"}
       />
       <View style={{ flex: 1 }}>
-        {training ? (
+        {setup.open ? (
+          <Onboarding
+            userId={user.id}
+            profile={profile}
+            update={update}
+            rerun={setup.rerun}
+            onDone={(to) => {
+              setup.close();
+              setPage(to);
+            }}
+          />
+        ) : training ? (
           <WorkoutScreen workout={workout} bar={live.bar_kg} plates={live.plates} scale={live.effort_scale} onDone={() => setPage("today")} />
         ) : page === "records" ? (
           <Records
@@ -122,7 +138,7 @@ export function AppShell({ user }: { user: User }) {
         ) : page === "coach" ? (
           <Coach />
         ) : page === "profile" ? (
-          <Profile email={user.email} profile={profile} error={error} onUpdate={(p) => void update(p)} onPlans={() => setPage("plans")} onGyms={() => setPage("gyms")} />
+          <Profile email={user.email} profile={profile} error={error} onUpdate={(p) => void update(p)} onPlans={() => setPage("plans")} onGyms={() => setPage("gyms")} onSetup={setup.runAgain} />
         ) : (
           <Today bar={live.bar_kg} plates={live.plates} onLift={openLift} onTrain={() => setPage("workout")} onPlans={() => setPage("plans")} onCoach={() => setPage("coach")} />
         )}
