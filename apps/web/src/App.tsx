@@ -18,6 +18,7 @@ import { Profile } from "./screens/Profile";
 import { Records } from "./screens/Records";
 import { Today } from "./screens/Today";
 import { Avatar, Logo } from "./ui/brand";
+import { endSessionChat } from "./lib/useCoachChat";
 
 const LOCAL_KEY = "barpath.local";
 
@@ -78,6 +79,8 @@ export function App() {
       detachPrefs();
     }
   }, [userId]);
+
+  useEffect(() => endSessionChat, [userId]);
 
   const { profile, update, error } = useProfile(userId);
   // What the screens read: the active gym's bar and plates over the profile's.
