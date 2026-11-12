@@ -17,6 +17,12 @@ describe("backup", () => {
     expect(r.ok && [r.parts.sets.length, r.skipped, r.parts.plans]).toEqual([1, 1, []]);
   });
 
+  it("reads plans from before blocks existed", () => {
+    const plan = { id: "p", name: "Old", trainingDays: [1], active: true, sessions: [], updatedAt: "x" };
+    const r = parseBackup(JSON.stringify({ version: 2, plans: [plan] }));
+    expect(r.ok && r.parts.plans).toEqual([plan]);
+  });
+
   it("rejects files that aren't exports", () => {
     expect(parseBackup("nope")).toEqual({ ok: false, error: "That file isn't JSON." });
     expect(parseBackup('{"sets": []}').ok).toBe(false);

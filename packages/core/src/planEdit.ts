@@ -1,3 +1,4 @@
+import { setBlockWeeks, strengthCycle } from "./blocks";
 import type { Plan, PlanExercise, PlanSession, PlanSet } from "./plan";
 
 // Pure edits for the plan builders on both apps. Each returns a new plan; ids come from the app.
@@ -17,6 +18,19 @@ export function sessionName(plan: Plan): string {
     if (!plan.sessions.some((s) => s.name === name)) return name;
   }
 }
+
+/** Add the default strength cycle; it starts now, so earlier workouts don't count toward it. */
+export const addStrengthCycle = (plan: Plan, newId: () => string, now: string): Plan => ({ ...plan, blocks: strengthCycle(newId), cycleStart: now });
+
+export function removeCycle(plan: Plan): Plan {
+  const { blocks: _b, cycleStart: _c, ...rest } = plan;
+  return rest;
+}
+
+/** Back to week 1 of the cycle. */
+export const restartCycle = (plan: Plan, now: string): Plan => ({ ...plan, cycleStart: now });
+
+export const setPlanBlockWeeks = (plan: Plan, blockId: string, weeks: number): Plan => ({ ...plan, blocks: setBlockWeeks(plan.blocks ?? [], blockId, weeks) });
 
 /** A plan session or a workout: both hold a list of exercises with their sets. */
 type HasExercises = { exercises: PlanExercise[] };

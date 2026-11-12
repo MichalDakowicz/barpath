@@ -60,7 +60,7 @@ describe("coachSystemPrompt", () => {
   });
   it("teaches bubbles, interruptions and replies", () => {
     const p = coachSystemPrompt("buddy");
-    expect(COACH_PROMPT_VERSION).toBe(5);
+    expect(COACH_PROMPT_VERSION).toBe(6);
     expect(p).toContain("only ||| between bubbles");
     expect(p).toContain("[interrupted by the lifter]");
     expect(p).toContain("(replying to your earlier message");
@@ -96,8 +96,12 @@ import { newPlanOf } from "./change";
 describe("newPlanOf", () => {
   const sessions = [{ id: "a", name: "A", exercises: [{ exerciseId: "squat", sets: [{ reps: 5 }] }] }];
   it("reads a proposal for a new plan and rejects anything else", () => {
-    expect(newPlanOf({ name: "P", trainingDays: [1, 3], sessions })).toEqual({ name: "P", trainingDays: [1, 3], sessions });
+    expect(newPlanOf({ name: "P", trainingDays: [1, 3], sessions })).toEqual({ name: "P", trainingDays: [1, 3], sessions, blocks: [] });
     expect(newPlanOf(sessions)).toBeNull();
+    const blocks = [{ id: "b1", kind: "accumulation", weeks: 4 }, { id: "b2", kind: "deload", weeks: 1 }];
+    expect(newPlanOf({ name: "P", trainingDays: [1], sessions, blocks })?.blocks).toEqual(blocks);
+    expect(newPlanOf({ name: "P", trainingDays: [1], sessions, blocks: [{ id: "b", kind: "taper", weeks: 2 }] })?.blocks).toEqual([]);
+    expect(newPlanOf({ name: "P", trainingDays: [1], sessions, blocks: [{ id: "b", kind: "deload", weeks: 9 }] })?.blocks).toEqual([]);
     expect(newPlanOf({ name: "P", trainingDays: [9], sessions })).toBeNull();
     expect(newPlanOf({ name: "P", trainingDays: [1], sessions: [] })).toBeNull();
   });

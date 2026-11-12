@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activate, addSet, move, newPlan, sessionName, setsSummary, toggleDay, updateSet, type PlanExercise } from "./index";
+import { activate, addSet, addStrengthCycle, removeCycle, restartCycle, setPlanBlockWeeks, move, newPlan, sessionName, setsSummary, toggleDay, updateSet, type PlanExercise } from "./index";
 
 const plan = newPlan("p", "s1", "2026-11-05T00:00:00Z");
 
@@ -26,5 +26,29 @@ describe("plan edits", () => {
   });
   it("summarizes sets", () => {
     expect(setsSummary([{ reps: 5 }, { reps: 5 }, { reps: 3 }])).toBe("2 × 5 · 1 × 3");
+  });
+});
+
+describe("strength cycle edits", () => {
+  const ids = () => {
+    let n = 0;
+    return () => `b${++n}`;
+  };
+  it("adds the cycle starting now, restarts it and removes it", () => {
+    const withCycle = addStrengthCycle(plan, ids(), "2026-11-10T00:00:00Z");
+    expect(withCycle.blocks).toHaveLength(6);
+    expect(withCycle.cycleStart).toBe("2026-11-10T00:00:00Z");
+    expect(restartCycle(withCycle, "2026-12-01T00:00:00Z").cycleStart).toBe("2026-12-01T00:00:00Z");
+    const removed = removeCycle(withCycle);
+    expect(removed).not.toHaveProperty("blocks");
+    expect(removed).not.toHaveProperty("cycleStart");
+    expect(removed).toEqual(plan);
+  });
+  it("changes one block's weeks within 1 to 8", () => {
+    const withCycle = addStrengthCycle(plan, ids(), "t");
+    expect(setPlanBlockWeeks(withCycle, "b1", 6).blocks![0]!.weeks).toBe(6);
+    expect(setPlanBlockWeeks(withCycle, "b1", 20).blocks![0]!.weeks).toBe(8);
+    expect(setPlanBlockWeeks(withCycle, "b2", 0).blocks![1]!.weeks).toBe(1);
+    expect(withCycle.blocks![0]!.weeks).toBe(4);
   });
 });
