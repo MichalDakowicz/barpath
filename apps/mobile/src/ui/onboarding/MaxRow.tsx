@@ -1,10 +1,9 @@
-import { maxE1rm, type EffortScale } from "@barpath/core";
+import { draftAnswer, maxE1rm, type EffortScale, type MaxDraft } from "@barpath/core";
 import { StyleSheet, View } from "react-native";
 import { Chip } from "../Chip";
 import { NumField } from "../NumField";
 import { Body, Label } from "../Type";
 import { Group } from "./Controls";
-import { draftAnswer, type MaxDraft } from "./maxDraft";
 
 const MODES = [
   { id: "1rm", label: "1RM" },
@@ -37,24 +36,26 @@ export function MaxRow({ name, draft, scale, onChange }: Props) {
         <View style={s.row}>
           <View style={s.cell}>
             <Label>Kg</Label>
-            <NumField label={`${name} weight, kg`} value={draft.weight} optional min={1} max={1000} onChange={(weight) => set({ weight })} />
+            <NumField label={`${name} weight, kg`} value={draft.weight} optional strict min={1} max={1000} onChange={(weight) => set({ weight })} />
           </View>
           {draft.mode === "reps" && (
             <>
               <View style={s.cell}>
                 <Label>Reps</Label>
-                <NumField label={`${name} reps`} value={draft.reps} optional integer min={1} max={12} onChange={(reps) => set({ reps })} />
+                <NumField label={`${name} reps`} value={draft.reps} optional strict integer min={1} max={12} onChange={(reps) => set({ reps })} />
               </View>
               <View style={s.cell}>
                 <Label>{effort.label}</Label>
-                <NumField label={`${name} ${effort.label}, optional`} value={draft.effort} optional min={effort.min} max={effort.max} onChange={(v) => set({ effort: v })} />
+                <NumField label={`${name} ${effort.label}, optional`} value={draft.effort} optional strict min={effort.min} max={effort.max} onChange={(v) => set({ effort: v })} />
               </View>
             </>
           )}
         </View>
       )}
       {e1rm !== undefined && <Body style={s.live}>e1RM ≈ {Math.round(e1rm)} kg</Body>}
-      {draft.mode === "reps" && e1rm === undefined && <Label>Reps up to 12; effort is optional</Label>}
+      {draft.mode && draft.mode !== "unknown" && e1rm === undefined && (
+        <Label>{draft.mode === "reps" ? `Weight, reps up to 12, and ${effort.label} in halves (optional)` : "Enter the weight in kg"}</Label>
+      )}
       {draft.mode === "unknown" && <Body style={s.live}>No problem. Week one calibrates this lift: you pick a weight and Barpath works out your e1RM.</Body>}
     </Group>
   );

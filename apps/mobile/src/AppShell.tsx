@@ -83,6 +83,9 @@ export function AppShell({ user }: { user: User }) {
   const keyboardOpen = useKeyboardHeight() > 0;
   const hideNav = setup.open || training || (page === "coach" && keyboardOpen);
 
+  // Until the server says whether setup is due, show nothing rather than a flash of Today.
+  if (setup.pending) return <View style={{ flex: 1 }} />;
+
   return (
     <View style={{ flex: 1 }}>
       <Header

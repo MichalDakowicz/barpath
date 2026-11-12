@@ -1,7 +1,8 @@
-import { ONBOARDING_STEPS, type OnboardingStep, type Profile } from "@barpath/core";
+import { brights, ONBOARDING_STEPS, type OnboardingStep, type Profile } from "@barpath/core";
 import { useEffect, useRef } from "react";
-import { BackHandler, StyleSheet, View, type ScrollViewInstance } from "react-native";
+import { BackHandler, StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
 import { useKeyboardHeight } from "../lib/useKeyboardHeight";
+import { fonts } from "../theme/fonts";
 import { useOnboarding, type OnboardingExit, type OnboardingFlow } from "../lib/useOnboarding";
 import { AboutStep } from "../ui/onboarding/AboutStep";
 import { COACH_SAYS } from "../ui/onboarding/copy";
@@ -15,12 +16,13 @@ import { Progress } from "../ui/onboarding/Progress";
 import { Answer, Say } from "../ui/onboarding/Say";
 import { answerText } from "../ui/onboarding/summary";
 import { TimeStep } from "../ui/onboarding/TimeStep";
+import { Button } from "../ui/Button";
 import { Screen } from "../ui/Screen";
 
 interface Props {
   userId: string;
   profile: Profile;
-  update: (patch: Partial<Profile>) => Promise<void>;
+  update: (patch: Partial<Profile>) => Promise<boolean>;
   rerun: boolean;
   onDone: (to: OnboardingExit) => void;
 }
@@ -82,6 +84,14 @@ export function Onboarding({ userId, profile, update, rerun, onDone }: Props) {
             </View>
           ))}
           <Current step={step} flow={flow} scale={profile.effort_scale} />
+          {flow.error && (
+            <View style={s.chat}>
+              <Text style={s.error} accessibilityRole="alert">
+                {flow.error}
+              </Text>
+              <Button label="Retry" onPress={flow.retry} />
+            </View>
+          )}
         </View>
       </Screen>
     </View>
@@ -91,4 +101,5 @@ export function Onboarding({ userId, profile, update, rerun, onDone }: Props) {
 const s = StyleSheet.create({
   root: { flex: 1 },
   chat: { gap: 14 },
+  error: { color: brights.red, fontFamily: fonts.bodySemi, fontSize: 15 },
 });

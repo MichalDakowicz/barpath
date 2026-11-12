@@ -109,6 +109,12 @@ describe("calibrationLifts", () => {
     };
     expect(calibrationLifts(session, { deadlift: 200 })).toEqual(["squat"]);
   });
+
+  it("skips bodyweight lifts, even with a weight-0 history", () => {
+    const sets = [{ reps: 8 }];
+    const session = { id: "s", name: "A", exercises: [{ exerciseId: "pullup", sets }, { exerciseId: "chin-up", sets }, { exerciseId: "pushups", sets }] };
+    expect(calibrationLifts(session, { pullup: 0 })).toEqual([]);
+  });
 });
 
 describe("profileAnswers", () => {

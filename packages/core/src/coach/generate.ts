@@ -73,6 +73,11 @@ const SPLITS: Record<number, { days: Day[]; weekdays: number[] }> = {
 /** Whether an exercise id is one of the main lifts that get loads from an e1RM. */
 export const isMainLift = (id: string) => MAIN.some((m) => SLOTS[m].some((ch) => ch.id === id));
 
+const BODYWEIGHT = new Set(["pullup", "chin-up", "pushups"]);
+
+/** A main lift that is loaded with weight; bodyweight ones have no e1RM to calibrate. */
+export const isLoadedMainLift = (id: string) => isMainLift(id) && !BODYWEIGHT.has(id);
+
 const SESSION_CAP: Record<number, number> = { 45: 4, 60: 5, 90: 6 };
 
 export const MIN_DAYS = 2;

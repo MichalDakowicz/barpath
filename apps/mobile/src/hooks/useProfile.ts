@@ -51,7 +51,8 @@ export function useProfile(userId: string) {
     };
   }, [userId]);
 
-  async function update(patch: Partial<Profile>) {
+  /** Saves a patch; false when the server refused it. A failed patch puts back only its own fields. */
+  async function update(patch: Partial<Profile>): Promise<boolean> {
     const prev = latest.current;
     const next = { ...prev, ...patch };
     latest.current = next;
@@ -59,10 +60,14 @@ export function useProfile(userId: string) {
     setError(null);
     const { error: e } = await supabase.from("profile").update(patch).eq("id", userId);
     if (e) {
-      latest.current = prev;
-      setProfile(prev);
+      const undone = { ...latest.current, ...Object.fromEntries(Object.keys(patch).map((k) => [k, prev[k as keyof Profile]])) };
+      latest.current = undone;
+      setProfile(undone);
       setError("Couldn't save that change. Try again.");
-    } else remember(userId, next);
+      return false;
+    }
+    remember(userId, latest.current);
+    return true;
   }
 
   return { profile, update, error, loaded };

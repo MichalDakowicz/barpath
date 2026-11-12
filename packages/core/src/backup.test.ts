@@ -51,6 +51,10 @@ describe("importableProfile", () => {
     expect(r).toEqual({ goal: "strength", experience: "1to3", bodyweight_kg: 82.5, sex: "male", birth_year: 1990, days_per_week: 4, session_minutes: 90, priority_lifts: ["squat"] });
   });
 
+  it("rejects fractional integer fields", () => {
+    expect(importableProfile({ birth_year: 1990.5, days_per_week: 3.5 })).toEqual({});
+  });
+
   it("reads a file from before onboarding", () => {
     expect(importableProfile({ goal: "hybrid", tone: "buddy", effort_scale: "rir" })).toEqual({ goal: "hybrid", tone: "buddy", effort_scale: "rir" });
     expect(importableProfile({})).toEqual({});

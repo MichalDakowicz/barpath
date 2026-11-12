@@ -8,7 +8,7 @@ export interface OnboardingState {
   answers: OnboardingAnswers;
   skipped: OnboardingStep[];
   /** What the gym step did, so going back and answering again replaces it instead of duplicating it. */
-  gym?: { id: string | null; label: string };
+  gym?: { id: string | null; label: string; /** The gym that was active before this run made one, put back if the lifter answers again. */ prevActive?: string | null };
   /** Set ids of the maxes saved as PR entries, per lift. */
   maxSets: Record<string, string>;
   injuries?: { text: string; id: string };

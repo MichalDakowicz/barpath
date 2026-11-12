@@ -1,7 +1,7 @@
 import type { PlanSession } from "./plan";
 import type { Gym } from "./gym";
 import type { GenerateInput } from "./coach/generate";
-import { isMainLift } from "./coach/generate";
+import { isLoadedMainLift } from "./coach/generate";
 import { e1rm } from "./e1rm";
 import type { PrEntryInput } from "./prEntry";
 import { localDay } from "./prEntry";
@@ -153,10 +153,13 @@ export function onboardingGenerateInput(a: OnboardingAnswers, l: OnboardingLooku
   };
 }
 
-/** Main lifts in a session that have no e1RM and no planned weight: Today shows a calibration hint. */
+/**
+ * Loaded main lifts in a session that have no e1RM and no planned weight: Today shows a calibration
+ * hint. `e1rms` should hold the best e1RM from all logged sets, not just recent ones.
+ */
 export function calibrationLifts(session: PlanSession, e1rms: Readonly<Record<string, number>>): string[] {
   return session.exercises
-    .filter((e) => isMainLift(e.exerciseId) && !e1rms[e.exerciseId] && e.sets.every((s) => s.weight === undefined))
+    .filter((e) => isLoadedMainLift(e.exerciseId) && !e1rms[e.exerciseId] && e.sets.every((s) => s.weight === undefined))
     .map((e) => e.exerciseId);
 }
 

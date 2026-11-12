@@ -18,8 +18,8 @@ import {
   type Profile,
 } from "@barpath/core";
 import { randomUUID } from "expo-crypto";
-import { useEffect, useMemo, useState } from "react";
-import { addGym, deleteGym, useGyms } from "./gyms";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { addGym, deleteGym, setActiveGym, useGyms } from "./gyms";
 import { listLlmKeys } from "./llm";
 import { clearOnboarding, freshState, loadOnboarding, saveOnboarding, type OnboardingState } from "./onboardingState";
 import { clearPref, setPref, usePrefs } from "./prefs";
@@ -32,7 +32,7 @@ export type OnboardingExit = "today" | "coach";
 interface Options {
   userId: string;
   profile: Profile;
-  update: (patch: Partial<Profile>) => Promise<void>;
+  update: (patch: Partial<Profile>) => Promise<boolean>;
   /** Run again from Profile: starts from the profile's answers and never resumes a saved run. */
   rerun: boolean;
   onDone: (to: OnboardingExit) => void;
@@ -54,6 +54,9 @@ export function useOnboarding({ userId, profile, update, rerun, onDone }: Option
   const prefsNow = usePrefs();
   const [state, setState] = useState<OnboardingState>(() => (!rerun && loadOnboarding(userId)) || freshState(rerun ? profileAnswers(profile) : {}));
   const [hasKey, setHasKey] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const last = useRef<() => Promise<boolean>>(undefined);
+  const planSaved = useRef(false);
   const { step, answers } = state;
 
   useEffect(() => {
@@ -73,19 +76,36 @@ export function useOnboarding({ userId, profile, update, rerun, onDone }: Option
   const skip = () => setState((s) => advance(s, true));
   const next = (skipped = false) => setState((s) => advance(s, skipped));
 
-  /** Goal, about and time: patch the answers and the profile. */
-  function answer(patch: Partial<OnboardingAnswers>) {
-    const merged = { ...answers, ...patch };
-    void update(onboardingProfilePatch(merged));
-    setState((s) => advance({ ...s, answers: merged }, false));
+  /** Runs a save that has to reach the server; on failure the flow stays put with an error and Retry. */
+  async function run(action: () => Promise<boolean>) {
+    last.current = action;
+    setError(null);
+    if (!(await action())) setError("Couldn't save that. Check your connection and try again.");
   }
 
-  /** A gym from a template, or the one already active. Answering again replaces the gym this run made. */
+  /** Goal, about and time: patch the answers and the profile, then move on once the server has them. */
+  function answer(patch: Partial<OnboardingAnswers>) {
+    const merged = { ...answers, ...patch };
+    return run(async () => {
+      if (!(await update(onboardingProfilePatch(merged)))) return false;
+      setState((s) => advance({ ...s, answers: merged }, false));
+      return true;
+    });
+  }
+
+  /**
+   * A gym from a template (which becomes the active one), or the one already active. Answering again
+   * removes the gym this run made and brings back the one that was active before.
+   */
   function chooseGym(choice: GymTemplate | "keep") {
-    if (state.gym?.id) deleteGym(state.gym.id);
-    const kept = choice === "keep" ? gyms.find((g) => g.active && g.id !== state.gym?.id) : undefined;
+    const before = state.gym;
+    if (before?.id) deleteGym(before.id);
+    const prev = before ? (before.prevActive ?? null) : (gyms.find((g) => g.active)?.id ?? null);
+    if (prev && before?.id) setActiveGym(prev);
+    const kept = choice === "keep" ? gyms.find((g) => g.id === prev) : undefined;
     const made = choice === "keep" ? undefined : addGym(choice);
-    const gym = made ? { id: made.id, label: made.name } : { id: null, label: kept?.name ?? "My gym" };
+    if (made && prev) setActiveGym(made.id);
+    const gym = made ? { id: made.id, label: made.name, prevActive: prev } : { id: null, label: kept?.name ?? "My gym", prevActive: prev };
     setState((s) => advance({ ...s, gym }, false));
   }
 
@@ -127,20 +147,25 @@ export function useOnboarding({ userId, profile, update, rerun, onDone }: Option
     return null;
   }
 
+  /** Stamps setup as done, then leaves; the resume state stays until the stamp is saved. */
   function complete(to: OnboardingExit) {
-    void update({ onboarded_at: new Date().toISOString() });
-    clearOnboarding(userId);
-    onDone(to);
+    return run(async () => {
+      if (!(await update({ onboarded_at: new Date().toISOString() }))) return false;
+      clearOnboarding(userId);
+      onDone(to);
+      return true;
+    });
   }
 
   /** Save the generated plan as the active one and leave. */
   function acceptPlan(to: OnboardingExit) {
-    if (generated && !("error" in generated)) {
+    if (generated && !("error" in generated) && !planSaved.current) {
       const plan = toPlan(generated, randomUUID(), new Date().toISOString());
       savePlan(plan);
       setActivePlan(plan.id);
+      planSaved.current = true;
     }
-    complete(to);
+    return complete(to);
   }
 
   /** One step back; false when already on the first. */
@@ -151,9 +176,9 @@ export function useOnboarding({ userId, profile, update, rerun, onDone }: Option
     return true;
   }
 
-  const existingGym = gyms.find((g) => g.active && g.id !== state.gym?.id) ?? null;
+  const existingGym = (state.gym?.prevActive ? gyms.find((g) => g.id === state.gym?.prevActive) : gyms.find((g) => g.active && g.id !== state.gym?.id)) ?? null;
 
-  return { state, hasKey, setHasKey, generated, existingGym, answer, chooseGym, saveMaxes, savePrefs, skip, next, back, acceptPlan, skipSetup: () => complete("today") };
+  return { state, hasKey, setHasKey, generated, existingGym, error, retry: () => last.current && void run(last.current), answer, chooseGym, saveMaxes, savePrefs, skip, next, back, acceptPlan, skipSetup: () => complete("today") };
 }
 
 export type OnboardingFlow = ReturnType<typeof useOnboarding>;

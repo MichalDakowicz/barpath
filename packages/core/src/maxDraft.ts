@@ -1,6 +1,7 @@
-import { maxE1rm, type EffortScale, type MaxAnswer } from "@barpath/core";
+import { maxE1rm, type MaxAnswer } from "./onboarding";
+import type { EffortScale } from "./profile";
 
-/** One lift's inputs in the maxes step, in the lifter's own effort scale. */
+/** One lift's inputs in the maxes step, in the lifter's own effort scale. A NaN is a typed value that is out of range. */
 export interface MaxDraft {
   mode?: "1rm" | "reps" | "unknown";
   weight?: number;
@@ -8,15 +9,21 @@ export interface MaxDraft {
   effort?: number;
 }
 
-/** The answer a draft stands for; undefined while it is unanswered or incomplete. */
+/** The answer a draft stands for; undefined while it is unanswered, incomplete or invalid. */
 export function draftAnswer(d: MaxDraft, scale: EffortScale): MaxAnswer | undefined {
   if (d.mode === "unknown") return { kind: "unknown" };
-  if (d.weight === undefined) return undefined;
+  if (!d.mode || d.weight === undefined) return undefined;
   const a: MaxAnswer =
     d.mode === "1rm"
       ? { kind: "1rm", weight: d.weight }
       : { kind: "reps", weight: d.weight, reps: d.reps ?? 0, ...(d.effort === undefined ? {} : { rpe: scale === "rir" ? 10 - d.effort : d.effort }) };
-  return d.mode && maxE1rm(a) !== undefined ? a : undefined;
+  return maxE1rm(a) === undefined ? undefined : a;
+}
+
+/** "empty": nothing chosen; "incomplete": a mode is chosen but the numbers don't make a max yet. */
+export function draftState(d: MaxDraft, scale: EffortScale): "empty" | "valid" | "incomplete" {
+  if (!d.mode) return "empty";
+  return draftAnswer(d, scale) ? "valid" : "incomplete";
 }
 
 /** The draft an earlier answer came from, to show it again when the lifter comes back to the step. */

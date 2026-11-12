@@ -1,4 +1,4 @@
-import { calibrationLifts, cyclePosition, exerciseById, liftLookups, planDay, prescribedSession, setsSummary, type Accent, type Plan, type PlanSession, type PlateStock, type StoredSet, type Workout } from "@barpath/core";
+import { bestE1rm, calibrationLifts, cyclePosition, exerciseById, liftLookups, planDay, prescribedSession, setsSummary, type Accent, type Plan, type PlanSession, type PlateStock, type StoredSet, type Workout } from "@barpath/core";
 import { useMemo } from "react";
 import { StyleSheet, View } from "react-native";
 import { positionLabel, useRound } from "../lib/cycle";
@@ -39,9 +39,10 @@ export function TodayPlan({ plan, workouts, sets, bar, plates, onTrain, onPlans 
   const made = useMemo(() => (plan && next ? prescribedSession(plan, next, workouts, { round, ...lookups }) : null), [plan, next, workouts, round, lookups]);
   const calibrating = useMemo(() => {
     if (!made) return [];
-    const e1rms = Object.fromEntries(made.exercises.flatMap((e) => { const v = lookups.e1rm(e.exerciseId); return v ? [[e.exerciseId, v]] : []; }));
+    // All-time bests: a lift logged long ago still has an e1RM to load from.
+    const e1rms = Object.fromEntries(made.exercises.map((e) => [e.exerciseId, bestE1rm(sets.filter((x) => x.exerciseId === e.exerciseId)) ?? 0]));
     return calibrationLifts(made, e1rms);
-  }, [made, lookups]);
+  }, [made, sets]);
   const start = (planned: boolean) => {
     beginWorkout(planned && plan ? plan : undefined, planned && made ? made : undefined);
     onTrain();

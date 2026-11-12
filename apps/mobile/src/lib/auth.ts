@@ -5,6 +5,7 @@ import {
   statusCodes,
 } from "@react-native-google-signin/google-signin";
 import { forgetOwner } from "./db";
+import { clearOnboarding } from "./onboardingState";
 import { supabase } from "./supabase";
 
 const webClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
@@ -39,6 +40,8 @@ export async function signInWithGoogle(): Promise<SignInResult> {
 
 /** Ends the Supabase session and forgets the Google account, so the picker shows next time. */
 export async function signOut() {
+  const user = (await supabase.auth.getSession()).data.session?.user.id;
+  if (user) clearOnboarding(user);
   await supabase.auth.signOut();
   await GoogleSignin.signOut().catch(() => undefined);
 }
@@ -50,6 +53,7 @@ export async function deleteAccount(): Promise<string | null> {
   const { error } = await supabase.rpc("delete_my_account");
   if (error) return "Couldn't delete your account. Check your connection and try again.";
   forgetOwner(user);
+  clearOnboarding(user);
   await signOut();
   return null;
 }
