@@ -2,6 +2,7 @@ import type { Gym } from "../gym";
 import type { Goal } from "../profile";
 import { plateMath, STANDARD_PLATES } from "../plates";
 import { loadFor } from "../e1rm";
+import { exerciseById } from "../exercises";
 import type { Plan, PlanExercise, PlanSession, PlanSet } from "../plan";
 import { BLOCK_LABEL, strengthCycle, type PlanBlock } from "../blocks";
 
@@ -38,6 +39,26 @@ const SLOTS = {
 } satisfies Record<string, Choice[]>;
 
 type Slot = keyof typeof SLOTS;
+
+const SLOT_WORDS: Record<Slot, string> = {
+  squat: "squat",
+  hpush: "horizontal push",
+  hinge: "hinge",
+  vpush: "vertical push",
+  hpull: "horizontal pull",
+  vpull: "vertical pull",
+  quads: "quads",
+  hams: "hamstrings",
+  chest: "chest",
+  back: "back",
+  delts: "shoulders",
+  triceps: "triceps",
+  biceps: "biceps",
+  calves: "calves",
+  core: "core",
+};
+
+const nameOf = (id: string) => exerciseById(id)?.name ?? id.replace(/[_-]+/g, " ");
 
 /** Loaded with plates: their weights round to what the gym can build. */
 const BARBELL = new Set(Object.values(SLOTS).flat().filter((ch) => ch.needs.includes("barbell")).map((ch) => ch.id));
@@ -192,9 +213,9 @@ export function generatePlan(input: GenerateInput): GeneratedPlan | { error: str
     return { id: input.newId(), name: day.name, exercises };
   });
 
-  if (missing.size) notes.push(`The gym has nothing for: ${[...missing].join(", ")}. Those slots are left out.`);
-  const unloaded = new Set(sessions.flatMap((s) => s.exercises.map((e) => e.exerciseId)).filter((id) => isMainLift(id) && !input.e1rms[id]));
-  if (unloaded.size) notes.push(`No e1RM yet for ${[...unloaded].join(", ")}: weights are blank and fill in from what you lift first.`);
+  if (missing.size) notes.push(`The gym has nothing for: ${[...missing].map((m) => SLOT_WORDS[m]).join(", ")}. Those slots are left out.`);
+  const unloaded = new Set(sessions.flatMap((s) => s.exercises.map((e) => e.exerciseId)).filter((id) => isLoadedMainLift(id) && !input.e1rms[id]));
+  if (unloaded.size) notes.push(`No e1RM yet for ${[...unloaded].map(nameOf).join(", ")}: weights are blank and fill in from what you lift first.`);
   if (trimmed) notes.push(`Sessions are trimmed to fit about ${input.sessionMinutes} minutes: the last accessories are left out.`);
   notes.push(`Loads start at about RIR ${scheme.mainRir} (two reps in reserve) from your e1RMs and are rounded to your plates.`);
 

@@ -66,7 +66,8 @@ describe("generatePlan", () => {
     expect(ids).not.toContain("squat");
     expect(ids).not.toContain("bench");
     expect(ids).toContain("pushups");
-    expect(p.notes.join(" ")).toMatch(/nothing for/);
+    expect(p.notes.join(" ")).toMatch(/nothing for: .*horizontal pull/);
+    expect(p.notes.join(" ")).not.toMatch(/hpull|vpush/);
   });
 
   it("never repeats an exercise inside one session", () => {
@@ -79,7 +80,9 @@ describe("generatePlan", () => {
   it("notes lifts without an e1RM and names the plan by goal", () => {
     const p = ok(generatePlan(base({ e1rms: {}, goal: "hypertrophy", daysPerWeek: 3 })));
     expect(p.name).toBe("Size 3 days");
-    expect(p.notes.join(" ")).toMatch(/No e1RM yet/);
+    const note = p.notes.find((n) => n.startsWith("No e1RM yet")) ?? "";
+    expect(note).toMatch(/Back squat/);
+    expect(note).not.toMatch(/pullup|Pull-up|_/);
     expect(toPlan(p, "id", "t")).toMatchObject({ id: "id", active: false, name: "Size 3 days" });
   });
 });
