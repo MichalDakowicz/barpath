@@ -110,7 +110,8 @@ async function handle(req: Request): Promise<Response> {
   }));
   const saved = await db
     .from("chat_message")
-    .insert([...partialRows, { role: "user", content: message, reply_to: quote?.id ?? null, created_at: next() }])
+    // Every row names every column: a multi-row insert sends a missing key as null, not the default.
+    .insert([...partialRows, { role: "user", content: message, interrupted: false, reply_to: quote?.id ?? null, created_at: next() }])
     .select("id, role");
   const messageId = (saved.data as { id: string; role: string }[] | null)?.find((r) => r.role === "user")?.id;
   if (saved.error || !messageId) return reply(500, { error: "server_error" });
