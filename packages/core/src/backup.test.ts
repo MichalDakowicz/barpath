@@ -59,18 +59,11 @@ describe("backup", () => {
     const old = parseBackup(JSON.stringify({ version: 2, sets: [] }));
     expect(old.ok && old.parts.checkins).toEqual([]);
     const c = { id: "c1", day: "2026-11-13", stress: 2, soreness: { chest: 3 }, updatedAt: "t" };
-    const checkins = [c, { ...c, id: "c2", stress: 9, soreness: {} }, { ...c, id: "c3", day: "nope" }, { ...c, id: "c4", extra: 1 }];
+    const checkins = [c, { ...c, id: "c2", stress: 9, soreness: {} }, { ...c, id: "c3", day: "nope" }, { ...c, id: "c4", day: "2026-11-14", extra: 1 }];
     const r = parseBackup(JSON.stringify({ version: 2, checkins }));
-    expect(r.ok && r.parts.checkins).toEqual([c, { ...c, id: "c4" }]);
-  });
-
-  it("reads files from before check-ins, and keeps only valid check-ins", () => {
-    const old = parseBackup(JSON.stringify({ version: 2, sets: [] }));
-    expect(old.ok && old.parts.checkins).toEqual([]);
-    const c = { id: "c1", day: "2026-11-13", stress: 2, soreness: { chest: 3 }, updatedAt: "t" };
-    const checkins = [c, { ...c, id: "c2", stress: 9, soreness: {} }, { ...c, id: "c3", day: "nope" }, { ...c, id: "c4", extra: 1 }];
-    const r = parseBackup(JSON.stringify({ version: 2, checkins }));
-    expect(r.ok && r.parts.checkins).toEqual([c, { ...c, id: "c4" }]);
+    expect(r.ok && r.parts.checkins).toEqual([c, { ...c, id: "c4", day: "2026-11-14" }]);
+    const dup = parseBackup(JSON.stringify({ version: 2, checkins: [c, { ...c, id: "c5", stress: 4, updatedAt: "u" }, { ...c, day: "2026-02-31", id: "c6" }] }));
+    expect(dup.ok && dup.parts.checkins.map((x) => x.id)).toEqual(["c5"]);
   });
 
   it("rejects files that aren't exports", () => {

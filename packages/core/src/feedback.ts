@@ -1,4 +1,5 @@
 import type { Workout } from "./plan";
+import { localDay } from "./prEntry";
 import type { FeedbackMuscle, Muscle } from "./muscles";
 
 // Post-workout feedback: per muscle group trained (pump, workload), one overall row (performance),
@@ -89,30 +90,37 @@ export const SORENESS_OPTIONS: LevelOption[] = [
   { value: 2, label: "Still sore" },
 ];
 
-const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+export interface SorenessWorkout {
+  workout: Workout;
+  /** The muscles to ask about for this workout, in the order they were asked. */
+  muscles: Muscle[];
+}
 
 export interface SorenessDue {
-  workout: Workout;
-  /** The muscles whose soreness is still unanswered, in the order they were asked. */
+  /** Every workout that started yesterday (local time) with muscles to ask about, latest first. */
+  workouts: SorenessWorkout[];
+  /** All their muscles, each once. */
   muscles: Muscle[];
 }
 
 /**
- * The workout whose soreness card belongs on Today: it finished yesterday (local time), has
- * feedback, and some muscle there has no soreness answer yet. Null when nothing is due. With `answered`
- * the muscles already answered count too, for editing the answers.
+ * The soreness questions that belong on Today: for each workout that started yesterday (local time),
+ * finished and has feedback, the muscles with no soreness answer yet. Null when nothing is due. With
+ * `answered` the muscles already answered count too, for editing the answers.
  */
 export function sorenessDue(workouts: readonly Workout[], feedback: readonly SessionFeedback[], now = new Date(), answered = false): SorenessDue | null {
-  const yesterday = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
-  const due = workouts
-    .filter((w) => w.endedAt && dayKey(new Date(w.endedAt)) === yesterday)
-    .sort((a, b) => (b.endedAt ?? "").localeCompare(a.endedAt ?? ""));
-  for (const workout of due) {
-    const muscles = feedback
-      .filter((f) => f.workoutId === workout.id && f.muscle !== "overall" && (answered || f.soreness === undefined))
-      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
-      .map((f) => f.muscle as Muscle);
-    if (muscles.length) return { workout, muscles };
-  }
-  return null;
+  const yesterday = localDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+  const asked = workouts
+    .filter((w) => w.endedAt && localDay(new Date(w.startedAt)) === yesterday)
+    .sort((a, b) => (b.endedAt ?? "").localeCompare(a.endedAt ?? ""))
+    .map((workout) => ({
+      workout,
+      muscles: feedback
+        .filter((f) => f.workoutId === workout.id && f.muscle !== "overall" && (answered || f.soreness === undefined))
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+        .map((f) => f.muscle as Muscle),
+    }))
+    .filter((w) => w.muscles.length);
+  if (!asked.length) return null;
+  return { workouts: asked, muscles: [...new Set(asked.flatMap((w) => w.muscles))] };
 }

@@ -41,7 +41,7 @@ const SLEEP_START = 7;
 
 const isScore = (v: unknown): v is Score => typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 5;
 const isSleep = (v: unknown): v is number => typeof v === "number" && v >= SLEEP_MIN_H && v <= SLEEP_MAX_H && Number.isInteger(v * 2);
-const isDay = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
+const isDay = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
 
 /** The valid entries of a soreness object; unknown muscles and values outside 1 to 5 are dropped. */
 function cleanSoreness(v: unknown): Checkin["soreness"] {
@@ -90,6 +90,17 @@ export function parseCheckin(raw: Record<string, unknown>): Checkin | null {
     updatedAt: raw.updatedAt,
   };
   return checkin.stress || checkin.fatigue || checkin.sleepH !== undefined || Object.keys(checkin.soreness).length ? checkin : null;
+}
+
+/** One check-in per id and per day: the most recently updated wins, and the list keeps its order. */
+export function dedupeCheckins(checkins: readonly Checkin[]): Checkin[] {
+  const byDay = new Map<string, Checkin>();
+  for (const c of checkins) {
+    const old = byDay.get(c.day);
+    if (!old || c.updatedAt > old.updatedAt) byDay.set(c.day, c);
+  }
+  const ids = new Set<string>();
+  return checkins.filter((c) => byDay.get(c.day) === c && !ids.has(c.id) && ids.add(c.id));
 }
 
 /** Next sleep estimate for the stepper: it starts at 7 h when empty, then moves by half hours within 0 to 14. */

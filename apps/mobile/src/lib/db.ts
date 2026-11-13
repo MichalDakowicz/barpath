@@ -280,11 +280,13 @@ export function docSent(table: DocTable, id: string, data: string, deleted: bool
   else db.runSync(`update ${table} set dirty = 0 where id = ? and data = ? and deleted = 0`, id, data);
 }
 
-/** Server snapshot replaces every doc without unsent local changes. */
-export function replaceDocs(table: DocTable, owner: string, docs: { id: string }[]) {
+/** Server snapshot replaces every doc without unsent local changes. `uniqueKey` names docs the server keeps one of (a day's check-in): a server doc sharing the key of an unsent local one is skipped. */
+export function replaceDocs<T extends { id: string }>(table: DocTable, owner: string, docs: T[], uniqueKey?: (d: T) => string) {
   db.withTransactionSync(() => {
     db.runSync(`delete from ${table} where owner = ? and dirty = 0`, owner);
+    const unsent = new Set(uniqueKey ? loadDirtyDocs<T>(table, owner).map((d) => uniqueKey(d.doc)) : []);
     for (const d of docs) {
+      if (uniqueKey && unsent.has(uniqueKey(d))) continue;
       db.runSync(`insert or ignore into ${table} (id, owner, data) values (?, ?, ?)`, d.id, owner, JSON.stringify(d));
     }
   });

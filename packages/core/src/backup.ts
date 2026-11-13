@@ -1,5 +1,5 @@
 import { parseBlocks } from "./blocks";
-import { parseCheckin, type Checkin } from "./checkin";
+import { dedupeCheckins, parseCheckin, type Checkin } from "./checkin";
 import { exerciseById } from "./exercises";
 import type { SessionFeedback } from "./feedback";
 import type { Gym } from "./gym";
@@ -139,7 +139,7 @@ export function parseBackup(text: string): ParsedBackup {
     feedback: arr(data.feedback).filter(validFeedback) as unknown as SessionFeedback[],
     landmarks: arr(data.landmarks).filter((l) => (MUSCLES as readonly unknown[]).includes(l.muscle) && landmarkValue(l.mev) && landmarkValue(l.mrv) && !(typeof l.mev === "number" && typeof l.mrv === "number" && l.mev > l.mrv)) as unknown as LandmarkOverride[],
     metrics: arr(data.metrics).filter(validMetric).map((m) => ({ day: m.day, kind: m.kind, value: m.value, source: m.source, device: m.device })) as unknown as MetricSample[],
-    checkins: arr(data.checkins).flatMap((c) => parseCheckin(c) ?? []),
+    checkins: dedupeCheckins(arr(data.checkins).flatMap((c) => parseCheckin(c) ?? [])),
   };
   return { ok: true, parts, skipped: rawSets.length - sets.length };
 }

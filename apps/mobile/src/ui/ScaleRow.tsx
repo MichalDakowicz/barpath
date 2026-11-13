@@ -18,14 +18,16 @@ export function ScaleRow({ label, ends, value, onChange }: ScaleRowProps) {
   return (
     <View style={s.row}>
       <Label>{label}</Label>
-      <View style={s.chips}>
-        {SCORES.map((n) => (
-          <Chip key={n} label={String(n)} on={value === n} accessibilityLabel={`${label} ${n} of 5, ${n === 1 ? ends[0] : n === 5 ? ends[1] : "in between"}`} onPress={() => onChange(value === n ? undefined : n)} />
-        ))}
-      </View>
-      <View style={s.ends}>
-        <Label>{ends[0]}</Label>
-        <Label>{ends[1]}</Label>
+      <View style={s.scale}>
+        <View style={s.chips}>
+          {SCORES.map((n) => (
+            <Chip key={n} label={String(n)} on={value === n} accessibilityLabel={`${label} ${n} of 5, ${n === 1 ? ends[0] : n === 5 ? ends[1] : "in between"}`} onPress={() => onChange(value === n ? undefined : n)} />
+          ))}
+        </View>
+        <View style={s.ends}>
+          <Label>{ends[0]}</Label>
+          <Label>{ends[1]}</Label>
+        </View>
       </View>
     </View>
   );
@@ -33,6 +35,7 @@ export function ScaleRow({ label, ends, value, onChange }: ScaleRowProps) {
 
 const s = StyleSheet.create({
   row: { gap: 6 },
+  scale: { alignSelf: "flex-start", gap: 6 },
   chips: { flexDirection: "row", gap: 8 },
   ends: { flexDirection: "row", justifyContent: "space-between" },
 });

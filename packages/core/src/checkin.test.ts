@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkinDue, checkinFromRow, checkinSummary, checkinToRow, parseCheckin, sorenessToLevel, stepSleep, type Checkin, type Workout } from "./index";
+import { checkinDue, dedupeCheckins, checkinFromRow, checkinSummary, checkinToRow, parseCheckin, sorenessToLevel, stepSleep, type Checkin, type Workout } from "./index";
 
 const checkin = (extra: Partial<Checkin> = {}): Checkin => ({ id: "c1", day: "2026-11-13", soreness: {}, updatedAt: "t", ...extra });
 const workout = (startedAt: Date): Workout => ({ id: "w", name: "x", startedAt: startedAt.toISOString(), exercises: [] });
@@ -22,8 +22,19 @@ describe("parseCheckin", () => {
   it("rejects a missing id, a bad day, or nothing answered", () => {
     expect(parseCheckin({ ...checkin({ stress: 3 }), id: "" })).toBeNull();
     expect(parseCheckin({ ...checkin({ stress: 3 }), day: "13/11/2026" })).toBeNull();
+    expect(parseCheckin({ ...checkin({ stress: 3 }), day: "2026-02-31" })).toBeNull();
     expect(parseCheckin({ ...checkin() })).toBeNull();
     expect(parseCheckin({ ...checkin(), stress: 6, soreness: { toes: 1 } })).toBeNull();
+  });
+});
+
+describe("dedupeCheckins", () => {
+  it("keeps one per day, the latest updated, and one per id", () => {
+    const a = checkin({ id: "a", stress: 1, updatedAt: "2026-11-13T07:00" });
+    const b = checkin({ id: "b", stress: 2, updatedAt: "2026-11-13T08:00" });
+    const c = checkin({ id: "c", day: "2026-11-12", updatedAt: "t" });
+    expect(dedupeCheckins([a, c, b])).toEqual([c, b]);
+    expect(dedupeCheckins([c, { ...c, day: "2026-11-11" }])).toEqual([c]);
   });
 });
 

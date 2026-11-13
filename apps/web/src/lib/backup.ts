@@ -164,9 +164,11 @@ export async function importParts(parts: BackupParts, signedIn: boolean, onProfi
         metrics += chunk.length;
       }
     }
-    if (parts.checkins.length) {
-      const { error } = await supabase.from("checkin").upsert(parts.checkins.map(checkinToRow), { onConflict: "owner,day", ignoreDuplicates: true });
-      if (!error) checkins = parts.checkins.length;
+    for (let i = 0; i < parts.checkins.length; i += 500) {
+      const chunk = parts.checkins.slice(i, i + 500);
+      const { error } = await supabase.from("checkin").upsert(chunk.map(checkinToRow), { onConflict: "owner,day", ignoreDuplicates: true });
+      if (error) break;
+      checkins += chunk.length;
     }
   }
   const settings = importableProfile(parts.profile);

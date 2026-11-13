@@ -17,9 +17,13 @@ interface DocStoreOptions<T, R> {
   pushOrder?: (a: T, b: T) => number;
   /** Whether the doc's parent is gone on this device: a doc the server refuses for a missing parent is then dropped, not retried forever. */
   orphaned?: (d: T) => boolean;
+  /** Columns of a unique index besides the id (e.g. "owner,day"): pushes upsert on them, so a doc made on another device for the same key replaces it instead of failing. */
+  onConflict?: string;
+  /** The doc's value for that unique key; a pulled doc never sits beside an unsent local one with the same key. */
+  uniqueKey?: (d: T) => string;
 }
 
-export function createDocStore<T extends { id: string }, R>({ table, columns, fromRow, toRow, pushOrder, orphaned }: DocStoreOptions<T, R>) {
+export function createDocStore<T extends { id: string }, R>({ table, columns, fromRow, toRow, pushOrder, orphaned, onConflict, uniqueKey }: DocStoreOptions<T, R>) {
   let owner: string | null = null;
   let docs: T[] = [];
   let busy = false;
@@ -49,11 +53,17 @@ export function createDocStore<T extends { id: string }, R>({ table, columns, fr
     const dirty = loadDirtyDocs<T>(table, user);
     if (pushOrder) dirty.sort((a, b) => pushOrder(a.doc, b.doc));
     let dropped = false;
+    let refused = false;
     for (const d of dirty) {
       const { error } = d.deleted
         ? await supabase.from(table).delete().eq("id", d.doc.id)
-        : await supabase.from(table).upsert(toRow(d.doc));
+        : await supabase.from(table).upsert(toRow(d.doc), onConflict ? { onConflict } : undefined);
       if (error) {
+        // A unique violation that stays after the upsert would block every doc behind it: skip it and retry later.
+        if (error.code === "23505" && onConflict) {
+          refused = true;
+          continue;
+        }
         if (error.code !== "23503" || d.deleted || !orphaned?.(d.doc)) return false;
         deleteDocLocal(table, user, d.doc.id);
         docSent(table, d.doc.id, d.data, true);
@@ -67,7 +77,7 @@ export function createDocStore<T extends { id: string }, R>({ table, columns, fr
       docs = loadDocs<T>(table, user);
       emit();
     }
-    return true;
+    return !refused;
   }
 
   // One push at a time; a flush joins a push already running instead of starting another.
@@ -94,7 +104,7 @@ export function createDocStore<T extends { id: string }, R>({ table, columns, fr
         // A flush sent docs mid-pull, so the snapshot may miss them: pull again instead.
         if (pushes !== before) schedule(0);
         else if (data && owner === user) {
-          replaceDocs(table, user, (data as R[]).map(fromRow));
+          replaceDocs(table, user, (data as R[]).map(fromRow), uniqueKey);
           docs = loadDocs<T>(table, user);
           emit();
         }
