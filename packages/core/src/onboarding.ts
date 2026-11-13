@@ -11,7 +11,7 @@ import type { EffortScale, Experience, Goal, Profile, SessionMinutes, Sex } from
 // The phone's first-run flow: a scripted chat, no LLM. These are its steps, answers and the
 // pure mapping from answers to profile fields, PR entries and a first plan.
 
-export const ONBOARDING_STEPS = ["goal", "about", "time", "gym", "maxes", "prefs", "key", "plan"] as const;
+export const ONBOARDING_STEPS = ["goal", "about", "time", "gym", "maxes", "prefs", "watch", "key", "plan"] as const;
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
 
 /** 1-based position of a step, for a "3 of 8" indicator. */

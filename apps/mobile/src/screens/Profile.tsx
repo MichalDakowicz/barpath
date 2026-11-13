@@ -8,6 +8,7 @@ import { useTheme } from "../theme/useTheme";
 import { Eyebrow, Section } from "../ui/Bits";
 import { Button } from "../ui/Button";
 import { ExercisePrefs } from "../ui/ExercisePrefs";
+import { HealthSection } from "../ui/HealthSection";
 import { LlmKeys } from "../ui/LlmKeys";
 import { Screen } from "../ui/Screen";
 import { Segmented } from "../ui/Segmented";
@@ -102,6 +103,8 @@ export function Profile(props: {
         <Segmented label="Tone" value={profile.tone} options={TONE_OPTIONS} onChange={(tone) => onUpdate({ tone })} />
         <LlmKeys />
       </Section>
+
+      <HealthSection />
 
       <Section title="Appearance" hint="this phone">
         <Segmented label="Theme" value={theme} options={THEMES} onChange={setTheme} />

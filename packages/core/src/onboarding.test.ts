@@ -9,9 +9,13 @@ const now = new Date(2026, 10, 12, 10);
 
 describe("steps", () => {
   it("numbers the steps from 1", () => {
-    expect(ONBOARDING_STEPS).toHaveLength(8);
-    expect(stepProgress("goal")).toEqual({ index: 1, total: 8 });
-    expect(stepProgress("plan")).toEqual({ index: 8, total: 8 });
+    expect(ONBOARDING_STEPS).toHaveLength(9);
+    expect(stepProgress("goal")).toEqual({ index: 1, total: 9 });
+    expect(stepProgress("plan")).toEqual({ index: 9, total: 9 });
+  });
+
+  it("asks about a watch after preferences and before the key", () => {
+    expect(ONBOARDING_STEPS.slice(5, 8)).toEqual(["prefs", "watch", "key"]);
   });
 
   it("asks max lifts that are starter exercises", () => {

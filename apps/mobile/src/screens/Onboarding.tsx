@@ -1,6 +1,7 @@
 import { brights, ONBOARDING_STEPS, type OnboardingStep, type Profile } from "@barpath/core";
 import { useEffect, useRef } from "react";
 import { BackHandler, StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
+import { useHealthState } from "../lib/healthState";
 import { useKeyboardHeight } from "../lib/useKeyboardHeight";
 import { fonts } from "../theme/fonts";
 import { useOnboarding, type OnboardingExit, type OnboardingFlow } from "../lib/useOnboarding";
@@ -16,6 +17,7 @@ import { Progress } from "../ui/onboarding/Progress";
 import { Answer, Say } from "../ui/onboarding/Say";
 import { answerText } from "../ui/onboarding/summary";
 import { TimeStep } from "../ui/onboarding/TimeStep";
+import { WatchStep } from "../ui/onboarding/WatchStep";
 import { Button } from "../ui/Button";
 import { Screen } from "../ui/Screen";
 
@@ -41,6 +43,8 @@ function Current({ step, flow, scale }: { step: OnboardingStep; flow: Onboarding
       return <MaxesStep flow={flow} scale={scale} />;
     case "prefs":
       return <PrefsStep flow={flow} />;
+    case "watch":
+      return <WatchStep flow={flow} />;
     case "key":
       return <KeyStep flow={flow} />;
     case "plan":
@@ -52,6 +56,7 @@ function Current({ step, flow, scale }: { step: OnboardingStep; flow: Onboarding
 export function Onboarding({ userId, profile, update, rerun, onDone }: Props) {
   const flow = useOnboarding({ userId, profile, update, rerun, onDone });
   const { state, hasKey } = flow;
+  const watch = useHealthState().connected;
   const { step } = state;
   const scroll = useRef<ScrollViewInstance>(null);
   const keyboard = useKeyboardHeight();
@@ -80,7 +85,7 @@ export function Onboarding({ userId, profile, update, rerun, onDone }: Props) {
           {done.map((d) => (
             <View key={d} style={s.chat}>
               <Say>{COACH_SAYS[d]}</Say>
-              <Answer text={answerText(d, state, hasKey)} />
+              <Answer text={answerText(d, state, hasKey, watch)} />
             </View>
           ))}
           <Current step={step} flow={flow} scale={profile.effort_scale} />
