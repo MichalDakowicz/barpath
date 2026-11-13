@@ -1,6 +1,7 @@
 import { exerciseById, move, newSession, sessionName, setsSummary, toggleDay, type Plan, type PlanSession } from "@barpath/core";
 import { deletePlan, savePlan, setActivePlan } from "../lib/plans";
 import { useCycleWorkouts } from "../lib/workouts";
+import { CycleOverview } from "../ui/CycleOverview";
 import { CycleSection } from "../ui/CycleSection";
 import { DayToggles } from "../ui/DayToggles";
 
@@ -100,6 +101,8 @@ export function PlanEditor({ plan }: { plan: Plan }) {
       </section>
 
       <CycleSection plan={plan} cycle={cycle} />
+
+      <CycleOverview plan={plan} cycle={cycle} />
 
       <div>
         <button className="btn" type="button" onClick={remove}>

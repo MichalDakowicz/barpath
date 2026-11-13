@@ -141,7 +141,7 @@ function maxDay(e: PlanExercise, c: Ctx): PlanExercise {
 }
 
 /** The test week's max-day lift: the first with a loaded normal set (or a known e1RM), else the first with any normal set. */
-function maxDayLift(session: PlanSession, c: Ctx): number {
+export function maxDayLift(session: PlanSession, c: Lookups): number {
   const loaded = session.exercises.findIndex((e) => e.sets.some((s) => isNormal(s) && hasLoad(s)) || (countNormal(e) > 0 && !!c.e1rm?.(e.exerciseId)));
   return loaded >= 0 ? loaded : session.exercises.findIndex((e) => countNormal(e) > 0);
 }

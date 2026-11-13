@@ -113,7 +113,7 @@ const listOf = (changes: readonly SetChange[]) => changes.map((c) => `${MUSCLE_L
 
 /** The lifts a block prescribes and the test week is built on: the starter six, and the first exercise of a session. */
 const STARTERS = new Set(EXERCISES.map((e) => e.id));
-const isMain = (e: { exerciseId: string }, index: number) => index === 0 || STARTERS.has(e.exerciseId);
+export const isMain = (e: { exerciseId: string }, index: number) => index === 0 || STARTERS.has(e.exerciseId);
 
 interface Verdict {
   delta: number;

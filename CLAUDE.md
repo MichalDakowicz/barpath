@@ -184,7 +184,8 @@ and tests pass.
   Done since: strength blocks (plan `blocks` + `cycle_start`, per-week prescriptions in core, cycle strip and week picker on web and phone).
   Done since: phone onboarding (scripted chat, first plan by code, calibration week note).
   Done since: phone set sync fix (orphan skipped sets), History by workout, post-workout feedback + weekly set adjustments + Size ramp.
-  Next: web plan viewer and editor (blocks, weeks, sessions), then Phase 3 (readiness).
+  Done since: web plan viewer (cycle at a glance).
+  Next: Phase 3 (readiness).
 
 ## When unsure
 

@@ -12,7 +12,10 @@ export function Plans({ planId, sessionId }: { planId?: string; sessionId?: stri
   const plans = [...usePlans()].sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name));
   const error = usePlansError();
   const open = planId ? plans.find((p) => p.id === planId) : undefined;
-  const session = open?.sessions.find((x) => x.id === sessionId);
+  // `<session>?week=N` opens the session at week N of the cycle.
+  const [sessionKey = "", query] = (sessionId ?? "").split("?");
+  const week = Number(new URLSearchParams(query).get("week") ?? NaN);
+  const session = open?.sessions.find((x) => x.id === sessionKey);
   const alert = error && (
     <p className="alert" role="alert">
       {error}
@@ -24,7 +27,7 @@ export function Plans({ planId, sessionId }: { planId?: string; sessionId?: stri
     return (
       <>
         {alert}
-        {session ? <SessionPage plan={open} session={session} /> : <PlanEditor plan={open} />}
+        {session ? <SessionPage key={`${session.id}${query ?? ""}`} plan={open} session={session} week={Number.isInteger(week) && week >= 0 ? week : null} /> : <PlanEditor plan={open} />}
       </>
     );
   }
