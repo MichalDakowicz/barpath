@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { BackHandler, View } from "react-native";
 import { useProfile } from "./hooks/useProfile";
 import { useGyms } from "./lib/gyms";
+import { useHealthOnOpen } from "./lib/useHealth";
 import { useOnboardingGate } from "./lib/useOnboardingGate";
 import { useKeyboardHeight } from "./lib/useKeyboardHeight";
 import { endSessionChat } from "./lib/useCoachChat";
@@ -54,6 +55,8 @@ export function AppShell({ user }: { user: User }) {
   const [gymId, setGymId] = useState<string | null>(null);
   const [feedbackFor, setFeedbackFor] = useState<string | null>(null);
   const workout = activeWorkout(useWorkouts());
+
+  useHealthOnOpen();
 
   // The coach chat lives as long as this signed-in session, not the Coach screen.
   useEffect(() => endSessionChat, []);

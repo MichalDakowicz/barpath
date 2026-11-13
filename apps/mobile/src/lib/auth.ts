@@ -5,6 +5,7 @@ import {
   statusCodes,
 } from "@react-native-google-signin/google-signin";
 import { forgetOwner } from "./db";
+import { resetHealth } from "./health";
 import { clearOnboarding } from "./onboardingState";
 import { supabase } from "./supabase";
 
@@ -42,6 +43,7 @@ export async function signInWithGoogle(): Promise<SignInResult> {
 export async function signOut() {
   const user = (await supabase.auth.getSession()).data.session?.user.id;
   if (user) clearOnboarding(user);
+  await resetHealth();
   await supabase.auth.signOut();
   await GoogleSignin.signOut().catch(() => undefined);
 }

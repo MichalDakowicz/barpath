@@ -5,7 +5,7 @@ const set = (id: string, extra: Partial<StoredSet> = {}): StoredSet => ({ id, ex
 
 describe("backup", () => {
   it("round-trips a full export", () => {
-    const b = buildBackup({ profile: { goal: "strength" }, sets: [set("a")], plans: [], workouts: [], gyms: [], prefs: [{ id: "bench", pref: "avoid", updatedAt: "x" }], notes: [], feedback: [], landmarks: [] }, new Date("2026-11-05T12:00:00Z"));
+    const b = buildBackup({ profile: { goal: "strength" }, sets: [set("a")], plans: [], workouts: [], gyms: [], prefs: [{ id: "bench", pref: "avoid", updatedAt: "x" }], notes: [], feedback: [], landmarks: [], metrics: [] }, new Date("2026-11-05T12:00:00Z"));
     const r = parseBackup(JSON.stringify(b));
     expect(r.ok && r.parts.sets).toEqual([set("a")]);
     expect(r.ok && r.parts.prefs[0]?.pref).toBe("avoid");
@@ -44,6 +44,15 @@ describe("backup", () => {
     const r = parseBackup(JSON.stringify({ version: 2, feedback, landmarks }));
     expect(r.ok && r.parts.feedback.map((f) => f.id)).toEqual(["f1", "f2"]);
     expect(r.ok && r.parts.landmarks.map((l) => l.muscle)).toEqual(["chest", "back"]);
+  });
+
+  it("reads files from before health metrics, and keeps only valid metrics", () => {
+    const old = parseBackup(JSON.stringify({ version: 2, sets: [] }));
+    expect(old.ok && old.parts.metrics).toEqual([]);
+    const m = { day: "2026-11-12", kind: "rhr", value: 52, source: "com.mi.health", device: "Xiaomi Redmi Watch 5" };
+    const metrics = [m, { ...m, kind: "stress" }, { ...m, day: "12/11/2026" }, { ...m, value: "52" }, { ...m, source: "" }, { ...m, kind: "rhr_sleep", extra: 1 }];
+    const r = parseBackup(JSON.stringify({ version: 2, metrics }));
+    expect(r.ok && r.parts.metrics).toEqual([m, { ...m, kind: "rhr_sleep" }]);
   });
 
   it("rejects files that aren't exports", () => {

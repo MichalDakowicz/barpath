@@ -3,6 +3,7 @@ import { exerciseById } from "./exercises";
 import type { SessionFeedback } from "./feedback";
 import type { Gym } from "./gym";
 import type { LandmarkOverride } from "./landmarks";
+import { METRIC_KINDS, type MetricSample } from "./health";
 import { MUSCLES } from "./muscles";
 import type { ExerciseNote } from "./notes";
 import type { Plan, Workout } from "./plan";
@@ -11,7 +12,7 @@ import { EXPERIENCE_OPTIONS, SEX_OPTIONS, SESSION_MINUTES, type Profile } from "
 import type { StoredSet } from "./sync";
 
 // Full export and import. Everything the user owns, as JSON; never LLM keys (those can't be
-// read back by design). Version 1 files (sets only) and files from before feedback still import.
+// read back by design). Version 1 files (sets only) and files from before feedback or health metrics still import.
 
 export const BACKUP_VERSION = 2;
 
@@ -28,6 +29,8 @@ export interface Backup {
   /** Version 2 files from before feedback existed lack these two. */
   feedback: SessionFeedback[];
   landmarks: LandmarkOverride[];
+  /** Daily health metrics from a watch; files from before them lack this. */
+  metrics: MetricSample[];
 }
 
 export type BackupParts = Omit<Backup, "version" | "exportedAt">;
@@ -61,6 +64,21 @@ function validFeedback(f: Record<string, unknown>): boolean {
 }
 
 const landmarkValue = (v: unknown) => v === undefined || (typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 40);
+
+/** A daily health metric: a known kind, a real day, a finite value and a source. */
+function validMetric(m: Record<string, unknown>): boolean {
+  return (
+    (METRIC_KINDS as readonly unknown[]).includes(m.kind) &&
+    typeof m.day === "string" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(m.day) &&
+    !Number.isNaN(Date.parse(m.day)) &&
+    typeof m.value === "number" &&
+    Number.isFinite(m.value) &&
+    typeof m.source === "string" &&
+    !!m.source &&
+    typeof m.device === "string"
+  );
+}
 
 const withId = (s: Record<string, unknown>) => typeof s.id === "string" && s.id.length > 0;
 
@@ -117,6 +135,7 @@ export function parseBackup(text: string): ParsedBackup {
     notes: arr(data.notes).filter(withId) as unknown as ExerciseNote[],
     feedback: arr(data.feedback).filter(validFeedback) as unknown as SessionFeedback[],
     landmarks: arr(data.landmarks).filter((l) => (MUSCLES as readonly unknown[]).includes(l.muscle) && landmarkValue(l.mev) && landmarkValue(l.mrv) && !(typeof l.mev === "number" && typeof l.mrv === "number" && l.mev > l.mrv)) as unknown as LandmarkOverride[],
+    metrics: arr(data.metrics).filter(validMetric).map((m) => ({ day: m.day, kind: m.kind, value: m.value, source: m.source, device: m.device })) as unknown as MetricSample[],
   };
   return { ok: true, parts, skipped: rawSets.length - sets.length };
 }

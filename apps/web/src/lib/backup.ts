@@ -7,6 +7,7 @@ import {
   feedbackToRow,
   importableProfile,
   LANDMARK_COLUMNS,
+  METRIC_COLUMNS,
   landmarkFromRow,
   landmarkToRow,
   NOTE_COLUMNS,
@@ -22,6 +23,7 @@ import {
   type FeedbackRow,
   type ImportedSet,
   type LandmarkRow,
+  type MetricSample,
   type Profile,
   type StoredSet,
   type WorkoutRow,
@@ -55,27 +57,29 @@ async function readAll<T>(table: string, columns: string, order: string): Promis
   }
 }
 
-/** Workouts, setup notes, feedback and landmarks have no web store; read them straight from the server. */
+/** Workouts, setup notes, feedback, landmarks and health metrics have no web store; read them straight from the server. */
 async function serverOnly(signedIn: boolean) {
-  if (!signedIn || !supabase) return { workouts: [], notes: [], feedback: [], landmarks: [] };
-  const [w, n, f, l] = await Promise.all([
+  if (!signedIn || !supabase) return { workouts: [], notes: [], feedback: [], landmarks: [], metrics: [] };
+  const [w, n, f, l, m] = await Promise.all([
     readAll<WorkoutRow>("workout", WORKOUT_COLUMNS, "id"),
     readAll<ExerciseNoteRow>("exercise_note", NOTE_COLUMNS, "id"),
     readAll<FeedbackRow>("session_feedback", FEEDBACK_COLUMNS, "id"),
     readAll<LandmarkRow>("landmark", LANDMARK_COLUMNS, "muscle"),
+    readAll<MetricSample>("metric_sample", METRIC_COLUMNS, "id"),
   ]);
-  if (w.error || n.error || f.error || l.error) throw new Error("Couldn't read your workouts and notes. Check your connection and try again.");
+  if (w.error || n.error || f.error || l.error || m.error) throw new Error("Couldn't read your workouts and notes. Check your connection and try again.");
   return {
     workouts: w.data.map(workoutFromRow),
     notes: n.data.map(noteFromRow),
     feedback: f.data.map(feedbackFromRow),
     landmarks: l.data.flatMap((r) => landmarkFromRow(r) ?? []),
+    metrics: m.data,
   };
 }
 
 export async function exportJson(profile: Profile, signedIn: boolean) {
-  const { workouts, notes, feedback, landmarks } = await serverOnly(signedIn);
-  const backup = buildBackup({ profile: Object.fromEntries(BACKUP_PROFILE_FIELDS.map((k) => [k, profile[k]])), sets: getSets(), plans: getPlans(), workouts, gyms: getGyms(), prefs: getPrefs(), notes, feedback, landmarks });
+  const { workouts, notes, feedback, landmarks, metrics } = await serverOnly(signedIn);
+  const backup = buildBackup({ profile: Object.fromEntries(BACKUP_PROFILE_FIELDS.map((k) => [k, profile[k]])), sets: getSets(), plans: getPlans(), workouts, gyms: getGyms(), prefs: getPrefs(), notes, feedback, landmarks, metrics });
   download(`barpath-${stamp()}.json`, "application/json", JSON.stringify(backup, null, 2));
 }
 
@@ -94,6 +98,7 @@ export interface ImportResult {
   notes: number;
   feedback: number;
   landmarks: number;
+  metrics: number;
 }
 
 /**
@@ -122,7 +127,8 @@ export async function importParts(parts: BackupParts, signedIn: boolean, onProfi
   let notes = 0;
   let feedback = 0;
   let landmarks = 0;
-  if (signedIn && supabase && (parts.workouts.length || parts.notes.length || parts.landmarks.length)) {
+  let metrics = 0;
+  if (signedIn && supabase && (parts.workouts.length || parts.notes.length || parts.landmarks.length || parts.metrics.length)) {
     if (parts.workouts.length) {
       const { error } = await supabase.from("workout").upsert(parts.workouts.map(workoutToRow), { ignoreDuplicates: true });
       if (!error) workouts = parts.workouts.length;
@@ -142,10 +148,18 @@ export async function importParts(parts: BackupParts, signedIn: boolean, onProfi
       const { error } = await supabase.from("landmark").upsert(parts.landmarks.map(landmarkToRow), { ignoreDuplicates: true });
       if (!error) landmarks = parts.landmarks.length;
     }
+    if (parts.metrics.length) {
+      for (let i = 0; i < parts.metrics.length; i += 500) {
+        const chunk = parts.metrics.slice(i, i + 500);
+        const { error } = await supabase.from("metric_sample").upsert(chunk, { onConflict: "owner,kind,source,device,day", ignoreDuplicates: true });
+        if (error) break;
+        metrics += chunk.length;
+      }
+    }
   }
   const settings = importableProfile(parts.profile);
   if (Object.keys(settings).length) onProfile(settings);
-  return { sets, unknown: parts.sets.length - known.length, plans: plans.length, gyms: gyms.length, prefs: prefs.length, workouts, notes, feedback, landmarks };
+  return { sets, unknown: parts.sets.length - known.length, plans: plans.length, gyms: gyms.length, prefs: prefs.length, workouts, notes, feedback, landmarks, metrics };
 }
 
 /**

@@ -4,8 +4,8 @@ import type { OnboardingState } from "../../lib/onboardingState";
 const label = (list: readonly { id: string; label: string }[], id: string) => list.find((x) => x.id === id)?.label ?? id;
 
 /** One line for the lifter's answer bubble once a step is done. */
-export function answerText(step: OnboardingStep, { answers: a, skipped, gym, injuries }: OnboardingState, hasKey: boolean): string {
-  if (skipped.includes(step)) return step === "key" ? "Later" : "Skipped";
+export function answerText(step: OnboardingStep, { answers: a, skipped, gym, injuries }: OnboardingState, hasKey: boolean, watch: boolean): string {
+  if (skipped.includes(step)) return step === "key" ? "Later" : step === "watch" ? "No watch" : "Skipped";
   switch (step) {
     case "goal":
       return [GOAL_OPTIONS.find((o) => o.value === a.goal)?.label, a.priority?.length && `priority: ${a.priority.map((id) => label(MAX_LIFTS, id)).join(", ")}`].filter(Boolean).join(" · ");
@@ -43,6 +43,8 @@ export function answerText(step: OnboardingStep, { answers: a, skipped, gym, inj
           .filter(Boolean)
           .join(" · ") || "No preferences"
       );
+    case "watch":
+      return watch ? "Connected" : "No watch";
     case "key":
       return hasKey ? "Key saved" : "Later";
     case "plan":
