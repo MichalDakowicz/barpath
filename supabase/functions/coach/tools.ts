@@ -3,8 +3,8 @@
 
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import {
-  BLOCK_LABEL, BadToolArgs, COACH_TOOLS, EXERCISE_COLUMNS, GYM_COLUMNS, PLAN_COLUMNS, PROFILE_COLUMNS, PROFILE_DEFAULTS, SET_COLUMNS,
-  exerciseFromRow, exerciseIdsIn, generatePlan, setsText, fromRow, gymFromRow, parseSessions, planFromRow, workoutFromRow, cyclePosition, repMaxes, runCalcTool, setLibrary, summarize, withGym,
+  BLOCK_LABEL, BadToolArgs, COACH_TOOLS, EXERCISE_COLUMNS, FEEDBACK_COLUMNS, GYM_COLUMNS, LANDMARK_COLUMNS, PLAN_COLUMNS, PROFILE_COLUMNS, PROFILE_DEFAULTS, SET_COLUMNS,
+  exerciseFromRow, exerciseIdsIn, feedbackFromRow, feedbackReport, generatePlan, landmarkFromRow, setsText, fromRow, gymFromRow, parseSessions, planFromRow, workoutFromRow, cyclePosition, repMaxes, runCalcTool, setLibrary, summarize, withGym,
 } from "../_shared/core.js";
 
 export const tools = COACH_TOOLS;
@@ -65,6 +65,13 @@ export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(
           limit: clamp(args.limit, 1, 150, 100),
         });
         return rows.map((s) => ({ date: day(s.at), exercise_id: s.exerciseId, kg: s.weight, reps: s.reps, rpe: s.rpe, kind: s.kind && s.kind !== "normal" ? s.kind : undefined, skipped: s.skipped || undefined, target: s.target }));
+      }
+      case "get_feedback": {
+        const since = new Date(now().getTime() - clamp(args.days, 1, 90, 14) * DAY_MS).toISOString();
+        const rows = must(await db.from("session_feedback").select(FEEDBACK_COLUMNS).gte("created_at", since).order("created_at", { ascending: false }).limit(200)) as Parameters<typeof feedbackFromRow>[0][];
+        const overrides = (must(await db.from("landmark").select(LANDMARK_COLUMNS)) as Parameters<typeof landmarkFromRow>[0][]).flatMap((r) => landmarkFromRow(r) ?? []);
+        const ctx = await calcContext();
+        return feedbackReport({ feedback: rows.map(feedbackFromRow), sets: ctx.sets, landmarks: overrides, experience: (await profile()).experience, now: ctx.now });
       }
       case "get_prs": {
         const all = await sets({ exercise: typeof args.exercise_id === "string" ? args.exercise_id : undefined, limit: 20_000 });

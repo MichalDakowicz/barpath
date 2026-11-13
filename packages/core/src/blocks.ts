@@ -83,7 +83,7 @@ export function parseBlocks(input: unknown): PlanBlock[] {
 }
 
 /** Local midnight of the Monday of `d`'s week. */
-const weekStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate() - (isoWeekday(d) - 1)).getTime();
+export const weekStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate() - (isoWeekday(d) - 1)).getTime();
 
 /**
  * Where the next session falls in the plan's cycle; null when the plan has no blocks. The cycle

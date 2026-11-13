@@ -50,6 +50,12 @@ export const READ_TOOLS: CoachToolSpec[] = [
     description: "Logged sets, newest first. Warm-ups and skipped sets are marked. Optionally one exercise and a number of days (default 30).",
     parameters: obj({ exercise_id: str("Exercise id from search_exercises or the history"), days: num("Window in days", { minimum: 1, maximum: 365 }), limit: num("Max sets", { minimum: 1, maximum: 150 }) }),
   },
+  {
+    name: "get_feedback",
+    description:
+      "The lifter's post-workout feedback per muscle (pump, workload, next-day soreness) and an overall performance row, newest first, plus hard sets in the last 7 days per muscle against their MEV and MRV. Optionally a number of days (default 14).",
+    parameters: obj({ days: num("Window in days", { minimum: 1, maximum: 90 }) }),
+  },
   { name: "get_prs", description: "Records per lift: best e1RM, rep maxes (1 to 12 reps) and the latest PR. Optionally one exercise.", parameters: obj({ exercise_id: str("Exercise id") }) },
   { name: "get_plan", description: "The active plan: training weekdays (1 = Monday) and sessions with exercises and per-set targets. Null when none.", parameters: obj({}) },
   {

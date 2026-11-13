@@ -38,7 +38,7 @@ export function DataSection({ profile, signedIn, onUpdate }: { profile: Profile;
       const parsed = parseBackup(await file.text());
       if (!parsed.ok) return parsed.error;
       const r = await importParts(parsed.parts, signedIn, onUpdate);
-      const bits = [count(r.sets, "set"), count(r.plans, "plan"), count(r.workouts, "workout"), count(r.gyms, "gym"), count(r.prefs, "exercise preference"), count(r.notes, "note")];
+      const bits = [count(r.sets, "set"), count(r.plans, "plan"), count(r.workouts, "workout"), count(r.gyms, "gym"), count(r.prefs, "exercise preference"), count(r.notes, "note"), count(r.feedback, "feedback answer"), count(r.landmarks, "volume landmark")];
       const skipped = parsed.skipped + r.unknown;
       return `Imported ${bits.join(", ")}. Anything already here was left as is.${skipped ? ` Skipped ${count(skipped, "set")} that couldn't be read.` : ""}`;
     });
@@ -109,7 +109,7 @@ export function DataSection({ profile, signedIn, onUpdate }: { profile: Profile;
         )}
         <p className="muted" style={{ margin: 0, fontSize: 14 }}>
           {signedIn
-            ? "The export has your sets, plans, workouts, gyms, exercise preferences, notes and settings. AI keys are never exported. Deleting your account is under Account."
+            ? "The export has your sets, plans, workouts, gyms, exercise preferences, notes, workout feedback, volume landmarks and settings. AI keys are never exported. Deleting your account is under Account."
             : "Sample data adds 8 weeks of made-up sets so you can look around."}
         </p>
       </div>

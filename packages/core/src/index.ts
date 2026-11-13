@@ -33,3 +33,8 @@ export * from "./progression";
 export * from "./hints";
 export * from "./onboarding";
 export * from "./maxDraft";
+export * from "./muscles";
+export * from "./feedback";
+export * from "./landmarks";
+export * from "./volume";
+export * from "./adjust";

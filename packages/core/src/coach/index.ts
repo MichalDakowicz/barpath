@@ -9,3 +9,4 @@ export * from "./bubbles";
 export * from "./history";
 export * from "./turn";
 export * from "./chat";
+export * from "./feedbackReport";
