@@ -1,12 +1,16 @@
-import { byDay, dayLabel, daySummary, effortText, exerciseById, setKindInfo, kg, PR_LABEL, prTimeline, targetText, timeLabel, type Profile } from "@barpath/core";
+import { dayLabel, doneCount, exerciseById, historyEntries, kg, PR_LABEL, prTimeline, timeLabel, type Profile } from "@barpath/core";
 import { useMemo, useState } from "react";
 import { removeSet, removeSets, useSets, type StoredSet } from "../lib/store";
+import { useHistoryWorkouts } from "../lib/workouts";
+import { HistorySet } from "../ui/HistorySet";
+import { HistoryWorkout } from "../ui/HistoryWorkout";
 import { LogPr } from "../ui/LogPr";
 
 const PAGE = 14;
 
 export function History({ profile }: { profile: Profile }) {
   const sets = useSets();
+  const workouts = useHistoryWorkouts(sets);
   const scale = profile.effort_scale;
   const [shown, setShown] = useState(PAGE);
   const [editing, setEditing] = useState<StoredSet | null>(null);
@@ -19,16 +23,18 @@ export function History({ profile }: { profile: Profile }) {
     return m;
   }, [sets]);
 
-  const days = byDay(sets);
-  const list = days.slice(0, shown);
+  const entries = useMemo(() => historyEntries(sets, workouts), [sets, workouts]);
+  const count = entries.filter((e) => e.kind === "workout").length;
+  const list = entries.slice(0, shown);
 
   function del(s: StoredSet) {
     const name = exerciseById(s.exerciseId)?.name ?? s.exerciseId;
     if (window.confirm(`Delete ${name} ${kg(s.weight)} kg × ${s.reps}? This can't be undone.`)) removeSet(s.id);
   }
 
-  function delDay(day: string, daySets: StoredSet[]) {
-    if (window.confirm(`Delete all ${daySets.length} sets from ${dayLabel(day)}? This can't be undone.`)) removeSets(daySets.map((s) => s.id));
+  // The server drops the workout itself once its last set is gone.
+  function delWorkout(name: string, workoutSets: StoredSet[]) {
+    if (window.confirm(`Delete ${name} with all ${workoutSets.length} sets? This can't be undone.`)) removeSets(workoutSets.map((s) => s.id));
   }
 
   function edit(s: StoredSet) {
@@ -42,10 +48,12 @@ export function History({ profile }: { profile: Profile }) {
         <div>
           <p className="eyebrow">
             <span>History</span>
-            <span>{days.length} training days</span>
-            <span>{sets.length} sets</span>
+            <span>
+              {count} workout{count === 1 ? "" : "s"}
+            </span>
+            <span>{doneCount(sets)} sets</span>
           </p>
-          <h1 className="title">Every set you've logged</h1>
+          <h1 className="title">Every workout you've logged</h1>
         </div>
       </header>
 
@@ -53,67 +61,32 @@ export function History({ profile }: { profile: Profile }) {
 
       {list.length === 0 ? (
         <section className="empty">
-          <h2 className="h2">No sets yet</h2>
+          <h2 className="h2">No workouts yet</h2>
           <p className="muted" style={{ margin: 0 }}>
-            Train with the Barpath phone app and every set shows up here.
+            Train with the Barpath phone app and every workout shows up here.
           </p>
         </section>
       ) : (
-        list.map(([day, daySets]) => {
-          const ordered = daySets;
-          return (
-            <section key={day} className="section" aria-label={day}>
+        list.map((e) =>
+          e.kind === "workout" ? (
+            <HistoryWorkout key={e.workout.id} entry={e} prsBySet={prsBySet} scale={scale} onEdit={edit} onDelete={del} onDeleteWorkout={() => delWorkout(e.workout.name, e.sets)} />
+          ) : (
+            <section key={e.set.id} className="section" aria-label={e.at.slice(0, 10)}>
               <div className="section-head">
-                <h2 className="h2">{dayLabel(day)}</h2>
-                <span className="day-meta">
-                  {daySummary(ordered)}
-                  <button type="button" className="link-btn" onClick={() => delDay(day, ordered)}>
-                    Delete day
-                  </button>
-                </span>
+                <h2 className="h2">{dayLabel(e.at.slice(0, 10))}</h2>
+                <span>Logged on its own · {timeLabel(e.at)}</span>
               </div>
               <ol className="sets">
-                {ordered.map((s) => {
-                  const hits = prsBySet.get(s.id) ?? [];
-                  return (
-                    <li key={s.id}>
-                      <span className="n">{timeLabel(s.at)}</span>
-                      <span>
-                        <span className={s.skipped ? "w skipped" : "w"}>
-                          {kg(s.weight)} × {s.reps}
-                        </span>{" "}
-                        <span className="muted">
-                          {exerciseById(s.exerciseId)?.name ?? s.exerciseId}
-                          {s.kind && ` · ${setKindInfo(s.kind).name}`}
-                          {s.rpe !== undefined && ` · ${effortText(s.rpe, scale)}`}
-                          {s.skipped ? " · skipped" : targetText(s, scale) ? ` · ${targetText(s, scale)}` : ""}
-                        </span>
-                      </span>
-                      <span className="row" style={{ gap: 8 }}>
-                        {hits.map((h) => (
-                          <span key={h} className="badge">
-                            {h}
-                          </span>
-                        ))}
-                        <button className="icon-btn" type="button" onClick={() => edit(s)} aria-label="Edit set">
-                          ✎
-                        </button>
-                        <button className="icon-btn" type="button" onClick={() => del(s)} aria-label="Delete set">
-                          ✕
-                        </button>
-                      </span>
-                    </li>
-                  );
-                })}
+                <HistorySet set={e.set} hits={prsBySet.get(e.set.id) ?? []} scale={scale} onEdit={() => edit(e.set)} onDelete={() => del(e.set)} />
               </ol>
             </section>
-          );
-        })
+          ),
+        )
       )}
 
-      {days.length > shown && (
+      {entries.length > shown && (
         <button className="btn" type="button" style={{ alignSelf: "flex-start" }} onClick={() => setShown((n) => n + PAGE)}>
-          Show older days
+          Show older
         </button>
       )}
     </>

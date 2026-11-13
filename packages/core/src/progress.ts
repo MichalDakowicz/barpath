@@ -32,8 +32,9 @@ export interface LiftSummary {
   sets: LoggedSet[];
 }
 
-/** One entry per lift that has sets, strongest first. */
-export function summarize(sets: LoggedSet[]): LiftSummary[] {
+/** One entry per lift that has sets, strongest first. Skipped sets were not lifted and are left out. */
+export function summarize(all: LoggedSet[]): LiftSummary[] {
+  const sets = all.filter((s) => !s.skipped);
   const timeline = prTimeline(sets);
   const ids = [...new Set(sets.map((s) => s.exerciseId))];
   return ids
@@ -75,16 +76,6 @@ export function e1rmSeries(sets: LoggedSet[]): Point[] {
   return [...byDay.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([day, value]) => ({ day, value }));
 }
 
-/** Sets grouped by calendar day, newest day first; sets inside a day in the order done. */
-export function byDay<S extends LoggedSet>(sets: S[]): [day: string, sets: S[]][] {
-  const days = new Map<string, S[]>();
-  for (const s of [...sets].sort((a, b) => b.at.localeCompare(a.at))) {
-    const day = s.at.slice(0, 10);
-    days.set(day, [...(days.get(day) ?? []), s]);
-  }
-  return [...days.entries()].map(([day, list]) => [day, list.reverse()]);
-}
-
 export interface PrGroup<S extends LoggedSet = LoggedSet> {
   set: S;
   /** Records the set holds, the weight record (1RM or rep PR) first. */
@@ -105,10 +96,3 @@ export function bySet<S extends LoggedSet>(events: readonly PrEvent<S>[]): PrGro
 
 /** Tonnage of the work sets: warm-ups, cool-downs and skipped sets don't count. */
 export const volumeOf = (sets: readonly LoggedSet[]) => sets.reduce((t, s) => (isWorkSet(s) ? t + s.weight * s.reps : t), 0);
-
-/** "5 sets · 2,350 kg", plus how many were skipped. */
-export function daySummary(sets: readonly LoggedSet[]): string {
-  const skipped = sets.filter((s) => s.skipped).length;
-  const done = sets.length - skipped;
-  return `${done} set${done === 1 ? "" : "s"} · ${kg(volumeOf(sets))} kg${skipped ? ` · ${skipped} skipped` : ""}`;
-}

@@ -7,6 +7,7 @@ export * from "./exercises";
 export * from "./format";
 export * from "./profile";
 export * from "./progress";
+export * from "./history";
 export * from "./plan";
 export * from "./planEdit";
 export * from "./blocks";

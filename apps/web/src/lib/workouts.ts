@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { workoutFromRow, type Plan, type Workout } from "@barpath/core";
+import { workoutFromRow, type Plan, type StoredSet, type Workout } from "@barpath/core";
 import { supabase } from "./supabase";
 
 export interface CycleWorkouts {
@@ -31,4 +31,25 @@ export function useCycleWorkouts(plan: Plan): CycleWorkouts {
     };
   }, [active, plan.id, plan.cycleStart]);
   return state;
+}
+
+/** The workouts behind the sets in History; reloaded when sets from a workout not loaded yet show up. Empty in local mode. */
+export function useHistoryWorkouts(sets: readonly StoredSet[]): Workout[] {
+  const [workouts, setWorkouts] = useState<Workout[]>([]);
+  const wanted = new Set(sets.flatMap((s) => (s.workoutId ? [s.workoutId] : [])));
+  const missing = [...wanted].filter((id) => !workouts.some((w) => w.id === id)).length;
+  useEffect(() => {
+    if (!supabase || missing === 0) return;
+    let live = true;
+    void supabase
+      .from("workout")
+      .select("id, plan_id, session_id, name, started_at, ended_at")
+      .then(({ data }) => {
+        if (live && data) setWorkouts(data.map((r) => workoutFromRow({ ...r, exercises: [] })));
+      });
+    return () => {
+      live = false;
+    };
+  }, [missing]);
+  return workouts;
 }
