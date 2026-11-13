@@ -53,6 +53,7 @@ Tags: `[mobile]` `[web]` `[core]` (shared logic) `[db]` (Supabase) `[coach]` (LL
 - [x] `[web]` Manage gyms and equipment
 - [x] `[db]` `exercise_pref` (like / dislike / avoid); `[web]` + `[mobile]` UI for it (Profile → Exercises; search puts liked first, avoided last with ⚠)
 - [x] `[web]` Edit a logged set (not just delete); bulk delete per day
+- [x] `[mobile]` + `[web]` History lists workouts (exercises with their sets, skipped sets behind a toggle); sets logged on their own stay separate entries; web deletes a whole workout (from the user)
 - [x] `[web]` Production hosting + domain, then add the prod origin to OAuth and the Supabase `SITE_URL` (https://barpath.dakowicz.xyz; deploy with `pnpm deploy:web`)
 - [x] Full export / import (JSON with everything, no LLM keys) + CSV export of sets (web, Profile → Your data)
 - [x] Import from Strong / Hevy CSV (map exercise names, confirm uncertain matches; each session becomes a workout)
