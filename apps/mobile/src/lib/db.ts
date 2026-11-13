@@ -82,6 +82,14 @@ const MIGRATIONS = [
    );`,
   // Ops the server refused for good: kept for a later try, but left out of flushes.
   `alter table outbox add column parked integer not null default 0;`,
+  `create table session_feedback (
+     id text primary key,
+     owner text not null,
+     data text not null,
+     dirty integer not null default 0,
+     deleted integer not null default 0
+   );
+   create index session_feedback_owner on session_feedback (owner);`,
 ];
 
 db.execSync("pragma journal_mode = wal;");
@@ -231,7 +239,7 @@ export function replaceSets(owner: string, sets: StoredSet[]) {
 // Plans, workouts and exercise notes: one JSON row each. `dirty` marks a local change the server hasn't
 // confirmed; `deleted` keeps a tombstone until the delete is sent.
 
-export type DocTable = "plan" | "workout" | "exercise_note" | "gym" | "exercise_pref";
+export type DocTable = "plan" | "workout" | "exercise_note" | "gym" | "exercise_pref" | "session_feedback";
 
 interface DocRecord {
   data: string;
@@ -285,7 +293,7 @@ export function writePref(key: string, value: string) {
 /** Remove everything this phone holds for an account (after the account is deleted). */
 export function forgetOwner(owner: string) {
   db.withTransactionSync(() => {
-    for (const table of ["workout_set", "outbox", "plan", "workout", "exercise_note", "gym", "exercise_pref"]) {
+    for (const table of ["workout_set", "outbox", "plan", "workout", "exercise_note", "gym", "exercise_pref", "session_feedback"]) {
       db.runSync(`delete from ${table} where owner = ?`, owner);
     }
   });

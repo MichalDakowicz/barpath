@@ -1,4 +1,4 @@
-import { brights, cycleWeeks, diffSessions, exerciseById, isStale, newPlanOf, previousActiveOf, radius, sessionsOf, toPlan, withSessions, type CoachChange } from "@barpath/core";
+import { brights, cycleWeeks, DELOAD_SUMMARY_PREFIX, displaySummary, diffSessions, exerciseById, isAdjustmentSummary, isStale, newPlanOf, previousActiveOf, radius, sessionsOf, toPlan, withSessions, type CoachChange } from "@barpath/core";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { coach } from "../lib/coach";
@@ -7,6 +7,9 @@ import { fonts } from "../theme/fonts";
 import { useTheme } from "../theme/useTheme";
 import { Button } from "./Button";
 import { Body, Label } from "./Type";
+
+/** The plan change's label: the weekly set adjustments say what they are, a deload most of all. */
+const planLabel = (summary: string) => (summary.startsWith(DELOAD_SUMMARY_PREFIX) ? "Deload week" : isAdjustmentSummary(summary) ? "Weekly sets" : "Plan change");
 
 /** A coach change: a plan proposal to accept or reject, or a change already made that can be undone. */
 export function ChangeCard({ change, onDone }: { change: CoachChange; onDone: () => void }) {
@@ -60,8 +63,8 @@ export function ChangeCard({ change, onDone }: { change: CoachChange; onDone: ()
 
   return (
     <View style={[s.card, { borderColor: colors.edge, backgroundColor: colors.surface }]}>
-      <Label>{isNew ? "New plan" : change.kind === "plan" ? "Plan change" : "Profile change"}</Label>
-      <Body style={s.title}>{change.summary}</Body>
+      <Label>{isNew ? "New plan" : change.kind === "plan" ? planLabel(change.summary) : "Profile change"}</Label>
+      <Body style={s.title}>{displaySummary(change.summary)}</Body>
       {lines.map((l, i) => (
         <Text key={i} style={[s.line, { color: colors.fg }]}>
           <Text style={{ color: markColor[l.kind], fontFamily: fonts.bodyBold }}>{mark[l.kind]} </Text>

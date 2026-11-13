@@ -15,9 +15,11 @@ interface DocStoreOptions<T, R> {
   toRow: (d: T) => object;
   /** Order to push changed docs in, when the server cares (e.g. a unique index). */
   pushOrder?: (a: T, b: T) => number;
+  /** Whether the doc's parent is gone on this device: a doc the server refuses for a missing parent is then dropped, not retried forever. */
+  orphaned?: (d: T) => boolean;
 }
 
-export function createDocStore<T extends { id: string }, R>({ table, columns, fromRow, toRow, pushOrder }: DocStoreOptions<T, R>) {
+export function createDocStore<T extends { id: string }, R>({ table, columns, fromRow, toRow, pushOrder, orphaned }: DocStoreOptions<T, R>) {
   let owner: string | null = null;
   let docs: T[] = [];
   let busy = false;
@@ -46,13 +48,24 @@ export function createDocStore<T extends { id: string }, R>({ table, columns, fr
     if (!user) return true;
     const dirty = loadDirtyDocs<T>(table, user);
     if (pushOrder) dirty.sort((a, b) => pushOrder(a.doc, b.doc));
+    let dropped = false;
     for (const d of dirty) {
       const { error } = d.deleted
         ? await supabase.from(table).delete().eq("id", d.doc.id)
         : await supabase.from(table).upsert(toRow(d.doc));
-      if (error) return false;
+      if (error) {
+        if (error.code !== "23503" || d.deleted || !orphaned?.(d.doc)) return false;
+        deleteDocLocal(table, user, d.doc.id);
+        docSent(table, d.doc.id, d.data, true);
+        dropped = true;
+        continue;
+      }
       docSent(table, d.doc.id, d.data, d.deleted);
       pushes++;
+    }
+    if (dropped && owner === user) {
+      docs = loadDocs<T>(table, user);
+      emit();
     }
     return true;
   }

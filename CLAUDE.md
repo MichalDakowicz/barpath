@@ -183,7 +183,8 @@ and tests pass.
   Done since: coach chats like a person (bubbles, interrupt, reply-to) on web and phone, one controller in core.
   Done since: strength blocks (plan `blocks` + `cycle_start`, per-week prescriptions in core, cycle strip and week picker on web and phone).
   Done since: phone onboarding (scripted chat, first plan by code, calibration week note).
-  Next: post-workout feedback.
+  Done since: phone set sync fix (orphan skipped sets), History by workout, post-workout feedback + weekly set adjustments + Size ramp.
+  Next: web plan viewer and editor (blocks, weeks, sessions), then Phase 3 (readiness).
 
 ## When unsure
 

@@ -86,7 +86,7 @@ Tags: `[mobile]` `[web]` `[core]` (shared logic) `[db]` (Supabase) `[coach]` (LL
 ### Coach engine
 - [x] `[coach]` System prompt in `packages/core/src/coach/prompt.ts` (versioned, buddy / professional tone blocks; a TS string so web, mobile and the Edge Function share it)
 - [x] `[coach]` Edge Function proxy (`coach`): streams SSE replies, runs tools with the user's JWT so RLS applies, 20 calls/min per user, history from `chat_message`; core is bundled in for the function by `supabase/scripts/build-core.mjs`
-- [ ] `[coach]` Read tools: `get_profile`, `get_gym`, `get_history`, `get_prs`, `get_plan`, `search_exercises` done; `get_readiness` and `get_feedback` wait for their tables (feedback in Phase 2, readiness in Phase 3)
+- [ ] `[coach]` Read tools: `get_profile`, `get_gym`, `get_history`, `get_prs`, `get_plan`, `search_exercises` done; `get_feedback` done; `get_readiness` waits for its table (Phase 3)
 - [x] `[coach]` Deterministic tools: `calc_load`, `calc_e1rm`, `weekly_volume`, `plate_math` (`core/coach/calc.ts` + `tools.ts`: the model chooses, code calculates)
 - [x] `[coach]` Write tools: `propose_plan_change` (stores a proposal in `change_log`; the app shows the diff to accept), `update_profile`, `save_note`
 - [x] `[db]` `chat_message`, `coach_note`, `change_log` (before-state kept for undo; the undo UI comes with the chat screens)
@@ -105,10 +105,10 @@ Tags: `[mobile]` `[web]` `[core]` (shared logic) `[db]` (Supabase) `[coach]` (LL
 - [x] `[core]` Strength blocks: accumulation → deload → intensification → realization → test → deload (default 4-1-3-1-1-1 weeks, each editable 1–8; `core/blocks.ts` + `core/prescribe.ts`). The cycle advances one week per calendar week trained (a week off pauses it); blank template weights come from last time; test week is a max-day ladder from the best e1RM. Web and phone plan editors show the block strip and a week picker preview; the phone's Today starts the current week's prescription
 - [x] `[core]` + `[web]` + `[mobile]` "Try a PR?" on Records: verdict from manual sleep hours / sleep score and rest since the lift, max-day attempts with plates, when-to-try guide (from Brief)
 - [ ] `[core]` Max day: opener 90–92%, second 97–100%, third (the PR attempt) only if the second was RPE ≤ 8.5; adjust after the warm-ups (static plan done; live adjustment after warm-ups still open)
-- [ ] `[core]` Size mode: hard sets per muscle per week, MEV→MRV per mesocycle, double progression
-- [ ] `[db]` `session_feedback` (pump, soreness, performance), `landmark` (MEV/MRV per muscle)
-- [ ] `[mobile]` Post-workout feedback screen (always shown, skippable) + next-day soreness card
-- [ ] `[core]` Weekly set adjustments from feedback (+2 / +1 / 0 / −1 sets, early deload)
+- [x] `[core]` Size mode: hard sets per muscle per week, MEV→MRV per mesocycle (plans without blocks ramp from MEV toward MRV over 5 weeks, at most +2 sets a week, then a deload; `core/adjust.ts`, `landmarks.ts`). Double progression still open
+- [x] `[db]` `session_feedback` (pump, workload, performance, next-day soreness per muscle group), `landmark` (MEV/MRV per muscle, defaults by experience)
+- [x] `[mobile]` Post-workout feedback screen (always shown, skippable) + next-day soreness card
+- [x] `[core]` Weekly set adjustments from feedback (+2 / +1 / 0 / −1 sets, early deload, restore after a deload week): a card on Today with accept / reject / undo, once per week, no LLM
 - [ ] `[web]` Plan viewer and editor (blocks, weeks, sessions)
 
 ### Onboarding (scripted, no LLM until the last step)

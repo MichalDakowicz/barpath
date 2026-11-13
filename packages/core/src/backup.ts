@@ -1,6 +1,9 @@
 import { parseBlocks } from "./blocks";
 import { exerciseById } from "./exercises";
+import type { SessionFeedback } from "./feedback";
 import type { Gym } from "./gym";
+import type { LandmarkOverride } from "./landmarks";
+import { MUSCLES } from "./muscles";
 import type { ExerciseNote } from "./notes";
 import type { Plan, Workout } from "./plan";
 import type { ExercisePref } from "./prefs";
@@ -8,7 +11,7 @@ import { EXPERIENCE_OPTIONS, SEX_OPTIONS, SESSION_MINUTES, type Profile } from "
 import type { StoredSet } from "./sync";
 
 // Full export and import. Everything the user owns, as JSON; never LLM keys (those can't be
-// read back by design). Version 1 files (sets only) still import.
+// read back by design). Version 1 files (sets only) and files from before feedback still import.
 
 export const BACKUP_VERSION = 2;
 
@@ -22,6 +25,9 @@ export interface Backup {
   gyms: Gym[];
   prefs: ExercisePref[];
   notes: ExerciseNote[];
+  /** Version 2 files from before feedback existed lack these two. */
+  feedback: SessionFeedback[];
+  landmarks: LandmarkOverride[];
 }
 
 export type BackupParts = Omit<Backup, "version" | "exportedAt">;
@@ -47,6 +53,14 @@ function validSet(s: Record<string, unknown>): boolean {
     !Number.isNaN(Date.parse(s.at))
   );
 }
+
+/** A feedback row that can be trusted: ids, a known muscle (or overall) and answers of 0 to 2. */
+function validFeedback(f: Record<string, unknown>): boolean {
+  const level = (v: unknown) => v === undefined || v === 0 || v === 1 || v === 2;
+  return typeof f.id === "string" && !!f.id && typeof f.workoutId === "string" && (f.muscle === "overall" || (MUSCLES as readonly unknown[]).includes(f.muscle)) && level(f.pump) && level(f.workload) && level(f.performance) && level(f.soreness);
+}
+
+const landmarkValue = (v: unknown) => v === undefined || (typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 40);
 
 const withId = (s: Record<string, unknown>) => typeof s.id === "string" && s.id.length > 0;
 
@@ -101,6 +115,8 @@ export function parseBackup(text: string): ParsedBackup {
     gyms: arr(data.gyms).filter(withId) as unknown as Gym[],
     prefs: arr(data.prefs).filter(withId) as unknown as ExercisePref[],
     notes: arr(data.notes).filter(withId) as unknown as ExerciseNote[],
+    feedback: arr(data.feedback).filter(validFeedback) as unknown as SessionFeedback[],
+    landmarks: arr(data.landmarks).filter((l) => (MUSCLES as readonly unknown[]).includes(l.muscle) && landmarkValue(l.mev) && landmarkValue(l.mrv) && !(typeof l.mev === "number" && typeof l.mrv === "number" && l.mev > l.mrv)) as unknown as LandmarkOverride[],
   };
   return { ok: true, parts, skipped: rawSets.length - sets.length };
 }

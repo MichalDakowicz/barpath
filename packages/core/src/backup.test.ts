@@ -5,7 +5,7 @@ const set = (id: string, extra: Partial<StoredSet> = {}): StoredSet => ({ id, ex
 
 describe("backup", () => {
   it("round-trips a full export", () => {
-    const b = buildBackup({ profile: { goal: "strength" }, sets: [set("a")], plans: [], workouts: [], gyms: [], prefs: [{ id: "bench", pref: "avoid", updatedAt: "x" }], notes: [] }, new Date("2026-11-05T12:00:00Z"));
+    const b = buildBackup({ profile: { goal: "strength" }, sets: [set("a")], plans: [], workouts: [], gyms: [], prefs: [{ id: "bench", pref: "avoid", updatedAt: "x" }], notes: [], feedback: [], landmarks: [] }, new Date("2026-11-05T12:00:00Z"));
     const r = parseBackup(JSON.stringify(b));
     expect(r.ok && r.parts.sets).toEqual([set("a")]);
     expect(r.ok && r.parts.prefs[0]?.pref).toBe("avoid");
@@ -33,6 +33,17 @@ describe("backup", () => {
     expect(read({ blocks, cycleStart: "2026-11-02T00:00:00Z" })).toEqual({ ...base, blocks, cycleStart: "2026-11-02T00:00:00Z" });
     expect(read({ blocks, cycleStart: "nope" })).toEqual({ ...base, blocks });
     expect(read({ blocks: [{ id: "a", kind: "bogus", weeks: 2 }], cycleStart: "2026-11-02T00:00:00Z" })).toEqual(base);
+  });
+
+  it("reads files from before feedback existed, and keeps only valid feedback and landmarks", () => {
+    const old = parseBackup(JSON.stringify({ version: 2, sets: [] }));
+    expect(old.ok && [old.parts.feedback, old.parts.landmarks]).toEqual([[], []]);
+    const good = { id: "f1", workoutId: "w", muscle: "chest", pump: 2, createdAt: "t", updatedAt: "t" };
+    const feedback = [good, { ...good, id: "f2", muscle: "overall", performance: 1 }, { ...good, id: "f3", muscle: "toes" }, { ...good, id: "f4", pump: 5 }, { ...good, id: "" }];
+    const landmarks = [{ muscle: "chest", mev: 8, mrv: 20 }, { muscle: "back", mev: 8 }, { muscle: "toes", mev: 1 }, { muscle: "abs", mev: 99 }, { muscle: "calves", mev: 12, mrv: 8 }];
+    const r = parseBackup(JSON.stringify({ version: 2, feedback, landmarks }));
+    expect(r.ok && r.parts.feedback.map((f) => f.id)).toEqual(["f1", "f2"]);
+    expect(r.ok && r.parts.landmarks.map((l) => l.muscle)).toEqual(["chest", "back"]);
   });
 
   it("rejects files that aren't exports", () => {

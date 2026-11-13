@@ -1,4 +1,4 @@
-import { cycleWeeks, diffSessions, exerciseById, isStale, newPlanOf, previousActiveOf, sessionsOf, toPlan, withSessions, type CoachChange, type Plan } from "@barpath/core";
+import { cycleWeeks, displaySummary, diffSessions, exerciseById, isStale, newPlanOf, previousActiveOf, sessionsOf, toPlan, withSessions, type CoachChange, type Plan } from "@barpath/core";
 import { useState } from "react";
 import { coach } from "../lib/coach";
 import { deletePlan, getPlans, savePlan, setActivePlan } from "../lib/plans";
@@ -52,7 +52,7 @@ export function ChangeCard({ change, onDone }: { change: CoachChange; onDone: ()
     <div className="change-card">
       <p className="change-title">
         <span className="eyebrow">{isNew ? "New plan" : change.kind === "plan" ? "Plan change" : "Profile change"}</span>
-        {change.summary}
+        {displaySummary(change.summary)}
       </p>
       {lines.length > 0 && (
         <ul className="change-lines">
