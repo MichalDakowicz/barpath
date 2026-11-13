@@ -31,7 +31,8 @@ interface WorkoutScreenProps {
   bar: number;
   plates: PlateStock[];
   scale: EffortScale;
-  onDone: () => void;
+  /** The finished workout's id when it kept sets (feedback is asked next), null when it was discarded. */
+  onDone: (finished: string | null) => void;
 }
 
 export function WorkoutScreen({ workout, bar, plates, scale, onDone }: WorkoutScreenProps) {
@@ -56,8 +57,9 @@ export function WorkoutScreen({ workout, bar, plates, scale, onDone }: WorkoutSc
 
   function finish() {
     const done = () => {
+      const kept = w.setCount > 0;
       w.finish();
-      onDone();
+      onDone(kept ? workout.id : null);
     };
     if (w.setCount === 0) {
       Alert.alert("Discard workout?", "No sets logged yet, so nothing is saved.", [

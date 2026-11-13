@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { adjustmentProposal, exerciseFromRow, lastDeload, plannedVolume, setLibrary, weeklyAdjustment, type AdjustInput, type Plan, type PlanSession, type PlanSet, type SessionFeedback, type Workout } from "./index";
+import { adjustmentProposal, isAdjustmentSummary, exerciseFromRow, lastDeload, plannedVolume, setLibrary, weeklyAdjustment, type AdjustInput, type Plan, type PlanSession, type PlanSet, type SessionFeedback, type Workout } from "./index";
 
 const lib = (id: string, muscle: string) => exerciseFromRow({ id, name: id, short_name: id, accent: "orange", equipment: null, primary_muscles: [muscle], movement_pattern: null, is_compound: false });
 beforeAll(() => setLibrary([lib("incline_db", "chest"), lib("cable_fly", "chest"), lib("pushdown", "triceps")]));
@@ -245,5 +245,12 @@ describe("deload restore", () => {
     const r = weeklyAdjustment(input({ plan: plan({ sessions: current }), now: day(2, 1), lastDeload: { before: normal.sessions, appliedAt: day(1, 2).toISOString() } }))!;
     expect(r.sessions[0]!.exercises).toHaveLength(5);
     expect(weeklyAdjustment(input({ now: day(2, 1), lastDeload: { before: normal.sessions, appliedAt: day(1, 2).toISOString() } }))).toBeNull();
+  });
+
+  it("tells adjustment summaries from the coach's", () => {
+    expect(isAdjustmentSummary("Sets a week, from last week's feedback: Chest +1.")).toBe(true);
+    expect(isAdjustmentSummary("Deload week, sets a week: Chest −2.")).toBe(true);
+    expect(isAdjustmentSummary("Deload done: back to your normal sets (Chest +2).")).toBe(true);
+    expect(isAdjustmentSummary("Swap bench for incline")).toBe(false);
   });
 });

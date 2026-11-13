@@ -191,6 +191,18 @@ export function createCoachClient(backend: CoachBackend | null) {
       return (data as ChangeRow[]).map(changeFrom);
     },
 
+    /** Stores a plan proposal made by the app's own rules (weekly set changes); it is accepted and undone like the coach's. */
+    async propose(row: { summary: string; plan_id: string; before: unknown; after: unknown }): Promise<CoachChange | null> {
+      if (!db) return null;
+      const { data, error } = await db
+        .from("change_log")
+        .insert({ kind: "plan", status: "proposed", ...row })
+        .select("id, kind, status, summary, plan_id, before, after, created_at")
+        .single();
+      if (error || !data) throw new Error("propose");
+      return changeFrom(data as ChangeRow);
+    },
+
     async setStatus(id: string, status: ChangeStatus): Promise<void> {
       if (!db) return;
       const { error } = await db.from("change_log").update({ status, updated_at: new Date().toISOString() }).eq("id", id);

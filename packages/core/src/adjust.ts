@@ -51,6 +51,10 @@ export interface AdjustInput {
 // shape that accept and undo rely on.
 export const DELOAD_SUMMARY_PREFIX = "Deload week,";
 export const RESTORE_SUMMARY_PREFIX = "Deload done";
+export const SETS_SUMMARY_PREFIX = "Sets a week,";
+
+/** Whether a change_log summary was written by weeklyAdjustment (and not by the coach chat). */
+export const isAdjustmentSummary = (summary: string) => [SETS_SUMMARY_PREFIX, DELOAD_SUMMARY_PREFIX, RESTORE_SUMMARY_PREFIX].some((p) => summary.startsWith(p));
 
 /** A change_log row as far as lastDeload needs it (CoachChange fits). */
 export interface LoggedChange {
@@ -197,7 +201,7 @@ export function weeklyAdjustment(input: AdjustInput): WeeklyAdjustment | null {
   const list = changes.map((c) => `${MUSCLE_LABEL[c.muscle]} ${c.delta > 0 ? "+" : "−"}${Math.abs(c.delta)}`).join(", ");
   const summary = deload
     ? `${DELOAD_SUMMARY_PREFIX} sets a week: ${list}. ${early ? "Recovery looked behind last week." : "Planned deload."}`
-    : `Sets a week, from last week's feedback: ${list}.`;
+    : `${SETS_SUMMARY_PREFIX} from last week's feedback: ${list}.`;
   return { week: ymd(lastWeek), changes, deload, sessions, summary };
 }
 

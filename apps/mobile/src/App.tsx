@@ -5,6 +5,7 @@ import { AppShell } from "./AppShell";
 import { useSession } from "./hooks/useSession";
 import { loadLibrary, useLibraryVersion } from "./lib/exercises";
 import { bundleStart } from "./lib/startup";
+import { attachFeedback, detachFeedback } from "./lib/feedback";
 import { attachGyms, detachGyms } from "./lib/gyms";
 import { attachPrefs, detachPrefs } from "./lib/prefs";
 import { attachNotes, detachNotes } from "./lib/notes";
@@ -41,6 +42,7 @@ export function App() {
       attachNotes(userId);
       attachGyms(userId);
       attachPrefs(userId);
+      attachFeedback(userId);
     } else {
       detachUser();
       detachPlans();
@@ -48,6 +50,7 @@ export function App() {
       detachNotes();
       detachGyms();
       detachPrefs();
+      detachFeedback();
     }
   }, [userId]);
 

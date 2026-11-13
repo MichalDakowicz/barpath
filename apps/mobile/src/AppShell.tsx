@@ -16,6 +16,7 @@ import { NewPlan } from "./screens/NewPlan";
 import { Onboarding } from "./screens/Onboarding";
 import { PlanFlow, planRouteUp, type PlanRoute } from "./screens/PlanFlow";
 import { Plans } from "./screens/Plans";
+import { PostWorkout } from "./screens/PostWorkout";
 import { PrFeed } from "./screens/PrFeed";
 import { Profile } from "./screens/Profile";
 import { Records } from "./screens/Records";
@@ -24,7 +25,7 @@ import { WorkoutScreen } from "./screens/WorkoutScreen";
 import { Header } from "./ui/Header";
 import { TabBar, type Tab } from "./ui/TabBar";
 
-type Page = "today" | "records" | "history" | "profile" | "workout" | "plans" | "newPlan" | "plan" | "gyms" | "gym" | "prFeed" | "coach";
+type Page = "today" | "records" | "history" | "profile" | "workout" | "plans" | "newPlan" | "plan" | "gyms" | "gym" | "prFeed" | "coach" | "feedback";
 
 const TABS: Tab<Page>[] = [
   { key: "today", label: "Today" },
@@ -51,6 +52,7 @@ export function AppShell({ user }: { user: User }) {
   // What the screens read: the active gym's bar and plates over the profile's.
   const live = withGym(profile, activeGym(useGyms()));
   const [gymId, setGymId] = useState<string | null>(null);
+  const [feedbackFor, setFeedbackFor] = useState<string | null>(null);
   const workout = activeWorkout(useWorkouts());
 
   // The coach chat lives as long as this signed-in session, not the Coach screen.
@@ -81,7 +83,7 @@ export function AppShell({ user }: { user: User }) {
   const training = page === "workout" && workout;
   // The coach composer sits on the keyboard, so the nav steps aside while it is open.
   const keyboardOpen = useKeyboardHeight() > 0;
-  const hideNav = setup.open || training || (page === "coach" && keyboardOpen);
+  const hideNav = setup.open || training || page === "feedback" || (page === "coach" && keyboardOpen);
 
   // Until the server says whether setup is due, show nothing rather than a flash of Today.
   if (setup.pending) return <View style={{ flex: 1 }} />;
@@ -108,7 +110,13 @@ export function AppShell({ user }: { user: User }) {
             }}
           />
         ) : training ? (
-          <WorkoutScreen workout={workout} bar={live.bar_kg} plates={live.plates} scale={live.effort_scale} onDone={() => setPage("today")} />
+          <WorkoutScreen workout={workout} bar={live.bar_kg} plates={live.plates} scale={live.effort_scale} onDone={(finished) => {
+              setFeedbackFor(finished);
+              setPage(finished ? "feedback" : "today");
+            }}
+          />
+        ) : page === "feedback" && feedbackFor ? (
+          <PostWorkout workoutId={feedbackFor} onDone={() => setPage("today")} />
         ) : page === "records" ? (
           <Records
             focus={focus}
@@ -143,7 +151,7 @@ export function AppShell({ user }: { user: User }) {
         ) : page === "profile" ? (
           <Profile email={user.email} profile={profile} error={error} onUpdate={(p) => void update(p)} onPlans={() => setPage("plans")} onGyms={() => setPage("gyms")} onSetup={setup.runAgain} />
         ) : (
-          <Today bar={live.bar_kg} plates={live.plates} onLift={openLift} onTrain={() => setPage("workout")} onPlans={() => setPage("plans")} onCoach={() => setPage("coach")} />
+          <Today profile={profile} bar={live.bar_kg} plates={live.plates} onLift={openLift} onTrain={() => setPage("workout")} onPlans={() => setPage("plans")} onCoach={() => setPage("coach")} />
         )}
       </View>
       {!hideNav && <TabBar tabs={TABS} active={tabFor(page)} onChange={setPage} />}
