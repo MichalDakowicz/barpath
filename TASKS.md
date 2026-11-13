@@ -109,7 +109,7 @@ Tags: `[mobile]` `[web]` `[core]` (shared logic) `[db]` (Supabase) `[coach]` (LL
 - [x] `[db]` `session_feedback` (pump, workload, performance, next-day soreness per muscle group), `landmark` (MEV/MRV per muscle, defaults by experience)
 - [x] `[mobile]` Post-workout feedback screen (always shown, skippable) + next-day soreness card
 - [x] `[core]` Weekly set adjustments from feedback (+2 / +1 / 0 / −1 sets, early deload, restore after a deload week): a card on Today with accept / reject / undo, once per week, no LLM
-- [ ] `[web]` Plan viewer and editor (blocks, weeks, sessions)
+- [x] `[web]` Plan viewer and editor (blocks, weeks, sessions): the plan page edits name, days, sessions and the cycle; "Cycle at a glance" shows each week's main lift per session (`core/cycleOverview.ts`), a cell opens that session at that week
 
 ### Onboarding (scripted, no LLM until the last step)
 - [x] `[mobile]` Chat-style flow: goal → about you → time → gym → maxes ("I don't know" = a calibration week) → preferences/injuries → AI key → first plan (`core/onboarding.ts`; shown once to new accounts via `profile.onboarded_at`, Profile → Run setup again; the first plan is built by `generatePlan` with a session-length cap, "Change something" opens the coach; known maxes become PR entries, unknown ones get a "Calibration week" note on Today)
