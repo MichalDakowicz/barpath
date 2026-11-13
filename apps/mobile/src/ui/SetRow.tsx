@@ -13,9 +13,10 @@ function confirmDelete(s: StoredSet) {
   ]);
 }
 
-/** One logged set: time, weight × reps, exercise, PR badges and a delete button. */
-export function SetRow({ set, prs, scale }: { set: StoredSet; prs: string[]; scale: EffortScale }) {
+/** One logged set: time, weight × reps, details (exercise name unless `showName` is off), PR badges and a delete button. */
+export function SetRow({ set, prs, scale, showName = true }: { set: StoredSet; prs: string[]; scale: EffortScale; showName?: boolean }) {
   const { colors } = useTheme();
+  const detail = [showName && (exerciseById(set.exerciseId)?.name ?? set.exerciseId), set.kind && setKindInfo(set.kind).name, set.rpe !== undefined && effortText(set.rpe, scale), set.skipped ? "skipped" : targetText(set, scale)].filter(Boolean).join(" · ");
   return (
     <View style={[s.row, { borderColor: colors.line }]}>
       <Text style={[s.time, { color: colors.muted }]}>{timeLabel(set.at)}</Text>
@@ -23,12 +24,11 @@ export function SetRow({ set, prs, scale }: { set: StoredSet; prs: string[]; sca
         <Text style={[s.w, { color: set.skipped ? colors.muted : colors.fg }, set.skipped && s.skipped]}>
           {kg(set.weight)} × {set.reps}
         </Text>
-        <Text style={[s.sub, { color: colors.muted }]} numberOfLines={1}>
-          {exerciseById(set.exerciseId)?.name ?? set.exerciseId}
-          {set.kind && ` · ${setKindInfo(set.kind).name}`}
-          {set.rpe !== undefined && ` · ${effortText(set.rpe, scale)}`}
-          {set.skipped ? " · skipped" : targetText(set, scale) ? ` · ${targetText(set, scale)}` : ""}
-        </Text>
+        {detail !== "" && (
+          <Text style={[s.sub, { color: colors.muted }]} numberOfLines={1}>
+            {detail}
+          </Text>
+        )}
       </View>
       {prs.map((p) => (
         <Badge key={p}>{p}</Badge>

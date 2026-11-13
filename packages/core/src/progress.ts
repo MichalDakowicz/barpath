@@ -32,8 +32,9 @@ export interface LiftSummary {
   sets: LoggedSet[];
 }
 
-/** One entry per lift that has sets, strongest first. */
-export function summarize(sets: LoggedSet[]): LiftSummary[] {
+/** One entry per lift that has sets, strongest first. Skipped sets were not lifted and are left out. */
+export function summarize(all: LoggedSet[]): LiftSummary[] {
+  const sets = all.filter((s) => !s.skipped);
   const timeline = prTimeline(sets);
   const ids = [...new Set(sets.map((s) => s.exerciseId))];
   return ids

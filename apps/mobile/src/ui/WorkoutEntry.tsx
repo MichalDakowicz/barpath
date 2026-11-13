@@ -36,7 +36,7 @@ export function WorkoutEntry({ entry, prsBySet, scale }: { entry: WorkoutItem; p
             <View key={ex.exerciseId}>
               <Text style={[s.sub, { color: colors.muted }]}>{nameOf(ex.exerciseId)}</Text>
               {(withSkipped ? ex.sets : ex.done).map((set) => (
-                <SetRow key={set.id} set={set} prs={prsBySet.get(set.id) ?? []} scale={scale} />
+                <SetRow key={set.id} set={set} prs={prsBySet.get(set.id) ?? []} scale={scale} showName={false} />
               ))}
             </View>
           ))}

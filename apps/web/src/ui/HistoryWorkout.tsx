@@ -24,10 +24,12 @@ export function HistoryWorkout({ entry, prsBySet, scale, onEdit, onDelete, onDel
   const groups = withSkipped ? entry.exercises : logged;
   return (
     <section className="section" aria-label={entry.workout.name}>
-      <div className="section-head">
+      <div className="section-head workout-head">
         <h2 className="h2">{entry.workout.name}</h2>
         <span className="day-meta">
-          {dayLabel(entry.at.slice(0, 10))} · {timeLabel(entry.at)} · {workoutSummaryText(entry.summary)}
+          <span className="meta-text">
+            {dayLabel(entry.at.slice(0, 10))} · {timeLabel(entry.at)} · {workoutSummaryText(entry.summary)}
+          </span>
           <button type="button" className="link-btn" aria-expanded={open} onClick={() => setOpen(!open)}>
             {open ? "Hide sets" : "Show sets"}
           </button>
@@ -44,7 +46,7 @@ export function HistoryWorkout({ entry, prsBySet, scale, onEdit, onDelete, onDel
                 <h3 className="ex-sub">{nameOf(ex.exerciseId)}</h3>
                 <ol>
                   {(withSkipped ? ex.sets : ex.done).map((s) => (
-                    <HistorySet key={s.id} set={s} hits={prsBySet.get(s.id) ?? []} scale={scale} onEdit={() => onEdit(s)} onDelete={() => onDelete(s)} />
+                    <HistorySet key={s.id} set={s} hits={prsBySet.get(s.id) ?? []} scale={scale} showName={false} onEdit={() => onEdit(s)} onDelete={() => onDelete(s)} />
                   ))}
                 </ol>
               </li>

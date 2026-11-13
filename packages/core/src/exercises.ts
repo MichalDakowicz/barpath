@@ -41,9 +41,9 @@ export const exerciseById = (id: string): Exercise | undefined => EXERCISES.find
 /** Starters first, then the library by name. */
 export const allExercises = (): Exercise[] => [...EXERCISES, ...[...library.values()].sort((a, b) => a.name.localeCompare(b.name))];
 
-/** Lifts that have sets, starters first. */
+/** Lifts that have sets (skipped ones don't count), starters first. */
 export function liftsIn(sets: readonly LoggedSet[]): Exercise[] {
-  const ids = new Set(sets.map((s) => s.exerciseId));
+  const ids = new Set(sets.filter((s) => !s.skipped).map((s) => s.exerciseId));
   return allExercises().filter((e) => ids.has(e.id));
 }
 
