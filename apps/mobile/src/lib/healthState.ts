@@ -46,9 +46,11 @@ function json<T>(key: string, fallback: T): T {
 }
 
 function load(): HealthState {
+  const owner = readPref(KEYS.owner) || null;
   return {
-    connected: readPref(KEYS.connected) === "1",
-    owner: readPref(KEYS.owner) || null,
+    // A link from an older build has no owner: it has to be made again.
+    connected: readPref(KEYS.connected) === "1" && !!owner,
+    owner,
     background: readPref(KEYS.background) === "1",
     lastSync: readPref(KEYS.lastSync) || null,
     lastAttempt: readPref(KEYS.lastAttempt) || null,

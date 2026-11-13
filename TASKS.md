@@ -113,15 +113,15 @@ Tags: `[mobile]` `[web]` `[core]` (shared logic) `[db]` (Supabase) `[coach]` (LL
 
 ### Onboarding (scripted, no LLM until the last step)
 - [x] `[mobile]` Chat-style flow: goal → about you → time → gym → maxes ("I don't know" = a calibration week) → preferences/injuries → AI key → first plan (`core/onboarding.ts`; shown once to new accounts via `profile.onboarded_at`, Profile → Run setup again; the first plan is built by `generatePlan` with a session-length cap, "Change something" opens the coach; known maxes become PR entries, unknown ones get a "Calibration week" note on Today)
-- [ ] `[mobile]` Watch step in onboarding (comes with Health Connect, Phase 3)
+- [x] `[mobile]` Watch step in onboarding (after preferences: "Connect Health Connect" or "No watch", skipped quietly; Profile → Health connects later)
 - [x] Every step skippable, progress bar, e1RM shown live while entering maxes
 
 ---
 
 ## Phase 3: Readiness
 
-- [ ] `[mobile]` Health Connect (Android): read on app open + once a day via WorkManager, never in a loop
-- [ ] `[db]` `metric_sample` (HRV RMSSD/SDNN, sleep, RHR, stress) per source device
+- [x] `[mobile]` Health Connect (Android): read on app open + once a day via WorkManager, never in a loop (HRV, sleep with stages, resting HR, heart rate, steps, exercise; 30-day backfill, then each type from its own last sync minus 7 days; open throttled to hourly; daily `expo-background-task` when background read is granted; Profile → Health shows sources, last sync, Sync now, Manage, Disconnect. Checked on the phone: Mi Fitness exports sleep with stages, steps, exercise and workout-only heart rate, no HRV or resting HR)
+- [x] `[db]` `metric_sample` (HRV RMSSD/SDNN, sleep, RHR, stress) per source device (daily rows per kind, source app, device and day: `hrv_rmssd`, `sleep_min`, `sleep_deep_min`, `sleep_rem_min`, `rhr`, `rhr_sleep` from sleep heart rate, `steps`, `exercise_min`; aggregated in `core/healthDaily.ts`; in export / import. SDNN comes with iOS, stress with the check-in)
 - [ ] `[db]` `pg_cron` nightly job: `baseline` (28-day mean/SD per user and source) → morning `readiness`
 - [ ] `[db]` `checkin` (stress, fatigue, soreness 1–5), works without a watch
 - [ ] `[core]` Readiness score = weighted z-scores vs. the personal baseline; never forbids training

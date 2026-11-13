@@ -172,6 +172,8 @@ describe("describeHealthSource", () => {
   it("names known apps, falls back to the package and adds the device", () => {
     expect(describeHealthSource(watch)).toBe("Mi Fitness · Xiaomi Redmi Watch 5");
     expect(describeHealthSource(phone)).toBe("Google Fit");
+    expect(describeHealthSource({ source: "com.android.healthconnect.phone", device: "Nothing A059P" })).toBe("This phone · Nothing A059P");
+    expect(describeHealthSource({ source: "com.android.healthconnect.phone.steps", device: "" })).toBe("This phone");
     expect(describeHealthSource({ source: "org.example.app", device: "" })).toBe("org.example.app");
   });
 });

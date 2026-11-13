@@ -36,6 +36,11 @@ _Last updated: 2026-11-13, Phase 3 started (Health Connect unit in progress)._
   (1 = good end); soreness per muscle group. Optional "slept ~h" when Health Connect has no sleep
   for last night.
 
+- 2026-11-13 Device finding: Mi Fitness (3.59) writes sleep with stages, steps, exercise, SpO2 and
+  heart rate only during workouts to Health Connect; no HRV, no resting HR, no all-day heart rate,
+  and it has no setting for more. The phone also holds steps/sleep from Google Fit, Fitbit and the
+  phone itself, so readiness must pick one source per kind (the one with the most days).
+
 ## Open questions (ask the user, a/b/c/d)
 
 - Unit 3/4: readiness weights and the morning card's wording (ask once unit 1 shows which

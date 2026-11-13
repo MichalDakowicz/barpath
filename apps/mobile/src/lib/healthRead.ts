@@ -11,6 +11,8 @@ export const HC_TYPE = {
   exercise: "ExerciseSession",
 } as const satisfies Record<HealthType, RecordType>;
 
+/** Heart rate series can start before the sleep span they cover; samples outside it are dropped later. */
+const HOUR_MS = 3_600_000;
 const PAGE_SIZE = 1000;
 const MAX_PAGES = 100;
 
@@ -120,7 +122,7 @@ export async function readHealth(from: Partial<Record<HealthType, Date>>, to: Da
       const samples: BpmRecord[] = [];
       const since = raw("heartRate").getTime();
       for (const span of mergedSleepSpans(records.sleep).filter((s) => Date.parse(s.end) >= since)) {
-        for (const r of await readAll("heartRate", new Date(span.start), new Date(span.end))) {
+        for (const r of await readAll("heartRate", new Date(Date.parse(span.start) - HOUR_MS), new Date(span.end))) {
           samples.push(...r.samples.map((x) => ({ ...originOf(r.metadata), time: x.time, bpm: x.beatsPerMinute })));
         }
       }

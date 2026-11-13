@@ -134,8 +134,12 @@ const SOURCE_APPS: Readonly<Record<string, string>> = {
 };
 
 /** "Mi Fitness · Xiaomi Redmi Watch 5": the app's name when known, else its package, then the device. */
+/** Packages under com.android.healthconnect.phone are the phone's own Health Connect data. */
+const PHONE_SOURCE = "com.android.healthconnect.phone";
+
 export function describeHealthSource(o: HealthOrigin): string {
-  return [SOURCE_APPS[o.source] ?? o.source, o.device].filter(Boolean).join(" · ");
+  const app = o.source.startsWith(PHONE_SOURCE) ? "This phone" : (SOURCE_APPS[o.source] ?? o.source);
+  return [app, o.device].filter(Boolean).join(" · ");
 }
 
 /** "just now", "12 min ago", "3 h ago", then whole days. */

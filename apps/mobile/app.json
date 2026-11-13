@@ -69,7 +69,8 @@
         }
       ],
       "react-native-health-connect",
-      "./plugins/withHealthConnectSdk"
+      "./plugins/withHealthConnectSdk",
+      "./plugins/withWorkManagerKeep"
     ]
   }
 }

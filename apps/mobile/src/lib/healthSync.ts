@@ -43,10 +43,9 @@ async function run(reason: SyncReason, generation: number): Promise<SyncResult> 
       await resetHealth();
       return "skipped";
     }
-    if (granted.background !== before.background) {
-      await scheduleHealthTask(granted.background);
-      commit({ background: granted.background });
-    }
+    // Idempotent, so a registration that failed earlier is retried on every run.
+    await scheduleHealthTask(granted.background);
+    if (granted.background !== before.background) commit({ background: granted.background });
 
     const from: Partial<Record<HealthType, Date>> = {};
     for (const t of granted.types) from[t] = healthReadWindow(before.typeSync[t] ?? null, now).from;
