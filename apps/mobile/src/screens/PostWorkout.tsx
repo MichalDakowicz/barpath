@@ -1,6 +1,7 @@
 import { MUSCLE_LABEL, musclesTrained, PERFORMANCE_OPTIONS, PUMP_OPTIONS, WORKLOAD_OPTIONS, type FeedbackMuscle } from "@barpath/core";
 import { useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
+import { useLibraryVersion } from "../lib/exercises";
 import { saveFeedback, type Answer } from "../lib/feedback";
 import { useSets } from "../lib/sets";
 import { Eyebrow } from "../ui/Bits";
@@ -13,7 +14,8 @@ import { Body, H2, Title } from "../ui/Type";
 /** Right after Finish: a few taps on how the workout felt. Save keeps what was answered; Skip keeps nothing. */
 export function PostWorkout({ workoutId, onDone }: { workoutId: string; onDone: () => void }) {
   const sets = useSets();
-  const muscles = useMemo(() => musclesTrained(sets.filter((x) => x.workoutId === workoutId)), [sets, workoutId]);
+  const library = useLibraryVersion();
+  const muscles = useMemo(() => musclesTrained(sets.filter((x) => x.workoutId === workoutId)), [sets, workoutId, library]);
   const [answers, setAnswers] = useState<Partial<Record<FeedbackMuscle, Answer>>>({});
 
   const set = (muscle: FeedbackMuscle, patch: Answer) => setAnswers((a) => ({ ...a, [muscle]: { ...a[muscle], ...patch } }));

@@ -1,6 +1,7 @@
 import type { CoachChange, Plan, Profile } from "@barpath/core";
 import { useEffect, useState } from "react";
 import { currentAdjustment } from "../lib/adjustment";
+import { useLibraryVersion } from "../lib/exercises";
 import { useFeedback } from "../lib/feedback";
 import { useWorkouts } from "../lib/workouts";
 import { ChangeCard } from "./ChangeCard";
@@ -10,11 +11,13 @@ export function AdjustmentCard({ plan, profile }: { plan: Plan | undefined; prof
   const workouts = useWorkouts();
   const feedback = useFeedback();
   const [change, setChange] = useState<CoachChange | null>(null);
+  // Muscles come from the exercise library; before it loads only the starter lifts are known, so a result would be wrong.
+  const library = useLibraryVersion();
   const [round, setRound] = useState(0);
 
   useEffect(() => {
     let live = true;
-    if (!plan) setChange(null);
+    if (!plan || library === 0) setChange(null);
     else
       currentAdjustment({ plan, workouts, feedback, profile })
         .then((c) => live && setChange(c))
@@ -22,7 +25,7 @@ export function AdjustmentCard({ plan, profile }: { plan: Plan | undefined; prof
     return () => {
       live = false;
     };
-  }, [plan, workouts, feedback, profile, round]);
+  }, [plan, workouts, feedback, profile, round, library]);
 
   return change ? <ChangeCard change={change} onDone={() => setRound((n) => n + 1)} /> : null;
 }
