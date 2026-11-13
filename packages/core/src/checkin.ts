@@ -109,14 +109,17 @@ export function stepSleep(hours: number | undefined, dir: 1 | -1): number {
   return Math.min(SLEEP_MAX_H, Math.max(SLEEP_MIN_H, hours + dir * SLEEP_STEP));
 }
 
+/** A soreness level back on the 1 to 5 scale, for showing an answer given as feedback: 0 is 1, 1 is 2, 2 is 4. */
+export const scoreFromLevel = (l: Level): Score => (l === 0 ? 1 : l === 1 ? 2 : 4);
+
 /** Soreness as `session_feedback` keeps it: 1 is not sore (0), 2 to 3 a bit (1), 4 to 5 still sore (2). */
 export const sorenessToLevel = (s: Score): Level => (s === 1 ? 0 : s <= 3 ? 1 : 2);
 
 /** The lifter's check-in for today's local day, if any. */
 export const todayCheckin = (checkins: readonly Checkin[], now = new Date()): Checkin | undefined => checkins.find((c) => c.day === localDay(now));
 
-/** The morning check-in is offered from 04:00 local. */
-const WAKING_HOUR = 4;
+/** The morning card and the soreness questions are offered from 04:00 local. */
+export const WAKING_HOUR = 4;
 
 /**
  * Whether the morning card should ask today: from 04:00 until a check-in exists, a workout has

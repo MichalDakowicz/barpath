@@ -53,17 +53,11 @@ export function createDocStore<T extends { id: string }, R>({ table, columns, fr
     const dirty = loadDirtyDocs<T>(table, user);
     if (pushOrder) dirty.sort((a, b) => pushOrder(a.doc, b.doc));
     let dropped = false;
-    let refused = false;
     for (const d of dirty) {
       const { error } = d.deleted
         ? await supabase.from(table).delete().eq("id", d.doc.id)
         : await supabase.from(table).upsert(toRow(d.doc), onConflict ? { onConflict } : undefined);
       if (error) {
-        // A unique violation that stays after the upsert would block every doc behind it: skip it and retry later.
-        if (error.code === "23505" && onConflict) {
-          refused = true;
-          continue;
-        }
         if (error.code !== "23503" || d.deleted || !orphaned?.(d.doc)) return false;
         deleteDocLocal(table, user, d.doc.id);
         docSent(table, d.doc.id, d.data, true);
@@ -77,7 +71,7 @@ export function createDocStore<T extends { id: string }, R>({ table, columns, fr
       docs = loadDocs<T>(table, user);
       emit();
     }
-    return !refused;
+    return true;
   }
 
   // One push at a time; a flush joins a push already running instead of starting another.

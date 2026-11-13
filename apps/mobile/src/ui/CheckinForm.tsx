@@ -15,6 +15,8 @@ interface CheckinFormProps {
   saved: Checkin | undefined;
   /** Yesterday's trained muscles, listed first even before they are rated. */
   trained: readonly Muscle[];
+  /** Scores to start trained rows from when the saved check-in has none: answers given as feedback. */
+  given?: Partial<Record<Muscle, Score>>;
   onSave: (answers: CheckinAnswers) => void;
   /** The ✕: hides the card for the day, or closes the editor. */
   onClose: () => void;
@@ -22,12 +24,12 @@ interface CheckinFormProps {
 }
 
 /** The full morning card: stress, fatigue, soreness rows and "Anything else sore?" chips. */
-export function CheckinForm({ saved, trained, onSave, onClose, closeLabel }: CheckinFormProps) {
+export function CheckinForm({ saved, trained, given, onSave, onClose, closeLabel }: CheckinFormProps) {
   const asksSleep = useAsksSleep();
   const [stress, setStress] = useState(saved?.stress);
   const [fatigue, setFatigue] = useState(saved?.fatigue);
   const [sleepH, setSleepH] = useState(saved?.sleepH);
-  const [scores, setScores] = useState<Partial<Record<Muscle, Score>>>(saved?.soreness ?? {});
+  const [scores, setScores] = useState<Partial<Record<Muscle, Score>>>({ ...given, ...saved?.soreness });
   // Rows: yesterday's trained muscles, then the ones added with the chips.
   const [extra, setExtra] = useState<Muscle[]>(() => MUSCLES.filter((m) => !trained.includes(m) && saved?.soreness[m] !== undefined));
   const rows = MUSCLES.filter((m) => trained.includes(m) || extra.includes(m));

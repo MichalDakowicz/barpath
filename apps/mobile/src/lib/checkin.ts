@@ -33,13 +33,14 @@ export const useCheckins = store.use;
 
 export type CheckinAnswers = Pick<Checkin, "stress" | "fatigue" | "soreness" | "sleepH">;
 
-/** Write 1 to 5 soreness scores onto the feedback rows of the given workouts' muscles; a muscle left unrated clears its answer. */
-export function saveSorenessScores(soreness: Checkin["soreness"], targets: readonly SorenessWorkout[]) {
+/** Write 1 to 5 soreness scores onto the feedback rows of the given workouts' muscles. A muscle left unrated clears its answer only if `rated` (an earlier check-in's scores) had it; otherwise the row is left alone. */
+export function saveSorenessScores(soreness: Checkin["soreness"], targets: readonly SorenessWorkout[], rated: Checkin["soreness"] = {}) {
   for (const t of targets) {
     const levels: Partial<Record<Muscle, Level | null>> = {};
     for (const m of t.muscles) {
       const score = soreness[m];
-      levels[m] = score === undefined ? null : sorenessToLevel(score);
+      if (score !== undefined) levels[m] = sorenessToLevel(score);
+      else if (rated[m] !== undefined) levels[m] = null;
     }
     saveSoreness(t.workout.id, levels);
   }
@@ -49,19 +50,23 @@ export function saveSorenessScores(soreness: Checkin["soreness"], targets: reado
 export function saveCheckin(answers: CheckinAnswers, targets: readonly SorenessWorkout[], now = new Date()) {
   const old = todayCheckin(store.get(), now);
   store.save([{ ...answers, id: old?.id ?? randomUUID(), day: localDay(now), updatedAt: now.toISOString() }]);
-  saveSorenessScores(answers.soreness, targets);
+  saveSorenessScores(answers.soreness, targets, old?.soreness);
 }
 
-const dismissKey = () => `checkin-dismissed:${owner}`;
+/** Whether the signed-in account is attached yet; on a cold start the card waits for it, since its dismissed day is stored per account. */
+export const checkinReady = () => owner !== null;
 
-/** The local day the lifter hid the card, on this phone. */
-export const checkinDismissedDay = () => (owner ? readPref(dismissKey()) : null);
+/** The two cards hide separately: the morning check-in, and the soreness-only card shown after a workout today. */
+export type DismissKind = "checkin" | "soreness";
 
-/** Hide the card for the rest of today; returns that day. */
-export function dismissCheckin(now = new Date()): string {
-  const day = localDay(now);
-  if (owner) writePref(dismissKey(), day);
-  return day;
+const dismissKey = (kind: DismissKind) => `${kind}-dismissed:${owner}`;
+
+/** The local day the lifter hid that card, on this phone. */
+export const dismissedDay = (kind: DismissKind) => (owner ? readPref(dismissKey(kind)) : null);
+
+/** Hide that card for the rest of today. */
+export function dismissCard(kind: DismissKind, now = new Date()) {
+  if (owner) writePref(dismissKey(kind), localDay(now));
 }
 
 /** Whether the "Slept ~h" stepper is worth showing: false only when the server has a sleep reading for today from the watch. Offline or an error counts as "no reading", since the stepper is optional; a Health Connect read that lands later asks again. */

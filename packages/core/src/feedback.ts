@@ -1,4 +1,5 @@
 import type { Workout } from "./plan";
+import { WAKING_HOUR } from "./checkin";
 import { localDay } from "./prEntry";
 import type { FeedbackMuscle, Muscle } from "./muscles";
 
@@ -105,10 +106,12 @@ export interface SorenessDue {
 
 /**
  * The soreness questions that belong on Today: for each workout that started yesterday (local time),
- * finished and has feedback, the muscles with no soreness answer yet. Null when nothing is due. With
+ * finished and has feedback, the muscles with no soreness answer yet. Null when nothing is due, and before the
+ * waking hour. With
  * `answered` the muscles already answered count too, for editing the answers.
  */
 export function sorenessDue(workouts: readonly Workout[], feedback: readonly SessionFeedback[], now = new Date(), answered = false): SorenessDue | null {
+  if (now.getHours() < WAKING_HOUR) return null;
   const yesterday = localDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
   const asked = workouts
     .filter((w) => w.endedAt && localDay(new Date(w.startedAt)) === yesterday)

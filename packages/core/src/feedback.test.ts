@@ -45,6 +45,11 @@ describe("sorenessDue", () => {
     expect(sorenessDue([late], [fb("1", "w3", "chest")], now)?.muscles).toEqual(["chest"]);
     expect(sorenessDue([late], [fb("1", "w3", "chest")], new Date(2026, 10, 7, 9))).toBeNull();
   });
+  it("waits for the waking hour, so a workout ending after midnight isn't asked about at once", () => {
+    const late: Workout = { id: "w3", name: "x", startedAt: new Date(2026, 10, 5, 23).toISOString(), endedAt: new Date(2026, 10, 6, 0, 30).toISOString(), exercises: [] };
+    expect(sorenessDue([late], [fb("1", "w3", "chest")], new Date(2026, 10, 6, 0, 45))).toBeNull();
+    expect(sorenessDue([late], [fb("1", "w3", "chest")], new Date(2026, 10, 6, 4))?.muscles).toEqual(["chest"]);
+  });
   it("ignores unfinished workouts and takes the latest finished one", () => {
     const open: Workout = { id: "w0", name: "x", startedAt: yesterday, exercises: [] };
     const later = workout("w2", new Date(2026, 10, 5, 21).toISOString());

@@ -1,7 +1,7 @@
-import { checkinDue, checkinSummary, localDay, sorenessDue, todayCheckin, type Workout } from "@barpath/core";
+import { checkinDue, checkinSummary, localDay, scoreFromLevel, sorenessDue, todayCheckin, type Muscle, type Score, type Workout } from "@barpath/core";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { checkinDismissedDay, dismissCheckin, saveCheckin, saveSorenessScores, useCheckins, type CheckinAnswers } from "../lib/checkin";
+import { checkinReady, dismissCard, dismissedDay, saveCheckin, saveSorenessScores, useCheckins, type CheckinAnswers, type DismissKind } from "../lib/checkin";
 import { useFeedback } from "../lib/feedback";
 import { useToday } from "../lib/useToday";
 import { Button } from "./Button";
@@ -19,11 +19,16 @@ export function CheckinCard({ workouts }: { workouts: Workout[] }) {
   const feedback = useFeedback();
   const now = useToday();
   const [editing, setEditing] = useState(false);
-  const [dismissedDay, setDismissedDay] = useState(checkinDismissedDay);
+  const [, redraw] = useState(0);
 
   const saved = todayCheckin(checkins, now);
   const pending = sorenessDue(workouts, feedback, now);
-  const hide = () => setDismissedDay(dismissCheckin(now));
+  const hide = (kind: DismissKind) => {
+    dismissCard(kind, now);
+    redraw((n) => n + 1);
+  };
+  // Read per render: the account attaches after the first one, and the dismissed day is stored per account.
+  if (!checkinReady()) return null;
 
   if (saved && !editing) {
     return (
@@ -37,22 +42,25 @@ export function CheckinCard({ workouts }: { workouts: Workout[] }) {
       </Card>
     );
   }
-  if (!saved && !checkinDue(checkins, workouts, now, dismissedDay)) {
-    if (!pending || dismissedDay === localDay(now)) return null;
-    return <SorenessCard muscles={pending.muscles} onSave={(soreness) => saveSorenessScores(soreness, pending.workouts)} onDismiss={hide} />;
+  if (!saved && !checkinDue(checkins, workouts, now, dismissedDay("checkin"))) {
+    if (!pending || dismissedDay("soreness") === localDay(now)) return null;
+    return <SorenessCard muscles={pending.muscles} onSave={(soreness) => saveSorenessScores(soreness, pending.workouts)} onDismiss={() => hide("soreness")} />;
   }
 
   // Asking: the unanswered muscles. Editing today's answers: all of yesterday's.
   const asked = saved ? sorenessDue(workouts, feedback, now, true) : pending;
+  const given: Partial<Record<Muscle, Score>> = {};
+  for (const f of feedback) if (saved && f.soreness !== undefined && asked?.workouts.some((w) => w.workout.id === f.workoutId) && f.muscle !== "overall") given[f.muscle] = scoreFromLevel(f.soreness);
   return (
     <CheckinForm
       saved={saved}
       trained={asked?.muscles ?? []}
+      given={given}
       onSave={(answers: CheckinAnswers) => {
         saveCheckin(answers, asked?.workouts ?? [], now);
         setEditing(false);
       }}
-      onClose={() => (saved ? setEditing(false) : hide())}
+      onClose={() => (saved ? setEditing(false) : hide("checkin"))}
       closeLabel={saved ? "Close editor" : "Dismiss morning check-in"}
     />
   );

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkinDue, dedupeCheckins, checkinFromRow, checkinSummary, checkinToRow, parseCheckin, sorenessToLevel, stepSleep, type Checkin, type Workout } from "./index";
+import { checkinDue, dedupeCheckins, checkinFromRow, checkinSummary, checkinToRow, parseCheckin, scoreFromLevel, sorenessToLevel, stepSleep, type Checkin, type Workout } from "./index";
 
 const checkin = (extra: Partial<Checkin> = {}): Checkin => ({ id: "c1", day: "2026-11-13", soreness: {}, updatedAt: "t", ...extra });
 const workout = (startedAt: Date): Workout => ({ id: "w", name: "x", startedAt: startedAt.toISOString(), exercises: [] });
@@ -40,6 +40,13 @@ describe("dedupeCheckins", () => {
 
 describe("sorenessToLevel", () => {
   it("maps 1 to 0, 2 to 3 to 1 and 4 to 5 to 2", () => expect(([1, 2, 3, 4, 5] as const).map(sorenessToLevel)).toEqual([0, 1, 1, 2, 2]));
+});
+
+describe("scoreFromLevel", () => {
+  it("puts a feedback level back on the 1 to 5 scale, and round-trips through sorenessToLevel", () => {
+    expect(([0, 1, 2] as const).map(scoreFromLevel)).toEqual([1, 2, 4]);
+    expect(([0, 1, 2] as const).map((l) => sorenessToLevel(scoreFromLevel(l)))).toEqual([0, 1, 2]);
+  });
 });
 
 describe("stepSleep", () => {
