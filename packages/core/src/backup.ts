@@ -116,7 +116,7 @@ export function parseBackup(text: string): ParsedBackup {
     prefs: arr(data.prefs).filter(withId) as unknown as ExercisePref[],
     notes: arr(data.notes).filter(withId) as unknown as ExerciseNote[],
     feedback: arr(data.feedback).filter(validFeedback) as unknown as SessionFeedback[],
-    landmarks: arr(data.landmarks).filter((l) => (MUSCLES as readonly unknown[]).includes(l.muscle) && landmarkValue(l.mev) && landmarkValue(l.mrv)) as unknown as LandmarkOverride[],
+    landmarks: arr(data.landmarks).filter((l) => (MUSCLES as readonly unknown[]).includes(l.muscle) && landmarkValue(l.mev) && landmarkValue(l.mrv) && !(typeof l.mev === "number" && typeof l.mrv === "number" && l.mev > l.mrv)) as unknown as LandmarkOverride[],
   };
   return { ok: true, parts, skipped: rawSets.length - sets.length };
 }

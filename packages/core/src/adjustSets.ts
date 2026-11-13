@@ -10,13 +10,20 @@ export const MAX_SETS_PER_EXERCISE = 6;
 
 export const cloneSessions = (sessions: readonly PlanSession[]): PlanSession[] => JSON.parse(JSON.stringify(sessions));
 
-export type Allowed = (exerciseId: string) => boolean;
+/** Whether an adjustment may change this exercise, which sits at `index` in its session. */
+export type Allowed = (exercise: PlanExercise, index: number) => boolean;
 
 const workCount = (e: PlanExercise) => e.sets.filter(isWorkSet).length;
 const lastWork = (e: PlanExercise) => e.sets.map(isWorkSet).lastIndexOf(true);
 
 const candidates = (sessions: readonly PlanSession[], muscle: Muscle, allowed: Allowed) =>
-  sessions.flatMap((s) => s.exercises.filter((e) => allowed(e.exerciseId) && musclesOf(e.exerciseId).includes(muscle)));
+  sessions.flatMap((s) => s.exercises.filter((e, i) => allowed(e, i) && musclesOf(e.exerciseId).includes(muscle)));
+
+function pushCopy(e: PlanExercise) {
+  const at = lastWork(e);
+  const { kind: _kind, ...copy } = e.sets[at]!;
+  e.sets.splice(at + 1, 0, copy);
+}
 
 /** Adds a hard set (a copy of the last one, as a normal set) to the muscle's exercise with the fewest; false when none can take one. */
 export function addSet(sessions: PlanSession[], muscle: Muscle, allowed: Allowed): boolean {
@@ -24,9 +31,7 @@ export function addSet(sessions: PlanSession[], muscle: Muscle, allowed: Allowed
     .filter((e) => workCount(e) >= 1 && workCount(e) < MAX_SETS_PER_EXERCISE)
     .sort((a, b) => workCount(a) - workCount(b))[0];
   if (!target) return false;
-  const at = lastWork(target);
-  const { kind: _kind, ...copy } = target.sets[at]!;
-  target.sets.splice(at + 1, 0, copy);
+  pushCopy(target);
   return true;
 }
 
@@ -43,28 +48,33 @@ export function removeSet(sessions: PlanSession[], muscle: Muscle, allowed: Allo
 /** Cuts every allowed exercise to half its hard sets, rounded up, for a deload week; returns how many exercises changed. */
 export function halveSets(sessions: PlanSession[], allowed: Allowed): number {
   let changed = 0;
-  for (const e of sessions.flatMap((s) => s.exercises)) {
-    if (!allowed(e.exerciseId)) continue;
-    let drop = workCount(e) - Math.ceil(workCount(e) / 2);
-    if (drop <= 0) continue;
-    changed++;
-    while (drop-- > 0) e.sets.splice(lastWork(e), 1);
+  for (const s of sessions) {
+    s.exercises.forEach((e, i) => {
+      if (!allowed(e, i)) return;
+      let drop = workCount(e) - Math.ceil(workCount(e) / 2);
+      if (drop <= 0) return;
+      changed++;
+      while (drop-- > 0) e.sets.splice(lastWork(e), 1);
+    });
   }
   return changed;
 }
 
-/** Adds hard sets (copies of the last one) until each exercise has as many as in `before`; exercises not in `before` are left alone. */
+/**
+ * Adds hard sets (copies of the last one) until each exercise has as many as in `before`. Exercises
+ * match by session id and by occurrence among the session's exercises with the same id; ones not in
+ * `before` are left alone.
+ */
 export function restoreSets(sessions: PlanSession[], before: readonly PlanSession[]): void {
   for (const s of sessions) {
     const was = before.find((b) => b.id === s.id);
+    const seen = new Map<string, number>();
     for (const e of s.exercises) {
-      const target = was?.exercises.find((x) => x.exerciseId === e.exerciseId);
+      const nth = seen.get(e.exerciseId) ?? 0;
+      seen.set(e.exerciseId, nth + 1);
+      const target = was?.exercises.filter((x) => x.exerciseId === e.exerciseId)[nth];
       if (!target || workCount(e) < 1) continue;
-      for (let n = workCount(target) - workCount(e); n > 0; n--) {
-        const at = lastWork(e);
-        const { kind: _kind, ...copy } = e.sets[at]!;
-        e.sets.splice(at + 1, 0, copy);
-      }
+      for (let n = workCount(target) - workCount(e); n > 0; n--) pushCopy(e);
     }
   }
 }

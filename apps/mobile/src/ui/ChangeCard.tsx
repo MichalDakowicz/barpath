@@ -1,4 +1,4 @@
-import { brights, cycleWeeks, DELOAD_SUMMARY_PREFIX, diffSessions, exerciseById, isAdjustmentSummary, isStale, newPlanOf, previousActiveOf, radius, sessionsOf, toPlan, withSessions, type CoachChange } from "@barpath/core";
+import { brights, cycleWeeks, DELOAD_SUMMARY_PREFIX, displaySummary, diffSessions, exerciseById, isAdjustmentSummary, isStale, newPlanOf, previousActiveOf, radius, sessionsOf, toPlan, withSessions, type CoachChange } from "@barpath/core";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { coach } from "../lib/coach";
@@ -64,7 +64,7 @@ export function ChangeCard({ change, onDone }: { change: CoachChange; onDone: ()
   return (
     <View style={[s.card, { borderColor: colors.edge, backgroundColor: colors.surface }]}>
       <Label>{isNew ? "New plan" : change.kind === "plan" ? planLabel(change.summary) : "Profile change"}</Label>
-      <Body style={s.title}>{change.summary}</Body>
+      <Body style={s.title}>{displaySummary(change.summary)}</Body>
       {lines.map((l, i) => (
         <Text key={i} style={[s.line, { color: colors.fg }]}>
           <Text style={{ color: markColor[l.kind], fontFamily: fonts.bodyBold }}>{mark[l.kind]} </Text>

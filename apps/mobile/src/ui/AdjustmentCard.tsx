@@ -6,7 +6,7 @@ import { useWorkouts } from "../lib/workouts";
 import { ChangeCard } from "./ChangeCard";
 
 /** Today: last week's feedback turned into set changes for the active plan, to accept, reject or undo. Needs no AI key. */
-export function AdjustmentCard({ plan, profile }: { plan: Plan | undefined; profile: Pick<Profile, "goal" | "experience"> }) {
+export function AdjustmentCard({ plan, profile }: { plan: Plan | undefined; profile: Pick<Profile, "experience"> }) {
   const workouts = useWorkouts();
   const feedback = useFeedback();
   const [change, setChange] = useState<CoachChange | null>(null);

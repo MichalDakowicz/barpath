@@ -7,19 +7,21 @@ interface LevelRowProps {
   /** What is asked, e.g. "Pump"; the subject (a muscle) goes into the chips' accessibility labels. */
   label: string;
   subject: string;
+  /** What the chips answer in their accessibility labels; defaults to the label, e.g. "pump". */
+  question?: string;
   options: readonly LevelOption[];
   value: Level | undefined;
   onChange: (v: Level | undefined) => void;
 }
 
 /** One question with its three answers as chips; tapping the chosen one again clears it. */
-export function LevelRow({ label, subject, options, value, onChange }: LevelRowProps) {
+export function LevelRow({ label, subject, question, options, value, onChange }: LevelRowProps) {
   return (
     <View style={s.row}>
       <Label>{label}</Label>
       <View style={s.chips}>
         {options.map((o) => (
-          <Chip key={o.value} label={o.label} on={value === o.value} accessibilityLabel={`${subject} ${label.toLowerCase()}: ${o.label}`} onPress={() => onChange(value === o.value ? undefined : o.value)} />
+          <Chip key={o.value} label={o.label} on={value === o.value} accessibilityLabel={`${subject} ${question ?? label.toLowerCase()}: ${o.label}`} onPress={() => onChange(value === o.value ? undefined : o.value)} />
         ))}
       </View>
     </View>

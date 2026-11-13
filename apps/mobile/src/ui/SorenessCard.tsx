@@ -32,7 +32,7 @@ export function SorenessCard({ workouts }: { workouts: Workout[] }) {
       </View>
       <Body>How do these feel after yesterday's workout?</Body>
       {due.muscles.map((m) => (
-        <LevelRow key={m} label={MUSCLE_LABEL[m]} subject={MUSCLE_LABEL[m]} options={SORENESS_OPTIONS} value={answers[m]} onChange={(v) => setAnswers((a) => ({ ...a, [m]: v }))} />
+        <LevelRow key={m} label={MUSCLE_LABEL[m]} subject={MUSCLE_LABEL[m]} question="soreness" options={SORENESS_OPTIONS} value={answers[m]} onChange={(v) => setAnswers((a) => ({ ...a, [m]: v }))} />
       ))}
       <View style={s.actions}>
         <Button

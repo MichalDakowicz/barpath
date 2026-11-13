@@ -27,6 +27,8 @@ export interface CoachChange {
   before: unknown;
   after: unknown;
   at: string;
+  /** When the status last changed: the accept time of an applied change. */
+  updatedAt: string;
 }
 
 export interface CoachBackend {
@@ -108,9 +110,11 @@ function tryParse(text: string): unknown {
 type Row = { id: string; role: "user" | "assistant"; content: string; created_at: string; ask: { options?: unknown } | null; reply_to: string | null };
 const optionsOf = (ask: Row["ask"]): { options?: string[] } => (Array.isArray(ask?.options) && ask.options.every((o) => typeof o === "string") ? { options: ask.options as string[] } : {});
 
-type ChangeRow = { id: string; kind: "plan" | "profile"; status: ChangeStatus; summary: string; plan_id: string | null; before: unknown; after: unknown; created_at: string };
+type ChangeRow = { id: string; kind: "plan" | "profile"; status: ChangeStatus; summary: string; plan_id: string | null; before: unknown; after: unknown; created_at: string; updated_at: string };
 
-const changeFrom = (r: ChangeRow): CoachChange => ({ id: r.id, kind: r.kind, status: r.status, summary: r.summary, planId: r.plan_id, before: r.before, after: r.after, at: r.created_at });
+const CHANGE_COLUMNS = "id, kind, status, summary, plan_id, before, after, created_at, updated_at";
+
+const changeFrom = (r: ChangeRow): CoachChange => ({ id: r.id, kind: r.kind, status: r.status, summary: r.summary, planId: r.plan_id, before: r.before, after: r.after, at: r.created_at, updatedAt: r.updated_at });
 
 /** A plan change's `before` / `after` as sessions. */
 export const sessionsOf = (v: unknown): PlanSession[] => (Array.isArray(v) ? (v as PlanSession[]) : []);
@@ -183,11 +187,30 @@ export function createCoachClient(backend: CoachBackend | null) {
       if (!db) return [];
       const { data, error } = await db
         .from("change_log")
-        .select("id, kind, status, summary, plan_id, before, after, created_at")
+        .select(CHANGE_COLUMNS)
         .in("status", ["proposed", "applied"])
         .order("created_at", { ascending: false })
         .limit(20);
       if (error) throw new Error("changes");
+      return (data as ChangeRow[]).map(changeFrom);
+    },
+
+    /**
+     * A plan's weekly-adjustment rows, any status, newest first: the history that decides whether a
+     * week was already proposed and whether a deload is still running. Narrowed by summary prefix
+     * because the open and applied list above only holds the latest twenty.
+     */
+    async adjustmentLog(planId: string): Promise<CoachChange[]> {
+      if (!db) return [];
+      const { data, error } = await db
+        .from("change_log")
+        .select(CHANGE_COLUMNS)
+        .eq("kind", "plan")
+        .eq("plan_id", planId)
+        .or('summary.like."Sets a week,*",summary.like."Deload week,*",summary.like."Deload done*"')
+        .order("created_at", { ascending: false })
+        .limit(60);
+      if (error) throw new Error("adjustment log");
       return (data as ChangeRow[]).map(changeFrom);
     },
 
@@ -197,7 +220,7 @@ export function createCoachClient(backend: CoachBackend | null) {
       const { data, error } = await db
         .from("change_log")
         .insert({ kind: "plan", status: "proposed", ...row })
-        .select("id, kind, status, summary, plan_id, before, after, created_at")
+        .select(CHANGE_COLUMNS)
         .single();
       if (error || !data) throw new Error("propose");
       return changeFrom(data as ChangeRow);

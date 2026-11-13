@@ -40,7 +40,7 @@ describe("backup", () => {
     expect(old.ok && [old.parts.feedback, old.parts.landmarks]).toEqual([[], []]);
     const good = { id: "f1", workoutId: "w", muscle: "chest", pump: 2, createdAt: "t", updatedAt: "t" };
     const feedback = [good, { ...good, id: "f2", muscle: "overall", performance: 1 }, { ...good, id: "f3", muscle: "toes" }, { ...good, id: "f4", pump: 5 }, { ...good, id: "" }];
-    const landmarks = [{ muscle: "chest", mev: 8, mrv: 20 }, { muscle: "back", mev: 8 }, { muscle: "toes", mev: 1 }, { muscle: "abs", mev: 99 }];
+    const landmarks = [{ muscle: "chest", mev: 8, mrv: 20 }, { muscle: "back", mev: 8 }, { muscle: "toes", mev: 1 }, { muscle: "abs", mev: 99 }, { muscle: "calves", mev: 12, mrv: 8 }];
     const r = parseBackup(JSON.stringify({ version: 2, feedback, landmarks }));
     expect(r.ok && r.parts.feedback.map((f) => f.id)).toEqual(["f1", "f2"]);
     expect(r.ok && r.parts.landmarks.map((l) => l.muscle)).toEqual(["chest", "back"]);

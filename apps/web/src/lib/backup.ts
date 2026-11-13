@@ -44,21 +44,32 @@ function download(name: string, type: string, text: string) {
 
 const stamp = () => new Date().toISOString().slice(0, 10);
 
+/** Every row of a table, read in pages of 1000 (the server's cap on one response); ordered by `order` so pages don't overlap. */
+async function readAll<T>(table: string, columns: string, order: string): Promise<{ data: T[]; error: boolean }> {
+  const rows: T[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase!.from(table).select(columns).order(order).range(from, from + 999);
+    if (error) return { data: [], error: true };
+    rows.push(...(data as T[]));
+    if (data.length < 1000) return { data: rows, error: false };
+  }
+}
+
 /** Workouts, setup notes, feedback and landmarks have no web store; read them straight from the server. */
 async function serverOnly(signedIn: boolean) {
   if (!signedIn || !supabase) return { workouts: [], notes: [], feedback: [], landmarks: [] };
   const [w, n, f, l] = await Promise.all([
-    supabase.from("workout").select(WORKOUT_COLUMNS),
-    supabase.from("exercise_note").select(NOTE_COLUMNS),
-    supabase.from("session_feedback").select(FEEDBACK_COLUMNS),
-    supabase.from("landmark").select(LANDMARK_COLUMNS),
+    readAll<WorkoutRow>("workout", WORKOUT_COLUMNS, "id"),
+    readAll<ExerciseNoteRow>("exercise_note", NOTE_COLUMNS, "id"),
+    readAll<FeedbackRow>("session_feedback", FEEDBACK_COLUMNS, "id"),
+    readAll<LandmarkRow>("landmark", LANDMARK_COLUMNS, "muscle"),
   ]);
   if (w.error || n.error || f.error || l.error) throw new Error("Couldn't read your workouts and notes. Check your connection and try again.");
   return {
-    workouts: (w.data as WorkoutRow[]).map(workoutFromRow),
-    notes: (n.data as ExerciseNoteRow[]).map(noteFromRow),
-    feedback: (f.data as FeedbackRow[]).map(feedbackFromRow),
-    landmarks: (l.data as LandmarkRow[]).flatMap((r) => landmarkFromRow(r) ?? []),
+    workouts: w.data.map(workoutFromRow),
+    notes: n.data.map(noteFromRow),
+    feedback: f.data.map(feedbackFromRow),
+    landmarks: l.data.flatMap((r) => landmarkFromRow(r) ?? []),
   };
 }
 

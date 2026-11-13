@@ -2,7 +2,7 @@ import { FEEDBACK_COLUMNS, feedbackFromRow, feedbackToRow, type FeedbackMuscle, 
 import { randomUUID } from "expo-crypto";
 import { readPref, writePref } from "./db";
 import { createDocStore } from "./docs";
-import { flushWorkouts } from "./workouts";
+import { flushWorkouts, workoutExists } from "./workouts";
 
 // How a workout felt, per muscle group (pump, workload), overall (performance) and the next day (soreness).
 // One row per (workout, muscle); saving again reuses the row's id, so the server's unique index holds.
@@ -12,6 +12,7 @@ const store = createDocStore<SessionFeedback, FeedbackRow>({
   columns: FEEDBACK_COLUMNS,
   fromRow: feedbackFromRow,
   toRow: feedbackToRow,
+  orphaned: (f) => !workoutExists(f.workoutId),
 });
 
 export const attachFeedback = store.attach;
