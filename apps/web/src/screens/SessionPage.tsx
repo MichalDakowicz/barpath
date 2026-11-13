@@ -8,9 +8,9 @@ import { LiftSearch } from "../ui/LiftSearch";
 import { WeekPicker } from "../ui/WeekPicker";
 
 /** `#/plans/<id>/<session>`: one session's exercises and their planned sets. */
-export function SessionPage({ plan, session }: { plan: Plan; session: PlanSession }) {
+export function SessionPage({ plan, session, week: start = null }: { plan: Plan; session: PlanSession; week?: number | null }) {
   const [picking, setPicking] = useState(false);
-  const [picked, setWeek] = useState<number | null>(null);
+  const [picked, setWeek] = useState<number | null>(start);
   const sets = useSets();
   const cycle = useCycleWorkouts(plan);
   // A week that a shorter cycle no longer has goes back to the template.
