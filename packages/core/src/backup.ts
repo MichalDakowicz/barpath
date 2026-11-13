@@ -1,4 +1,5 @@
 import { parseBlocks } from "./blocks";
+import { parseCheckin, type Checkin } from "./checkin";
 import { exerciseById } from "./exercises";
 import type { SessionFeedback } from "./feedback";
 import type { Gym } from "./gym";
@@ -12,7 +13,7 @@ import { EXPERIENCE_OPTIONS, SEX_OPTIONS, SESSION_MINUTES, type Profile } from "
 import type { StoredSet } from "./sync";
 
 // Full export and import. Everything the user owns, as JSON; never LLM keys (those can't be
-// read back by design). Version 1 files (sets only) and files from before feedback or health metrics still import.
+// read back by design). Version 1 files (sets only) and files from before feedback, health metrics or check-ins still import.
 
 export const BACKUP_VERSION = 2;
 
@@ -31,6 +32,8 @@ export interface Backup {
   landmarks: LandmarkOverride[];
   /** Daily health metrics from a watch; files from before them lack this. */
   metrics: MetricSample[];
+  /** Morning check-ins; files from before them lack this. */
+  checkins: Checkin[];
 }
 
 export type BackupParts = Omit<Backup, "version" | "exportedAt">;
@@ -136,6 +139,7 @@ export function parseBackup(text: string): ParsedBackup {
     feedback: arr(data.feedback).filter(validFeedback) as unknown as SessionFeedback[],
     landmarks: arr(data.landmarks).filter((l) => (MUSCLES as readonly unknown[]).includes(l.muscle) && landmarkValue(l.mev) && landmarkValue(l.mrv) && !(typeof l.mev === "number" && typeof l.mrv === "number" && l.mev > l.mrv)) as unknown as LandmarkOverride[],
     metrics: arr(data.metrics).filter(validMetric).map((m) => ({ day: m.day, kind: m.kind, value: m.value, source: m.source, device: m.device })) as unknown as MetricSample[],
+    checkins: arr(data.checkins).flatMap((c) => parseCheckin(c) ?? []),
   };
   return { ok: true, parts, skipped: rawSets.length - sets.length };
 }

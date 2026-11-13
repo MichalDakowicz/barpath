@@ -41,3 +41,4 @@ export * from "./volume";
 export * from "./adjust";
 export * from "./health";
 export * from "./healthDaily";
+export * from "./checkin";

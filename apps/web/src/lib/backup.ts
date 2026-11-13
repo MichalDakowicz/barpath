@@ -4,8 +4,11 @@ import {
   exerciseById,
   FEEDBACK_COLUMNS,
   feedbackFromRow,
+  checkinFromRow,
+  checkinToRow,
   feedbackToRow,
   importableProfile,
+  CHECKIN_COLUMNS,
   LANDMARK_COLUMNS,
   METRIC_COLUMNS,
   landmarkFromRow,
@@ -20,6 +23,7 @@ import {
   workoutToRow,
   type BackupParts,
   type ExerciseNoteRow,
+  type CheckinRow,
   type FeedbackRow,
   type ImportedSet,
   type LandmarkRow,
@@ -57,29 +61,31 @@ async function readAll<T>(table: string, columns: string, order: string): Promis
   }
 }
 
-/** Workouts, setup notes, feedback, landmarks and health metrics have no web store; read them straight from the server. */
+/** Workouts, setup notes, feedback, landmarks, health metrics and check-ins have no web store; read them straight from the server. */
 async function serverOnly(signedIn: boolean) {
-  if (!signedIn || !supabase) return { workouts: [], notes: [], feedback: [], landmarks: [], metrics: [] };
-  const [w, n, f, l, m] = await Promise.all([
+  if (!signedIn || !supabase) return { workouts: [], notes: [], feedback: [], landmarks: [], metrics: [], checkins: [] };
+  const [w, n, f, l, m, c] = await Promise.all([
     readAll<WorkoutRow>("workout", WORKOUT_COLUMNS, "id"),
     readAll<ExerciseNoteRow>("exercise_note", NOTE_COLUMNS, "id"),
     readAll<FeedbackRow>("session_feedback", FEEDBACK_COLUMNS, "id"),
     readAll<LandmarkRow>("landmark", LANDMARK_COLUMNS, "muscle"),
     readAll<MetricSample>("metric_sample", METRIC_COLUMNS, "id"),
+    readAll<CheckinRow>("checkin", CHECKIN_COLUMNS, "id"),
   ]);
-  if (w.error || n.error || f.error || l.error || m.error) throw new Error("Couldn't read your workouts and notes. Check your connection and try again.");
+  if (w.error || n.error || f.error || l.error || m.error || c.error) throw new Error("Couldn't read your workouts and notes. Check your connection and try again.");
   return {
     workouts: w.data.map(workoutFromRow),
     notes: n.data.map(noteFromRow),
     feedback: f.data.map(feedbackFromRow),
     landmarks: l.data.flatMap((r) => landmarkFromRow(r) ?? []),
     metrics: m.data,
+    checkins: c.data.map(checkinFromRow),
   };
 }
 
 export async function exportJson(profile: Profile, signedIn: boolean) {
-  const { workouts, notes, feedback, landmarks, metrics } = await serverOnly(signedIn);
-  const backup = buildBackup({ profile: Object.fromEntries(BACKUP_PROFILE_FIELDS.map((k) => [k, profile[k]])), sets: getSets(), plans: getPlans(), workouts, gyms: getGyms(), prefs: getPrefs(), notes, feedback, landmarks, metrics });
+  const { workouts, notes, feedback, landmarks, metrics, checkins } = await serverOnly(signedIn);
+  const backup = buildBackup({ profile: Object.fromEntries(BACKUP_PROFILE_FIELDS.map((k) => [k, profile[k]])), sets: getSets(), plans: getPlans(), workouts, gyms: getGyms(), prefs: getPrefs(), notes, feedback, landmarks, metrics, checkins });
   download(`barpath-${stamp()}.json`, "application/json", JSON.stringify(backup, null, 2));
 }
 
@@ -99,6 +105,7 @@ export interface ImportResult {
   feedback: number;
   landmarks: number;
   metrics: number;
+  checkins: number;
 }
 
 /**
@@ -128,7 +135,8 @@ export async function importParts(parts: BackupParts, signedIn: boolean, onProfi
   let feedback = 0;
   let landmarks = 0;
   let metrics = 0;
-  if (signedIn && supabase && (parts.workouts.length || parts.notes.length || parts.landmarks.length || parts.metrics.length)) {
+  let checkins = 0;
+  if (signedIn && supabase && (parts.workouts.length || parts.notes.length || parts.landmarks.length || parts.metrics.length || parts.checkins.length)) {
     if (parts.workouts.length) {
       const { error } = await supabase.from("workout").upsert(parts.workouts.map(workoutToRow), { ignoreDuplicates: true });
       if (!error) workouts = parts.workouts.length;
@@ -156,10 +164,14 @@ export async function importParts(parts: BackupParts, signedIn: boolean, onProfi
         metrics += chunk.length;
       }
     }
+    if (parts.checkins.length) {
+      const { error } = await supabase.from("checkin").upsert(parts.checkins.map(checkinToRow), { onConflict: "owner,day", ignoreDuplicates: true });
+      if (!error) checkins = parts.checkins.length;
+    }
   }
   const settings = importableProfile(parts.profile);
   if (Object.keys(settings).length) onProfile(settings);
-  return { sets, unknown: parts.sets.length - known.length, plans: plans.length, gyms: gyms.length, prefs: prefs.length, workouts, notes, feedback, landmarks, metrics };
+  return { sets, unknown: parts.sets.length - known.length, plans: plans.length, gyms: gyms.length, prefs: prefs.length, workouts, notes, feedback, landmarks, metrics, checkins };
 }
 
 /**

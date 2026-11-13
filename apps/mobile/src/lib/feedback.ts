@@ -1,6 +1,5 @@
 import { FEEDBACK_COLUMNS, feedbackFromRow, feedbackToRow, type FeedbackMuscle, type FeedbackRow, type Level, type Muscle, type SessionFeedback } from "@barpath/core";
 import { randomUUID } from "expo-crypto";
-import { readPref, writePref } from "./db";
 import { createDocStore } from "./docs";
 import { flushWorkouts, workoutExists } from "./workouts";
 
@@ -64,10 +63,3 @@ export function saveSoreness(workoutId: string, answers: Partial<Record<Muscle, 
   store.save(rows);
   send();
 }
-
-const dismissKey = (workoutId: string) => `soreness-dismissed:${workoutId}`;
-
-export const sorenessDismissed = (workoutId: string) => readPref(dismissKey(workoutId)) === "1";
-
-/** Hide the soreness card for a workout, on this phone only. */
-export const dismissSoreness = (workoutId: string) => writePref(dismissKey(workoutId), "1");

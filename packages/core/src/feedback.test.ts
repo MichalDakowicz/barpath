@@ -24,6 +24,10 @@ describe("sorenessDue", () => {
     expect(due?.workout.id).toBe("w1");
     expect(due?.muscles).toEqual(["chest", "triceps"]);
   });
+  it("includes answered muscles when asked to, for editing", () => {
+    const due = sorenessDue(ws, [fb("1", "w1", "chest", { soreness: 0 }), fb("2", "w1", "back")], now, true);
+    expect(due?.muscles).toEqual(["chest", "back"]);
+  });
   it("is null once answered, when the workout has no feedback, or on any other day", () => {
     expect(sorenessDue(ws, [fb("1", "w1", "chest", { soreness: 0 })], now)).toBeNull();
     expect(sorenessDue(ws, [], now)).toBeNull();

@@ -5,10 +5,10 @@ import { useSets } from "../lib/sets";
 import { useWorkouts } from "../lib/workouts";
 import { AdjustmentCard } from "../ui/AdjustmentCard";
 import { Button } from "../ui/Button";
+import { CheckinCard } from "../ui/CheckinCard";
 import { Empty, Section } from "../ui/Bits";
 import { CoachNote } from "../ui/CoachNote";
 import { LiftTile } from "../ui/LiftTile";
-import { SorenessCard } from "../ui/SorenessCard";
 import { Screen } from "../ui/Screen";
 import { TodayPlan } from "../ui/TodayPlan";
 import { Body, H2 } from "../ui/Type";
@@ -33,7 +33,7 @@ export function Today({ profile, bar, plates, onLift, onTrain, onPlans, onCoach 
   return (
     <Screen>
       <TodayPlan plan={plans.find((p) => p.active)} workouts={workouts} sets={sets} bar={bar} plates={plates} onTrain={onTrain} onPlans={onPlans} />
-      <SorenessCard workouts={workouts} />
+      <CheckinCard workouts={workouts} />
       <AdjustmentCard plan={plans.find((p) => p.active)} profile={profile} />
 
       <Section title="Your maxes" hint={`${recent.length} PRs this week`}>

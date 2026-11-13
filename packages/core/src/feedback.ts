@@ -99,16 +99,17 @@ export interface SorenessDue {
 
 /**
  * The workout whose soreness card belongs on Today: it finished yesterday (local time), has
- * feedback, and some muscle there has no soreness answer yet. Null when nothing is due.
+ * feedback, and some muscle there has no soreness answer yet. Null when nothing is due. With `answered`
+ * the muscles already answered count too, for editing the answers.
  */
-export function sorenessDue(workouts: readonly Workout[], feedback: readonly SessionFeedback[], now = new Date()): SorenessDue | null {
+export function sorenessDue(workouts: readonly Workout[], feedback: readonly SessionFeedback[], now = new Date(), answered = false): SorenessDue | null {
   const yesterday = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
   const due = workouts
     .filter((w) => w.endedAt && dayKey(new Date(w.endedAt)) === yesterday)
     .sort((a, b) => (b.endedAt ?? "").localeCompare(a.endedAt ?? ""));
   for (const workout of due) {
     const muscles = feedback
-      .filter((f) => f.workoutId === workout.id && f.muscle !== "overall" && f.soreness === undefined)
+      .filter((f) => f.workoutId === workout.id && f.muscle !== "overall" && (answered || f.soreness === undefined))
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
       .map((f) => f.muscle as Muscle);
     if (muscles.length) return { workout, muscles };
