@@ -1,11 +1,27 @@
 // Health Connect data as the phone hands it over: plain records already mapped from the platform
 // types, and the rules for when to read. The daily aggregation lives in healthDaily.ts.
 
-/** What a stored metric measures. hrv_sdnn and stress are reserved (iOS, later check-ins); nothing writes them yet. */
-export const METRIC_KINDS = ["hrv_rmssd", "hrv_sdnn", "sleep_min", "sleep_deep_min", "sleep_rem_min", "rhr", "steps", "exercise_min", "stress"] as const;
+/** What a stored metric measures. rhr is a recorded resting heart rate; rhr_sleep is the lowest 5-minute sleep average, derived here. */
+export const METRIC_KINDS = ["hrv_rmssd", "sleep_min", "sleep_deep_min", "sleep_rem_min", "rhr", "rhr_sleep", "steps", "exercise_min"] as const;
 export type MetricKind = (typeof METRIC_KINDS)[number];
 
-/** One day's value of one kind from one source app and device. Units: ms (HRV), minutes (sleep, exercise), bpm (RHR), count (steps). */
+/** The record types a read can cover, named as in HealthRecords. */
+export const HEALTH_TYPES = ["hrv", "sleep", "rhr", "heartRate", "steps", "exercise"] as const;
+export type HealthType = (typeof HEALTH_TYPES)[number];
+
+/** Which record type each kind comes from. */
+export const KIND_TYPE: Readonly<Record<MetricKind, HealthType>> = {
+  hrv_rmssd: "hrv",
+  sleep_min: "sleep",
+  sleep_deep_min: "sleep",
+  sleep_rem_min: "sleep",
+  rhr: "rhr",
+  rhr_sleep: "heartRate",
+  steps: "steps",
+  exercise_min: "exercise",
+};
+
+/** One day's value of one kind from one source app and device. Units: ms (HRV), minutes (sleep, exercise), bpm (rhr, rhr_sleep), count (steps). */
 export interface MetricSample {
   /** Local calendar day, YYYY-MM-DD. Sleep belongs to the day the lifter woke up. */
   day: string;
@@ -23,35 +39,41 @@ export interface HealthOrigin {
   device: string;
 }
 
-export interface HrvRecord extends HealthOrigin {
+/** Minutes east of UTC at the moment a record was taken, when Health Connect says; else the device's zone decides the day. */
+export interface HealthZone {
+  offset?: number;
+}
+
+export interface HrvRecord extends HealthOrigin, HealthZone {
   time: string;
   ms: number;
 }
 
 /** A resting heart rate record, or one heart rate sample. */
-export interface BpmRecord extends HealthOrigin {
+export interface BpmRecord extends HealthOrigin, HealthZone {
   time: string;
   bpm: number;
 }
 
 export type SleepStageName = "awake" | "out_of_bed" | "sleeping" | "light" | "deep" | "rem" | "unknown";
 
-export interface SleepSession extends HealthOrigin {
+/** An interval record; the offsets are those at its start and end. */
+export interface HealthInterval extends HealthOrigin {
   start: string;
   end: string;
+  startOffset?: number;
+  endOffset?: number;
+}
+
+export interface SleepSession extends HealthInterval {
   stages?: { start: string; end: string; stage: SleepStageName }[];
 }
 
-export interface StepsRecord extends HealthOrigin {
-  start: string;
-  end: string;
+export interface StepsRecord extends HealthInterval {
   count: number;
 }
 
-export interface ExerciseRecord extends HealthOrigin {
-  start: string;
-  end: string;
-}
+export type ExerciseRecord = HealthInterval;
 
 /** Everything one read found; a type that was not granted or has no data is simply absent. */
 export interface HealthRecords {
@@ -72,12 +94,12 @@ const DAY_MS = 24 * HOUR_MS;
 /** First connect reads this far back; later reads never go further than this. */
 export const BACKFILL_DAYS = 30;
 /** Later reads start this long before the last sync, to catch data the watch uploaded late. */
-export const OVERLAP_DAYS = 2;
+export const OVERLAP_DAYS = 7;
 
-/** Opening the app reads at most once an hour; the daily background task and "Sync now" always read. */
-export function shouldSyncHealth(lastSyncIso: string | null, now: Date, reason: SyncReason): boolean {
+/** Opening the app reads at most once an hour after the last attempt; the daily background task and "Sync now" always read. */
+export function shouldSyncHealth(lastAttemptIso: string | null, now: Date, reason: SyncReason): boolean {
   if (reason !== "open") return true;
-  const last = lastSyncIso ? Date.parse(lastSyncIso) : NaN;
+  const last = lastAttemptIso ? Date.parse(lastAttemptIso) : NaN;
   if (Number.isNaN(last)) return true;
   const elapsed = now.getTime() - last;
   return elapsed < 0 || elapsed >= HOUR_MS;
@@ -86,9 +108,9 @@ export function shouldSyncHealth(lastSyncIso: string | null, now: Date, reason: 
 const startOfLocalDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 
 /**
- * The time range to read. It starts at local midnight so a day is always read whole (a partial
- * steps total would overwrite a complete one). The first sync reaches 30 days back; later ones start
- * two days before the last sync, never further back than 30 days.
+ * The days to write for one record type. It starts at local midnight so a day is written whole.
+ * The first sync reaches 30 days back; later ones start a week before the last sync (Mi Fitness
+ * uploads late), never further back than 30 days. Read raw records from `rawReadStart(from)`.
  */
 export function healthReadWindow(lastSyncIso: string | null, now: Date): { from: Date; to: Date } {
   const earliest = now.getTime() - BACKFILL_DAYS * DAY_MS;
@@ -96,6 +118,9 @@ export function healthReadWindow(lastSyncIso: string | null, now: Date): { from:
   const from = Number.isNaN(last) || last > now.getTime() ? earliest : Math.max(last - OVERLAP_DAYS * DAY_MS, earliest);
   return { from: startOfLocalDay(new Date(from)), to: now };
 }
+
+/** Where to start reading raw records for days from `from`: a day earlier, so sleep that began the evening before (16 hours at most) and records crossing midnight are whole. */
+export const rawReadStart = (from: Date) => new Date(from.getFullYear(), from.getMonth(), from.getDate() - 1);
 
 const SOURCE_APPS: Readonly<Record<string, string>> = {
   "com.mi.health": "Mi Fitness",
@@ -122,3 +147,6 @@ export function syncedAgo(iso: string, now: Date): string {
   const d = Math.floor(min / (24 * 60));
   return d === 1 ? "yesterday" : `${d} days ago`;
 }
+
+/** The metric_sample columns an export reads and an import writes. */
+export const METRIC_COLUMNS = "day, kind, value, source, device";

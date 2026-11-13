@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { BACKFILL_DAYS, describeHealthSource, healthReadWindow, shouldSyncHealth, syncedAgo, type HealthRecords } from "./health";
-import { dailyMetrics } from "./healthDaily";
+import { BACKFILL_DAYS, describeHealthSource, healthReadWindow, rawReadStart, shouldSyncHealth, syncedAgo, type HealthRecords } from "./health";
+import { dailyMetrics, keepHealthRows, mergedSleepSpans } from "./healthDaily";
 
 const watch = { source: "com.mi.health", device: "Xiaomi Redmi Watch 5" };
 const phone = { source: "com.google.android.apps.fitness", device: "" };
@@ -76,20 +76,19 @@ describe("resting heart rate", () => {
   const sleepHr = (base: number) =>
     Array.from({ length: 40 }, (_, i) => ({ ...watch, time: new Date(Date.parse("2026-11-12T01:00:00Z") + i * 60_000).toISOString(), bpm: i < 5 ? base : base + 8 }));
 
-  it("derives it from sleep heart rate when no record exists", () => {
-    expect(of(run({ sleep: [night], heartRate: sleepHr(50) }), "rhr")).toEqual([{ day: "2026-11-12", kind: "rhr", value: 50, ...watch }]);
-  });
-
-  it("prefers a recorded value over the derived one", () => {
+  it("derives rhr_sleep from sleep heart rate, whether or not a record exists", () => {
+    expect(of(run({ sleep: [night], heartRate: sleepHr(50) }), "rhr_sleep")).toEqual([{ day: "2026-11-12", kind: "rhr_sleep", value: 50, ...watch }]);
     const rows = run({ sleep: [night], heartRate: sleepHr(50), rhr: [{ ...watch, time: "2026-11-12T05:00:00Z", bpm: 55 }] });
     expect(of(rows, "rhr").map((r) => r.value)).toEqual([55]);
+    expect(of(rows, "rhr_sleep").map((r) => r.value)).toEqual([50]);
   });
 
-  it("never derives from daytime samples or from too few of them", () => {
+  it("never derives from daytime samples or from too few of them, and counts a repeated sample once", () => {
     const daytime = sleepHr(50).map((s, i) => ({ ...s, time: new Date(Date.parse("2026-11-12T08:00:00Z") + i * 60_000).toISOString() }));
-    expect(of(run({ sleep: [night], heartRate: daytime }), "rhr")).toEqual([]);
-    expect(of(run({ sleep: [night], heartRate: sleepHr(50).slice(0, 20) }), "rhr")).toEqual([]);
-    expect(of(run({ heartRate: sleepHr(50) }), "rhr")).toEqual([]);
+    expect(of(run({ sleep: [night], heartRate: daytime }), "rhr_sleep")).toEqual([]);
+    expect(of(run({ sleep: [night], heartRate: sleepHr(50).slice(0, 20) }), "rhr_sleep")).toEqual([]);
+    expect(of(run({ heartRate: sleepHr(50) }), "rhr_sleep")).toEqual([]);
+    expect(of(run({ sleep: [night], heartRate: sleepHr(50).slice(0, 20).flatMap((x) => [x, x]) }), "rhr_sleep")).toEqual([]);
   });
 });
 
@@ -162,8 +161,8 @@ describe("healthReadWindow", () => {
     expect(BACKFILL_DAYS).toBe(30);
   });
 
-  it("starts two days before the last sync, capped at 30 days", () => {
-    expect(at(healthReadWindow(new Date(2026, 10, 12, 8).toISOString(), now).from)).toEqual([2026, 11, 10, 0]);
+  it("starts a week before the last sync, capped at 30 days", () => {
+    expect(at(healthReadWindow(new Date(2026, 10, 12, 8).toISOString(), now).from)).toEqual([2026, 11, 5, 0]);
     expect(at(healthReadWindow(new Date(2026, 8, 1).toISOString(), now).from)).toEqual([2026, 10, 13, 0]);
     expect(at(healthReadWindow(new Date(2027, 0, 1).toISOString(), now).from)).toEqual([2026, 10, 13, 0]);
   });
@@ -185,5 +184,46 @@ describe("syncedAgo", () => {
     expect(syncedAgo("2026-11-12T09:00:00Z", now)).toBe("3 h ago");
     expect(syncedAgo("2026-11-11T09:00:00Z", now)).toBe("yesterday");
     expect(syncedAgo("2026-11-08T09:00:00Z", now)).toBe("4 days ago");
+  });
+});
+
+describe("overlapping and zoned records", () => {
+  it("counts overlapping sleep sessions of one source once", () => {
+    const other = { ...watch, start: "2026-11-12T02:00:00Z", end: "2026-11-12T05:00:00Z" };
+    expect(of(run({ sleep: [night, other] }), "sleep_min")[0]!.value).toBe(510);
+    expect(mergedSleepSpans([night, other])).toEqual([{ start: "2026-11-11T20:30:00.000Z", end: "2026-11-12T05:00:00.000Z" }]);
+  });
+
+  it("uses a record's own zone offset for its day", () => {
+    const rows = run({ steps: [{ ...watch, start: "2026-11-12T22:30:00Z", end: "2026-11-12T22:40:00Z", count: 50, startOffset: 120 }, { ...watch, start: "2026-11-12T22:30:00Z", end: "2026-11-12T22:40:00Z", count: 70, startOffset: 0 }] });
+    expect(of(rows, "steps").map((r) => [r.day, r.value])).toEqual([["2026-11-13", 50], ["2026-11-12", 70]]);
+  });
+});
+
+describe("boundary day", () => {
+  // Reading from the day before `from` and keeping days from `from` on: the first day is whole.
+  const from = new Date(2026, 10, 12);
+  const dev = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const at = (h: number, m = 0, d = 11) => new Date(2026, 10, d, h, m).toISOString();
+  const rows = dailyMetrics({
+    sleep: [{ ...watch, start: at(23), end: at(7, 0, 12) }],
+    hrv: [{ ...watch, time: at(23, 30), ms: 80 }, { ...watch, time: at(3, 0, 12), ms: 60 }],
+    steps: [{ ...watch, start: at(23, 50), end: at(0, 10, 12), count: 40 }, { ...watch, start: at(9, 0, 12), end: at(9, 30, 12), count: 1000 }],
+  });
+
+  it("starts raw reads a day early", () => {
+    expect(dev(rawReadStart(from))).toBe("2026-11-11");
+  });
+
+  it("keeps the wake-up day's sleep and HRV and drops the earlier day's partial totals", () => {
+    const kept = keepHealthRows(rows, { sleep: from, hrv: from, steps: from }, dev);
+    expect(kept.filter((r) => r.kind === "sleep_min").map((r) => [r.day, r.value])).toEqual([["2026-11-12", 480]]);
+    expect(kept.filter((r) => r.kind === "hrv_rmssd").map((r) => [r.day, r.value])).toEqual([["2026-11-12", 70]]);
+    expect(kept.filter((r) => r.kind === "steps").map((r) => [r.day, r.value])).toEqual([["2026-11-12", 1000]]);
+    expect(rows.find((r) => r.kind === "steps" && r.day === "2026-11-11")?.value).toBe(40);
+  });
+
+  it("writes nothing for a type that was not read", () => {
+    expect(keepHealthRows(rows, { sleep: from }, dev).map((r) => r.kind)).toEqual(["sleep_min"]);
   });
 });

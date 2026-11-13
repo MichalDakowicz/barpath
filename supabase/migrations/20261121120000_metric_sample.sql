@@ -1,17 +1,17 @@
 -- Health metrics read from the lifter's watch (Health Connect on Android): one row per user, day,
--- kind and source device. Units: hrv_rmssd and hrv_sdnn in ms, sleep_* and exercise_min in minutes,
--- rhr in bpm, steps as a count, stress unitless. `day` is the local calendar day the value belongs
--- to (sleep goes to the day the lifter woke up). `source` is the Health Connect data origin (the app
--- package, e.g. com.mi.health) and `device` the manufacturer and model when the record has them;
--- different sources are never merged, so a re-read upserts the same row. hrv_sdnn and stress are
--- reserved for iOS and later check-ins; nothing writes them yet. Cascades from auth.users, so
--- account deletion already covers it.
+-- kind and source device. Units: hrv_rmssd in ms, sleep_* and exercise_min in minutes, rhr and
+-- rhr_sleep in bpm, steps as a count. rhr is a recorded resting heart rate; rhr_sleep is the lowest
+-- 5-minute average heart rate during sleep, derived on the phone. `day` is the local calendar day
+-- the value belongs to (sleep goes to the day the lifter woke up). `source` is the Health Connect
+-- data origin (the app package, e.g. com.mi.health) and `device` the manufacturer and model when
+-- the record has them; different sources are never merged, so a re-read upserts the same row.
+-- Cascades from auth.users, so account deletion already covers it.
 
 create table public.metric_sample (
   id uuid primary key default gen_random_uuid(),
   owner uuid not null default auth.uid() references auth.users (id) on delete cascade,
   day date not null,
-  kind text not null check (kind in ('hrv_rmssd', 'hrv_sdnn', 'sleep_min', 'sleep_deep_min', 'sleep_rem_min', 'rhr', 'steps', 'exercise_min', 'stress')),
+  kind text not null check (kind in ('hrv_rmssd', 'sleep_min', 'sleep_deep_min', 'sleep_rem_min', 'rhr', 'rhr_sleep', 'steps', 'exercise_min')),
   value double precision not null,
   source text not null,
   device text not null default '',

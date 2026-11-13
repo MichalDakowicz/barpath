@@ -1,11 +1,14 @@
+import { HEALTH_TYPES } from "@barpath/core";
 import { Linking } from "react-native";
-import { getSdkStatus, initialize, requestPermission, revokeAllPermissions, SdkAvailabilityStatus } from "react-native-health-connect";
+import { getSdkStatus, initialize, openHealthConnectSettings, requestPermission, SdkAvailabilityStatus } from "react-native-health-connect";
 import { scheduleHealthTask } from "./healthBackground";
-import { READ_TYPES } from "./healthRead";
-import { setHealthState } from "./healthState";
-import { grantedHealth, syncHealth } from "./healthSync";
+import { HC_TYPE } from "./healthRead";
+import { bumpGeneration, setHealthState, UNLINKED } from "./healthState";
+import { grantedHealth, resetHealth, syncHealth } from "./healthSync";
+import { supabase } from "./supabase";
 
-export { syncHealth } from "./healthSync";
+export { openHealthConnectSettings } from "react-native-health-connect";
+export { resetHealth, syncHealth } from "./healthSync";
 
 export type HealthAvailability = "available" | "install" | "unavailable";
 export type ConnectResult = "connected" | "denied" | HealthAvailability | "failed";
@@ -30,17 +33,21 @@ export function openHealthConnectStore() {
 
 /**
  * Asks for read access to every type (plus background reads), then backfills 30 days. Connecting
- * needs at least one type granted; a watch that exports only some of them is fine. Never throws.
+ * needs at least one type granted; a watch that exports only some of them is fine. The link is
+ * tied to the signed-in account. Never throws.
  */
 export async function connectHealth(): Promise<ConnectResult> {
   try {
     const availability = await healthAvailability();
     if (availability !== "available") return availability;
+    const owner = (await supabase.auth.getSession()).data.session?.user.id;
+    if (!owner) return "failed";
     await initialize();
-    await requestPermission([...READ_TYPES.map((recordType) => ({ accessType: "read" as const, recordType })), { accessType: "read", recordType: "BackgroundAccessPermission" }]);
+    await requestPermission([...HEALTH_TYPES.map((t) => ({ accessType: "read" as const, recordType: HC_TYPE[t] })), { accessType: "read", recordType: "BackgroundAccessPermission" }]);
     const granted = await grantedHealth();
-    if (!granted.types.size) return "denied";
-    setHealthState({ connected: true, background: granted.background, lastSync: null, sources: [] });
+    if (!granted.types.length) return "denied";
+    bumpGeneration();
+    setHealthState({ ...UNLINKED, connected: true, owner, background: granted.background });
     await scheduleHealthTask(granted.background);
     void syncHealth("manual");
     return "connected";
@@ -49,18 +56,9 @@ export async function connectHealth(): Promise<ConnectResult> {
   }
 }
 
-/** Forgets the link and cancels the daily task. Also used on sign-out, so the next account starts with its own backfill. */
-export async function resetHealth() {
-  setHealthState({ connected: false, background: false, lastSync: null, sources: [] });
-  await scheduleHealthTask(false);
-}
-
 /**
- * Stops reading and asks Health Connect to revoke the permissions. Android applies the revoke only
- * after the app restarts, so the phone's own flag is what stops reads right away. Rows already
- * uploaded stay.
+ * Stops reading and cancels the daily task. Only the phone's own link is dropped: Android applies a
+ * permission revoke only after the app restarts, so the user manages permissions in Health
+ * Connect itself (see openHealthConnectSettings). Rows already uploaded stay.
  */
-export async function disconnectHealth() {
-  await resetHealth();
-  await revokeAllPermissions().catch(() => undefined);
-}
+export const disconnectHealth = resetHealth;

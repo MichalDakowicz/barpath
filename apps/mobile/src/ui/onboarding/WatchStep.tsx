@@ -26,6 +26,7 @@ export function WatchStep({ flow }: { flow: OnboardingFlow }) {
           {h.message && <Body>{h.message}</Body>}
           <View style={s.row}>
             <Button variant="primary" label={h.needsInstall ? "Install Health Connect" : "Connect Health Connect"} disabled={h.connecting} onPress={() => void h.connect()} />
+            {h.denied && <Button label="Open Health Connect settings" onPress={h.openSettings} />}
             <Button label="No watch" onPress={flow.skip} />
           </View>
         </>

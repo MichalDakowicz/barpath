@@ -1,9 +1,15 @@
-import type { HealthOrigin, HealthRecords, SleepSession, SleepStageName } from "@barpath/core";
+import { mergedSleepSpans, rawReadStart, type BpmRecord, type HealthOrigin, type HealthRecords, type HealthType, type SleepSession, type SleepStageName } from "@barpath/core";
 import { readRecords, SleepStageType, type Metadata, type RecordResult, type RecordType } from "react-native-health-connect";
 
-/** The record types the app asks to read, nothing else and never write. */
-export const READ_TYPES = ["HeartRateVariabilityRmssd", "SleepSession", "RestingHeartRate", "HeartRate", "Steps", "ExerciseSession"] as const satisfies readonly RecordType[];
-export type ReadType = (typeof READ_TYPES)[number];
+/** The Health Connect record type behind each of ours: read access only, never write. */
+export const HC_TYPE = {
+  hrv: "HeartRateVariabilityRmssd",
+  sleep: "SleepSession",
+  rhr: "RestingHeartRate",
+  heartRate: "HeartRate",
+  steps: "Steps",
+  exercise: "ExerciseSession",
+} as const satisfies Record<HealthType, RecordType>;
 
 const PAGE_SIZE = 1000;
 const MAX_PAGES = 100;
@@ -17,18 +23,35 @@ const STAGES: Readonly<Record<number, SleepStageName>> = {
   [SleepStageType.REM]: "rem",
 };
 
+interface Zone {
+  totalSeconds?: number;
+}
+/** The module returns these on records whose typings omit them. */
+interface Zoned {
+  startZoneOffset?: Zone | null;
+  endZoneOffset?: Zone | null;
+}
+const offsetMin = (z: Zone | null | undefined) => (z?.totalSeconds === undefined ? {} : { offset: z.totalSeconds / 60 });
+const spanOffsets = (rec: object) => {
+  const r = rec as Zoned;
+  return {
+    ...(r.startZoneOffset?.totalSeconds === undefined ? {} : { startOffset: r.startZoneOffset.totalSeconds / 60 }),
+    ...(r.endZoneOffset?.totalSeconds === undefined ? {} : { endOffset: r.endZoneOffset.totalSeconds / 60 }),
+  };
+};
+
 function originOf(meta: Metadata | undefined): HealthOrigin {
   const d = meta?.device;
   return { source: meta?.dataOrigin || "unknown", device: [d?.manufacturer, d?.model].filter(Boolean).join(" ") };
 }
 
-async function readAll<T extends ReadType>(type: T, from: Date, to: Date): Promise<RecordResult<T>[]> {
-  const out: RecordResult<T>[] = [];
+async function readAll<T extends HealthType>(type: T, from: Date, to: Date): Promise<RecordResult<(typeof HC_TYPE)[T]>[]> {
+  const out: RecordResult<(typeof HC_TYPE)[T]>[] = [];
   let pageToken: string | undefined;
   for (let page = 0; page < MAX_PAGES; page++) {
     const timeRangeFilter = { operator: "between", startTime: from.toISOString(), endTime: to.toISOString() } as const;
-    const r = await readRecords(type, { timeRangeFilter, pageSize: PAGE_SIZE, pageToken });
-    out.push(...r.records);
+    const r = await readRecords(HC_TYPE[type], { timeRangeFilter, pageSize: PAGE_SIZE, pageToken });
+    out.push(...(r.records as RecordResult<(typeof HC_TYPE)[T]>[]));
     if (!r.pageToken || !r.records.length) break;
     pageToken = r.pageToken;
   }
@@ -38,60 +61,80 @@ async function readAll<T extends ReadType>(type: T, from: Date, to: Date): Promi
 export interface HealthRead {
   records: HealthRecords;
   sources: HealthOrigin[];
-  /** How many of the granted types could be read; 0 means Health Connect itself failed. */
-  readable: number;
+  /** Types a read was tried for (heart rate needs sleep granted too). */
+  attempted: Set<HealthType>;
+  /** Types that were read completely. */
+  ok: Set<HealthType>;
 }
 
 /**
- * Reads the granted types between two moments. A type that fails is left out, so any subset works.
- * Heart rate is read only inside sleep sessions: that is all the resting-rate fallback uses.
+ * Reads each type from a day before its own window start (see rawReadStart). A type that fails is
+ * left out of `ok`, so any subset works and a failure never moves that type's last-sync forward.
+ * HRV and heart rate lean on sleep sessions, so they fail with sleep. Heart rate is read only
+ * inside merged sleep spans: that is all rhr_sleep uses.
  */
-export async function readHealth(granted: ReadonlySet<ReadType>, from: Date, to: Date): Promise<HealthRead> {
+export async function readHealth(from: Partial<Record<HealthType, Date>>, to: Date): Promise<HealthRead> {
   const records: HealthRecords = {};
-  let readable = 0;
-  const attempt = async (type: ReadType, use: () => Promise<void>) => {
-    if (!granted.has(type)) return;
+  const attempted = new Set<HealthType>();
+  const ok = new Set<HealthType>();
+  const raw = (t: HealthType) => rawReadStart(from[t]!);
+  const attempt = async (type: HealthType, use: () => Promise<void>) => {
+    if (!from[type]) return;
+    attempted.add(type);
     try {
       await use();
-      readable++;
+      ok.add(type);
     } catch {
-      // not readable right now: this type is skipped
+      // not readable right now: this type keeps its old last-sync and is read again next time
     }
   };
 
-  await attempt("HeartRateVariabilityRmssd", async () => {
-    records.hrv = (await readAll("HeartRateVariabilityRmssd", from, to)).map((r) => ({ ...originOf(r.metadata), time: r.time, ms: r.heartRateVariabilityMillis }));
+  const sleepFrom = [from.sleep, from.hrv, from.heartRate].filter((d): d is Date => !!d).sort((a, b) => a.getTime() - b.getTime())[0];
+  if (sleepFrom && from.sleep) {
+    await attempt("sleep", async () => {
+      records.sleep = (await readAll("sleep", rawReadStart(sleepFrom), to)).map(
+        (r): SleepSession => ({
+          ...originOf(r.metadata),
+          start: r.startTime,
+          end: r.endTime,
+          ...spanOffsets(r),
+          ...(r.stages?.length ? { stages: r.stages.map((s) => ({ start: s.startTime, end: s.endTime, stage: STAGES[s.stage] ?? "unknown" })) } : {}),
+        }),
+      );
+    });
+  }
+  const sleepOk = !from.sleep || ok.has("sleep");
+
+  if (from.hrv && !sleepOk) attempted.add("hrv");
+  else {
+    await attempt("hrv", async () => {
+      records.hrv = (await readAll("hrv", raw("hrv"), to)).map((r) => ({ ...originOf(r.metadata), ...offsetMin(r.zoneOffset), time: r.time, ms: r.heartRateVariabilityMillis }));
+    });
+  }
+  await attempt("rhr", async () => {
+    records.rhr = (await readAll("rhr", raw("rhr"), to)).map((r): BpmRecord => ({ ...originOf(r.metadata), ...offsetMin(r.zoneOffset), time: r.time, bpm: r.beatsPerMinute }));
   });
-  await attempt("RestingHeartRate", async () => {
-    records.rhr = (await readAll("RestingHeartRate", from, to)).map((r) => ({ ...originOf(r.metadata), time: r.time, bpm: r.beatsPerMinute }));
-  });
-  await attempt("SleepSession", async () => {
-    records.sleep = (await readAll("SleepSession", from, to)).map(
-      (r): SleepSession => ({
-        ...originOf(r.metadata),
-        start: r.startTime,
-        end: r.endTime,
-        ...(r.stages?.length ? { stages: r.stages.map((s) => ({ start: s.startTime, end: s.endTime, stage: STAGES[s.stage] ?? "unknown" })) } : {}),
-      }),
-    );
-  });
-  await attempt("HeartRate", async () => {
-    const samples: NonNullable<HealthRecords["heartRate"]> = [];
-    for (const s of records.sleep ?? []) {
-      for (const r of await readAll("HeartRate", new Date(s.start), new Date(s.end))) {
-        samples.push(...r.samples.map((x) => ({ ...originOf(r.metadata), time: x.time, bpm: x.beatsPerMinute })));
+  if (from.heartRate && from.sleep && !sleepOk) attempted.add("heartRate");
+  if (from.heartRate && from.sleep && sleepOk) {
+    await attempt("heartRate", async () => {
+      const samples: BpmRecord[] = [];
+      const since = raw("heartRate").getTime();
+      for (const span of mergedSleepSpans(records.sleep).filter((s) => Date.parse(s.end) >= since)) {
+        for (const r of await readAll("heartRate", new Date(span.start), new Date(span.end))) {
+          samples.push(...r.samples.map((x) => ({ ...originOf(r.metadata), time: x.time, bpm: x.beatsPerMinute })));
+        }
       }
-    }
-    records.heartRate = samples;
+      records.heartRate = samples;
+    });
+  }
+  await attempt("steps", async () => {
+    records.steps = (await readAll("steps", raw("steps"), to)).map((r) => ({ ...originOf(r.metadata), ...spanOffsets(r), start: r.startTime, end: r.endTime, count: r.count }));
   });
-  await attempt("Steps", async () => {
-    records.steps = (await readAll("Steps", from, to)).map((r) => ({ ...originOf(r.metadata), start: r.startTime, end: r.endTime, count: r.count }));
-  });
-  await attempt("ExerciseSession", async () => {
-    records.exercise = (await readAll("ExerciseSession", from, to)).map((r) => ({ ...originOf(r.metadata), start: r.startTime, end: r.endTime }));
+  await attempt("exercise", async () => {
+    records.exercise = (await readAll("exercise", raw("exercise"), to)).map((r) => ({ ...originOf(r.metadata), ...spanOffsets(r), start: r.startTime, end: r.endTime }));
   });
 
   const seen = new Map<string, HealthOrigin>();
-  for (const list of Object.values(records) as HealthOrigin[][]) for (const o of list) seen.set(`${o.source}\u0001${o.device}`, { source: o.source, device: o.device });
-  return { records, sources: [...seen.values()], readable };
+  for (const list of Object.values(records) as HealthOrigin[][]) for (const o of list) seen.set(`${o.source}|${o.device}`, { source: o.source, device: o.device });
+  return { records, sources: [...seen.values()], attempted, ok };
 }

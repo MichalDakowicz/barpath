@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { AppState } from "react-native";
-import { connectHealth, disconnectHealth, openHealthConnectStore, syncHealth, type ConnectResult } from "./health";
+import { connectHealth, disconnectHealth, openHealthConnectSettings, openHealthConnectStore, syncHealth, type ConnectResult } from "./health";
 import { useHealthState } from "./healthState";
 
 const MESSAGES: Partial<Record<ConnectResult, string>> = {
@@ -40,9 +40,11 @@ export function useHealth() {
     ...state,
     connecting,
     needsInstall: result === "install",
+    denied: result === "denied",
     message: result ? (MESSAGES[result] ?? null) : null,
     connect,
     syncNow: () => void syncHealth("manual"),
+    openSettings: () => openHealthConnectSettings(),
     disconnect: () => {
       setResult(null);
       void disconnectHealth();
