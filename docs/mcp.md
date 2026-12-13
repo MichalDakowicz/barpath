@@ -30,7 +30,7 @@ Plan writes are recorded in `plan_audit`. Audit history is excluded from backup 
 
 ## Known limits
 
-- If an open app and an agent edit the same plan, the last write wins. The web app refetches on focus and the mobile app refetches when it returns to the foreground.
+- On conflict, the server's active plan wins and newer content wins. The web app refetches when the tab becomes visible or focused, keeping unsaved or failed edits and retrying failed saves. The mobile app refetches when it returns to the foreground.
 - A date-only `cycle_start` means midnight UTC.
 
 ## Deployment

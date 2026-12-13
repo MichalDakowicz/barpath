@@ -3,7 +3,7 @@ import { AppState } from "react-native";
 import { deleteDocLocal, docSent, loadDirtyDocs, loadDocs, replaceDocs, saveDocLocal, type DocTable } from "./db";
 import { supabase } from "./supabase";
 import { RETRY_MS } from "./sync";
-import { resolvePlanConflict } from "./planConflict";
+import { resolvePlanConflict } from "@barpath/core";
 
 // A synced list of JSON docs (plans, workouts): saved on the device on every edit, pushed to
 // Supabase in the background. Pushes and pulls never overlap, so a pull can't overwrite an
