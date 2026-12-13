@@ -7,6 +7,7 @@ import {
 import { forgetOwner } from "./db";
 import { resetHealth } from "./health";
 import { clearOnboarding } from "./onboardingState";
+import { detachReadiness } from "./readinessData";
 import { supabase } from "./supabase";
 
 const webClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
@@ -54,8 +55,12 @@ export async function deleteAccount(): Promise<string | null> {
   if (!user) return "You're not signed in.";
   const { error } = await supabase.rpc("delete_my_account");
   if (error) return "Couldn't delete your account. Check your connection and try again.";
-  forgetOwner(user);
-  clearOnboarding(user);
-  await signOut();
+  detachReadiness();
+  try {
+    await signOut();
+  } finally {
+    forgetOwner(user);
+    clearOnboarding(user);
+  }
   return null;
 }

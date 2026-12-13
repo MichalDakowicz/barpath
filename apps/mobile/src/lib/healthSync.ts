@@ -3,6 +3,7 @@ import { getGrantedPermissions, initialize } from "react-native-health-connect";
 import { scheduleHealthTask } from "./healthBackground";
 import { HC_TYPE, readHealth } from "./healthRead";
 import { bumpGeneration, getGeneration, getHealthState, setHealthState, UNLINKED, type HealthState } from "./healthState";
+import { syncReadinessAfterHealth } from "./readinessData";
 import { supabase } from "./supabase";
 
 export type SyncResult = "synced" | "skipped" | "failed";
@@ -57,6 +58,7 @@ async function run(reason: SyncReason, generation: number): Promise<SyncResult> 
       const { error } = await supabase.from("metric_sample").upsert(rows.slice(i, i + CHUNK), { onConflict: "owner,kind,source,device,day" });
       uploaded = !error;
     }
+    if (uploaded && rows.length && live()) await syncReadinessAfterHealth(session.user.id, now, live);
     const whole = uploaded && read.ok.size === read.attempted.size;
     const typeSync = { ...getHealthState().typeSync };
     if (uploaded) for (const t of read.ok) typeSync[t] = now.toISOString();

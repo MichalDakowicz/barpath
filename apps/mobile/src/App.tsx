@@ -11,6 +11,7 @@ import { attachGyms, detachGyms } from "./lib/gyms";
 import { attachPrefs, detachPrefs } from "./lib/prefs";
 import { attachNotes, detachNotes } from "./lib/notes";
 import { attachPlans, detachPlans } from "./lib/plans";
+import { attachReadiness, detachReadiness } from "./lib/readinessData";
 import { attachWorkouts, detachWorkouts } from "./lib/workouts";
 import { attachUser, detachUser } from "./lib/sets";
 import { applySavedTheme } from "./lib/theme";
@@ -45,6 +46,7 @@ export function App() {
       attachPrefs(userId);
       attachFeedback(userId);
       attachCheckin(userId);
+      attachReadiness(userId);
     } else {
       detachUser();
       detachPlans();
@@ -54,6 +56,7 @@ export function App() {
       detachPrefs();
       detachFeedback();
       detachCheckin();
+      detachReadiness();
     }
   }, [userId]);
 
