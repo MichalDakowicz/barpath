@@ -90,6 +90,14 @@ const MIGRATIONS = [
      deleted integer not null default 0
    );
    create index session_feedback_owner on session_feedback (owner);`,
+  `create table checkin (
+     id text primary key,
+     owner text not null,
+     data text not null,
+     dirty integer not null default 0,
+     deleted integer not null default 0
+   );
+   create index checkin_owner on checkin (owner);`,
 ];
 
 db.execSync("pragma journal_mode = wal;");
@@ -239,7 +247,7 @@ export function replaceSets(owner: string, sets: StoredSet[]) {
 // Plans, workouts and exercise notes: one JSON row each. `dirty` marks a local change the server hasn't
 // confirmed; `deleted` keeps a tombstone until the delete is sent.
 
-export type DocTable = "plan" | "workout" | "exercise_note" | "gym" | "exercise_pref" | "session_feedback";
+export type DocTable = "plan" | "workout" | "exercise_note" | "gym" | "exercise_pref" | "session_feedback" | "checkin";
 
 interface DocRecord {
   data: string;
@@ -272,11 +280,13 @@ export function docSent(table: DocTable, id: string, data: string, deleted: bool
   else db.runSync(`update ${table} set dirty = 0 where id = ? and data = ? and deleted = 0`, id, data);
 }
 
-/** Server snapshot replaces every doc without unsent local changes. */
-export function replaceDocs(table: DocTable, owner: string, docs: { id: string }[]) {
+/** Server snapshot replaces every doc without unsent local changes. `uniqueKey` names docs the server keeps one of (a day's check-in): a server doc sharing the key of an unsent local one is skipped. */
+export function replaceDocs<T extends { id: string }>(table: DocTable, owner: string, docs: T[], uniqueKey?: (d: T) => string) {
   db.withTransactionSync(() => {
     db.runSync(`delete from ${table} where owner = ? and dirty = 0`, owner);
+    const unsent = new Set(uniqueKey ? loadDirtyDocs<T>(table, owner).map((d) => uniqueKey(d.doc)) : []);
     for (const d of docs) {
+      if (uniqueKey && unsent.has(uniqueKey(d))) continue;
       db.runSync(`insert or ignore into ${table} (id, owner, data) values (?, ?, ?)`, d.id, owner, JSON.stringify(d));
     }
   });
@@ -293,7 +303,7 @@ export function writePref(key: string, value: string) {
 /** Remove everything this phone holds for an account (after the account is deleted). */
 export function forgetOwner(owner: string) {
   db.withTransactionSync(() => {
-    for (const table of ["workout_set", "outbox", "plan", "workout", "exercise_note", "gym", "exercise_pref", "session_feedback"]) {
+    for (const table of ["workout_set", "outbox", "plan", "workout", "exercise_note", "gym", "exercise_pref", "session_feedback", "checkin"]) {
       db.runSync(`delete from ${table} where owner = ?`, owner);
     }
   });

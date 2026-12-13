@@ -21,8 +21,12 @@ describe("sorenessDue", () => {
 
   it("is the muscles of yesterday's workout with no soreness answer yet", () => {
     const due = sorenessDue(ws, [fb("1", "w1", "chest"), fb("2", "w1", "back", { soreness: 1 }), fb("3", "w1", "triceps"), fb("4", "w1", "overall", { performance: 1 })], now);
-    expect(due?.workout.id).toBe("w1");
+    expect(due?.workouts.map((w) => w.workout.id)).toEqual(["w1"]);
     expect(due?.muscles).toEqual(["chest", "triceps"]);
+  });
+  it("includes answered muscles when asked to, for editing", () => {
+    const due = sorenessDue(ws, [fb("1", "w1", "chest", { soreness: 0 }), fb("2", "w1", "back")], now, true);
+    expect(due?.muscles).toEqual(["chest", "back"]);
   });
   it("is null once answered, when the workout has no feedback, or on any other day", () => {
     expect(sorenessDue(ws, [fb("1", "w1", "chest", { soreness: 0 })], now)).toBeNull();
@@ -30,11 +34,27 @@ describe("sorenessDue", () => {
     expect(sorenessDue(ws, [fb("1", "w1", "chest")], new Date(2026, 10, 5, 23))).toBeNull();
     expect(sorenessDue(ws, [fb("1", "w1", "chest")], new Date(2026, 10, 7, 9))).toBeNull();
   });
+  it("keeps asking after an answer elsewhere, and unions the muscles of two workouts", () => {
+    const two = [...ws, workout("w2", new Date(2026, 10, 5, 21).toISOString())];
+    const due = sorenessDue(two, [fb("1", "w1", "chest"), fb("2", "w2", "chest"), fb("3", "w2", "back"), fb("4", "w1", "abs", { soreness: 2 })], now);
+    expect(due?.workouts.map((w) => [w.workout.id, w.muscles])).toEqual([["w2", ["chest", "back"]], ["w1", ["chest"]]]);
+    expect(due?.muscles).toEqual(["chest", "back"]);
+  });
+  it("counts a workout by the day it started, even when it ended after midnight", () => {
+    const late: Workout = { id: "w3", name: "x", startedAt: new Date(2026, 10, 5, 23).toISOString(), endedAt: new Date(2026, 10, 6, 0, 30).toISOString(), exercises: [] };
+    expect(sorenessDue([late], [fb("1", "w3", "chest")], now)?.muscles).toEqual(["chest"]);
+    expect(sorenessDue([late], [fb("1", "w3", "chest")], new Date(2026, 10, 7, 9))).toBeNull();
+  });
+  it("waits for the waking hour, so a workout ending after midnight isn't asked about at once", () => {
+    const late: Workout = { id: "w3", name: "x", startedAt: new Date(2026, 10, 5, 23).toISOString(), endedAt: new Date(2026, 10, 6, 0, 30).toISOString(), exercises: [] };
+    expect(sorenessDue([late], [fb("1", "w3", "chest")], new Date(2026, 10, 6, 0, 45))).toBeNull();
+    expect(sorenessDue([late], [fb("1", "w3", "chest")], new Date(2026, 10, 6, 4))?.muscles).toEqual(["chest"]);
+  });
   it("ignores unfinished workouts and takes the latest finished one", () => {
     const open: Workout = { id: "w0", name: "x", startedAt: yesterday, exercises: [] };
     const later = workout("w2", new Date(2026, 10, 5, 21).toISOString());
     const f = [fb("1", "w0", "chest"), fb("2", "w1", "back"), fb("3", "w2", "quads")];
-    expect(sorenessDue([open, ...ws, later], f, now)?.workout.id).toBe("w2");
+    expect(sorenessDue([open, ...ws, later], f, now)?.workouts.map((w) => w.workout.id)).toEqual(["w2", "w1"]);
     expect(sorenessDue([open], f, now)).toBeNull();
   });
 });

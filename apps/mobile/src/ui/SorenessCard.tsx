@@ -1,49 +1,33 @@
-import { MUSCLE_LABEL, SORENESS_OPTIONS, sorenessDue, type Level, type Muscle, type Workout } from "@barpath/core";
+import { MUSCLE_LABEL, type Muscle, type Score } from "@barpath/core";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { dismissSoreness, saveSoreness, sorenessDismissed, useFeedback } from "../lib/feedback";
 import { Button } from "./Button";
 import { Card } from "./Card";
 import { IconButton } from "./IconButton";
-import { LevelRow } from "./LevelRow";
+import { ScaleRow } from "./ScaleRow";
 import { Body, H2 } from "./Type";
 
-/** Today, the day after a workout: how sore each muscle it trained is. Answers feed the weekly set changes. */
-export function SorenessCard({ workouts }: { workouts: Workout[] }) {
-  const feedback = useFeedback();
-  const [answers, setAnswers] = useState<Partial<Record<Muscle, Level>>>({});
-  const [hidden, setHidden] = useState<string | null>(null);
-  const due = sorenessDue(workouts, feedback);
-  if (!due || hidden === due.workout.id || sorenessDismissed(due.workout.id)) return null;
+interface SorenessCardProps {
+  muscles: readonly Muscle[];
+  onSave: (soreness: Partial<Record<Muscle, Score>>) => void;
+  onDismiss: () => void;
+}
 
-  const id = due.workout.id;
+/** Soreness only, for a day the lifter trained before checking in: how yesterday's muscles feel. */
+export function SorenessCard({ muscles, onSave, onDismiss }: SorenessCardProps) {
+  const [scores, setScores] = useState<Partial<Record<Muscle, Score>>>({});
   return (
     <Card>
       <View style={s.head}>
         <H2 style={s.title}>Sore today?</H2>
-        <IconButton
-          icon="✕"
-          label="Dismiss soreness question"
-          onPress={() => {
-            dismissSoreness(id);
-            setHidden(id);
-          }}
-        />
+        <IconButton icon="✕" label="Dismiss soreness question" onPress={onDismiss} />
       </View>
       <Body>How do these feel after yesterday's workout?</Body>
-      {due.muscles.map((m) => (
-        <LevelRow key={m} label={MUSCLE_LABEL[m]} subject={MUSCLE_LABEL[m]} question="soreness" options={SORENESS_OPTIONS} value={answers[m]} onChange={(v) => setAnswers((a) => ({ ...a, [m]: v }))} />
+      {muscles.map((m) => (
+        <ScaleRow key={m} label={`${MUSCLE_LABEL[m]} soreness`} ends={["none", "very"]} value={scores[m]} onChange={(v) => setScores((s) => ({ ...s, [m]: v }))} />
       ))}
       <View style={s.actions}>
-        <Button
-          variant="primary"
-          label="Save"
-          disabled={!due.muscles.some((m) => answers[m] !== undefined)}
-          onPress={() => {
-            saveSoreness(id, answers);
-            setAnswers({});
-          }}
-        />
+        <Button variant="primary" label="Save" disabled={!muscles.some((m) => scores[m] !== undefined)} onPress={() => onSave(scores)} />
       </View>
     </Card>
   );

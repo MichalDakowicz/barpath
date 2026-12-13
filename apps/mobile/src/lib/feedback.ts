@@ -1,6 +1,5 @@
 import { FEEDBACK_COLUMNS, feedbackFromRow, feedbackToRow, type FeedbackMuscle, type FeedbackRow, type Level, type Muscle, type SessionFeedback } from "@barpath/core";
 import { randomUUID } from "expo-crypto";
-import { readPref, writePref } from "./db";
 import { createDocStore } from "./docs";
 import { flushWorkouts, workoutExists } from "./workouts";
 
@@ -53,21 +52,20 @@ export function saveFeedback(workoutId: string, answers: Partial<Record<Feedback
   send();
 }
 
-/** Save the next-day soreness answers onto the muscles' existing rows. */
-export function saveSoreness(workoutId: string, answers: Partial<Record<Muscle, Level>>) {
+/** Save the next-day soreness answers onto the muscles' existing rows; null clears an answer. Rows that wouldn't change are left alone. */
+export function saveSoreness(workoutId: string, answers: Partial<Record<Muscle, Level | null>>) {
   const now = new Date().toISOString();
   const rows = store
     .get()
-    .filter((f) => f.workoutId === workoutId && f.muscle !== "overall" && answers[f.muscle as Muscle] !== undefined)
-    .map((f) => ({ ...f, soreness: answers[f.muscle as Muscle]!, updatedAt: now }));
+    .filter((f) => {
+      const answer = answers[f.muscle as Muscle];
+      return f.workoutId === workoutId && f.muscle !== "overall" && answer !== undefined && (answer ?? undefined) !== f.soreness;
+    })
+    .map(({ soreness: _old, ...f }) => {
+      const answer = answers[f.muscle as Muscle];
+      return { ...f, ...(answer !== null && answer !== undefined && { soreness: answer }), updatedAt: now };
+    });
   if (!rows.length) return;
   store.save(rows);
   send();
 }
-
-const dismissKey = (workoutId: string) => `soreness-dismissed:${workoutId}`;
-
-export const sorenessDismissed = (workoutId: string) => readPref(dismissKey(workoutId)) === "1";
-
-/** Hide the soreness card for a workout, on this phone only. */
-export const dismissSoreness = (workoutId: string) => writePref(dismissKey(workoutId), "1");
