@@ -33,5 +33,4 @@ builder Codex Sol (non-UI) / Claude Sonnet (UI) · tester Claude Haiku · gap au
 
 ## Open questions
 
-- Emulator sign-in: the app only signs in with Google, and the emulator has no Play image or
-  account (blocks: device checks of signed-in phone flows)
+- None. (Emulator sign-in solved: `.tmp/qa/qa-signin.ps1`, QA user, no app change.)
