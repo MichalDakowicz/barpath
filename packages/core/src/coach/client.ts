@@ -1,4 +1,5 @@
 import type { PlanSession } from "../plan";
+import { localDay } from "../prEntry";
 
 /** One message of the chat, as stored. */
 export interface ChatMessage {
@@ -143,7 +144,7 @@ export function createCoachClient(backend: CoachBackend | null) {
         res = await db.fetch(`${db.url}/functions/v1/coach`, {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, apikey: db.anonKey },
-          body: JSON.stringify({ message, provider: opts.provider, replyTo: opts.replyTo, partial: opts.partial }),
+          body: JSON.stringify({ message, provider: opts.provider, replyTo: opts.replyTo, partial: opts.partial, day: localDay(new Date()) }),
           signal: opts.signal,
         });
       } catch {

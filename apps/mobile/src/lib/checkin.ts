@@ -1,11 +1,9 @@
 import { CHECKIN_COLUMNS, checkinFromRow, checkinToRow, localDay, sorenessToLevel, todayCheckin, type Checkin, type CheckinRow, type Level, type Muscle, type SorenessWorkout } from "@barpath/core";
 import { randomUUID } from "expo-crypto";
-import { useEffect, useState } from "react";
 import { readPref, writePref } from "./db";
 import { createDocStore } from "./docs";
 import { saveSoreness } from "./feedback";
-import { useHealthState } from "./healthState";
-import { supabase } from "./supabase";
+import { useReadinessData } from "./readinessData";
 
 // The morning check-in: one row per local day, saved on the phone first. Saving again the same day
 // reuses the row's id; a row made on another device for the same day is replaced on push (owner, day).
@@ -69,18 +67,10 @@ export function dismissCard(kind: DismissKind, now = new Date()) {
   if (owner) writePref(dismissKey(kind), localDay(now));
 }
 
-/** Whether the "Slept ~h" stepper is worth showing: false only when the server has a sleep reading for today from the watch. Offline or an error counts as "no reading", since the stepper is optional; a Health Connect read that lands later asks again. */
-export function useAsksSleep(): boolean | null {
-  const [asks, setAsks] = useState<boolean | null>(null);
-  const { lastSync } = useHealthState();
-  useEffect(() => {
-    let live = true;
-    void Promise.resolve(supabase.from("metric_sample").select("day, kind").eq("kind", "sleep_min").eq("day", localDay(new Date())).limit(1))
-      .then(({ data, error }) => live && setAsks(!!error || !data?.length))
-      .catch(() => live && setAsks(true));
-    return () => {
-      live = false;
-    };
-  }, [lastSync]);
-  return asks;
+/** Offer a manual estimate when the cached watch data has no sleep from the chosen source. */
+export function useAsksSleep(): boolean {
+  const { baselines, samples } = useReadinessData();
+  const day = localDay(new Date());
+  const source = baselines.find((b) => b.kind === "sleep_min" && b.window_end < day)?.source;
+  return !samples.some((s) => s.kind === "sleep_min" && s.day === day && Number.isFinite(s.value) && s.value > 0 && (source === undefined || s.source === source));
 }

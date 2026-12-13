@@ -86,7 +86,7 @@ Tags: `[mobile]` `[web]` `[core]` (shared logic) `[db]` (Supabase) `[coach]` (LL
 ### Coach engine
 - [x] `[coach]` System prompt in `packages/core/src/coach/prompt.ts` (versioned, buddy / professional tone blocks; a TS string so web, mobile and the Edge Function share it)
 - [x] `[coach]` Edge Function proxy (`coach`): streams SSE replies, runs tools with the user's JWT so RLS applies, 20 calls/min per user, history from `chat_message`; core is bundled in for the function by `supabase/scripts/build-core.mjs`
-- [ ] `[coach]` Read tools: `get_profile`, `get_gym`, `get_history`, `get_prs`, `get_plan`, `search_exercises` done; `get_feedback` done; `get_readiness` waits for its table (Phase 3)
+- [x] `[coach]` Read tools: `get_profile`, `get_gym`, `get_history`, `get_prs`, `get_plan`, `search_exercises`, `get_feedback`, and `get_readiness` (shared score from the lifter's baseline and today's data)
 - [x] `[coach]` Deterministic tools: `calc_load`, `calc_e1rm`, `weekly_volume`, `plate_math` (`core/coach/calc.ts` + `tools.ts`: the model chooses, code calculates)
 - [x] `[coach]` Write tools: `propose_plan_change` (stores a proposal in `change_log`; the app shows the diff to accept), `update_profile`, `save_note`
 - [x] `[db]` `chat_message`, `coach_note`, `change_log` (before-state kept for undo; the undo UI comes with the chat screens)
@@ -122,9 +122,9 @@ Tags: `[mobile]` `[web]` `[core]` (shared logic) `[db]` (Supabase) `[coach]` (LL
 
 - [x] `[mobile]` Health Connect (Android): read on app open + once a day via WorkManager, never in a loop (HRV, sleep with stages, resting HR, heart rate, steps, exercise; 30-day backfill, then each type from its own last sync minus 7 days; open throttled to hourly; daily `expo-background-task` when background read is granted; Profile → Health shows sources, last sync, Sync now, Manage, Disconnect. Checked on the phone: Mi Fitness exports sleep with stages, steps, exercise and workout-only heart rate, no HRV or resting HR)
 - [x] `[db]` `metric_sample` (HRV RMSSD/SDNN, sleep, RHR, stress) per source device (daily rows per kind, source app, device and day: `hrv_rmssd`, `sleep_min`, `sleep_deep_min`, `sleep_rem_min`, `rhr`, `rhr_sleep` from sleep heart rate, `steps`, `exercise_min`; aggregated in `core/healthDaily.ts`; in export / import. SDNN comes with iOS, stress with the check-in)
-- [ ] `[db]` `pg_cron` nightly job: `baseline` (28-day mean/SD per user and source) → morning `readiness`
+- [x] `[db]` `pg_cron` nightly job: `baseline` (28-day mean/SD per user and best-covered source, minimum 7 days). Cached on the phone and refreshed after Health Connect uploads. Derived rows stay out of backups.
 - [x] `[db]` `checkin` (stress, fatigue, soreness 1–5), works without a watch (one row per day; "Morning check-in" card on the phone's Today from 04:00 until you check in or start a workout; stress and fatigue 1–5, soreness 1–5 for yesterday's trained muscles (also written to `session_feedback`, replacing the "Sore today?" card, which returns soreness-only when a workout started first) plus other sore muscles; "slept ~h" when Health Connect has no sleep for last night; offline-first; in export / import)
-- [ ] `[core]` Readiness score = weighted z-scores vs. the personal baseline; never forbids training
+- [x] `[core]` Readiness score = weighted z-scores vs. the personal baseline, with weights scaled over available parts. Tested verdicts, reasons and card copy.
 - [ ] `[mobile]` Morning card: normal / lighter / "good day for a PR attempt"
 - [ ] `[coach]` Autoregulation: swap the session (max test / normal / lighter) with a reason
 - [ ] `[db]` `intake_item` / `intake_log` (supplements, medications); medications hidden from the coach by default; context only, no dosing advice

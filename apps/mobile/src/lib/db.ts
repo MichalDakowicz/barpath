@@ -303,6 +303,7 @@ export function writePref(key: string, value: string) {
 /** Remove everything this phone holds for an account (after the account is deleted). */
 export function forgetOwner(owner: string) {
   db.withTransactionSync(() => {
+    db.runSync("delete from pref where key in (?, ?)", `readiness:${owner}`, `readiness-refresh:${owner}`);
     for (const table of ["workout_set", "outbox", "plan", "workout", "exercise_note", "gym", "exercise_pref", "session_feedback", "checkin"]) {
       db.runSync(`delete from ${table} where owner = ?`, owner);
     }
