@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "turbo run dev",
     "build": "turbo run build",
-    "test": "turbo run test",
+    "test": "turbo run test && pnpm test:functions",
     "typecheck": "turbo run typecheck",
     "deploy:web": "powershell -NoProfile -ExecutionPolicy Bypass -File deploy/web/deploy.ps1",
     "deploy:functions": "powershell -NoProfile -ExecutionPolicy Bypass -File deploy/functions/deploy.ps1",

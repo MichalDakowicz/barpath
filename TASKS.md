@@ -92,6 +92,10 @@ Tags: `[mobile]` `[web]` `[core]` (shared logic) `[db]` (Supabase) `[coach]` (LL
 - [x] `[db]` `chat_message`, `coach_note`, `change_log` (before-state kept for undo; the undo UI comes with the chat screens)
 - [x] `[web]` Chat with the coach (`#/coach`): streamed replies, tool progress, plan-change diff cards (accept / reject / undo), profile-change undo, clear chat. Core: `createCoachClient`, `diffSessions`
 - [x] `[mobile]` Chat with the coach and diff cards (Today → Open chat; same core client, streamed with expo's fetch; checked on the phone)
+- [x] `[coach]` MCP server for outside agents (Claude.ai, ChatGPT, Claude Code): `mcp` Edge Function (Streamable HTTP, `?key=` or Bearer token), read + calc tools from the coach, `list_plans` / `generate_plan_draft` / `save_plan` / `set_active_plan` applied under RLS and logged in `plan_audit`; tokens hashed, rate limited, created and revoked on web Profile → Connect an AI agent; gateway logs paths without query strings (`docs/mcp.md`)
+- [ ] `[coach]` MCP: per-IP limit before the token lookup (bad tokens are not rate limited)
+- [ ] `[coach]` Edge Functions: pass the exercise library per request instead of the module-wide `setLibrary` (custom exercises can leak between concurrent users' calc calls)
+- [ ] `[web]` + `[mobile]` Undo of an applied coach change checks that the plan has not changed since (an agent or manual edit would be thrown away)
 - [ ] `[mobile]` + `[web]` "Edit" a coach proposal in the plan builder before accepting
 - [x] `[coach]` Questions as tiles: `ask_user` tool shows 2–6 tappable answers instead of a text question (web and phone, kept in `chat_message.ask`); generated plans and changes arrive as cards, not pasted text
 - [x] `[coach]` + `[web]` Chat like a person (from Brief): replies in 1–3 bubbles split by a `|||` marker (one row each), typing dots; sending mid-reply lets the coach finish its sentence, saves what was shown and answers the new message; reply-to quotes on both sides (`chat_message.reply_to`, `interrupted`); unsent messages kept with Retry. The phone shows the bubbles only
