@@ -13,6 +13,8 @@ let plans: Plan[] = readLocal();
 let error: string | null = null;
 const listeners = new Set<() => void>();
 const pending = new Map<string, ReturnType<typeof setTimeout>>();
+const uploading = new Set<string>();
+let revision = 0;
 
 function readLocal(): Plan[] {
   try {
@@ -32,6 +34,7 @@ function subscribe(l: () => void) {
 }
 
 function set(next: Plan[]) {
+  revision++;
   plans = next;
   if (!userId) {
     try {
@@ -48,29 +51,70 @@ function fail(message: string) {
   emit();
 }
 
+async function refreshPlans(id: string): Promise<Plan[] | null> {
+  if (!supabase) return null;
+  const before = revision;
+  const { data, error: e } = await supabase.from("plan").select(PLAN_COLUMNS);
+  if (userId !== id) return null;
+  if (e) {
+    fail("Couldn't load your plans. Check your connection and reload.");
+    return null;
+  }
+  const server = (data as PlanRow[]).map(planFromRow);
+  // Never replace edits made while the request was in flight, or waiting to be saved.
+  if (revision === before) {
+    const unsaved = plans.filter((p) => pending.has(p.id) || uploading.has(p.id));
+    const ids = new Set(unsaved.map((p) => p.id));
+    set([...server.filter((p) => !ids.has(p.id)), ...unsaved]);
+  }
+  return server;
+}
+
 export async function attachPlans(id: string) {
   userId = id;
   plans = [];
+  revision++;
   error = null;
   emit();
-  if (!supabase) return;
-  const { data, error: e } = await supabase.from("plan").select(PLAN_COLUMNS);
-  if (userId !== id) return;
-  if (e) return fail("Couldn't load your plans. Check your connection and reload.");
-  set((data as PlanRow[]).map(planFromRow));
+  await refreshPlans(id);
 }
 
 export function detachPlans() {
+  for (const timer of pending.values()) clearTimeout(timer);
+  pending.clear();
   userId = null;
   set(readLocal());
 }
 
-async function upload(changed: Plan[]) {
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && userId) void refreshPlans(userId);
+});
+window.addEventListener("focus", () => {
+  if (document.visibilityState === "visible" && userId) void refreshPlans(userId);
+});
+
+async function upload(changed: Plan[], retryActivation = true) {
   if (!supabase) return;
   // Deactivations first: one active plan per user is enforced by a unique index.
   for (const p of [...changed].sort((a, b) => Number(a.active) - Number(b.active))) {
     const { error: e } = await supabase.from("plan").upsert(planToRow(p));
-    if (e) return fail("Couldn't save your plan. Your last change may be lost if you reload.");
+    if (e) {
+      if (e.code === "23505" && p.active && retryActivation && userId) {
+        const server = await refreshPlans(userId);
+        if (server?.some((plan) => plan.id === p.id)) {
+          const next = activate(server, p.id);
+          const retry = next.filter((plan, i) => plan.active !== server[i]!.active)
+            .map((plan) => plan.id === p.id && uploading.has(p.id) ? { ...p, active: true } : plan);
+          const unsavedNew = plans.filter((plan) => !server.some((row) => row.id === plan.id) && (pending.has(plan.id) || uploading.has(plan.id)));
+          set([...next.map((plan) => {
+            const local = plans.find((item) => item.id === plan.id);
+            return local && (pending.has(plan.id) || uploading.has(plan.id)) ? { ...local, active: plan.active } : plan;
+          }), ...unsavedNew]);
+          return upload(retry, false);
+        }
+      }
+      return fail("Couldn't save your plan. Your last change may be lost if you reload.");
+    }
   }
   error = null;
   emit();
@@ -87,7 +131,10 @@ export function savePlan(plan: Plan) {
     setTimeout(() => {
       pending.delete(plan.id);
       const latest = plans.find((p) => p.id === plan.id);
-      if (latest) void upload([latest]);
+      if (latest) {
+        uploading.add(latest.id);
+        void upload([latest]).finally(() => uploading.delete(latest.id));
+      }
     }, SAVE_DELAY),
   );
 }
