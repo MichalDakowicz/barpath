@@ -124,7 +124,7 @@ async function handle(req: Request): Promise<Response> {
       system: coachSystemPrompt(tone),
       history: [...modelHistory([...earlier, ...partialRows]), { role: "user", content: withQuote(message, quote) }],
       tools,
-      runTool: coachTools(db),
+      runTool: coachTools(db, undefined, body.day),
       signal: AbortSignal.any([abort.signal, req.signal, AbortSignal.timeout(110_000)]),
     },
   );
