@@ -58,8 +58,8 @@ export const READ_TOOLS: CoachToolSpec[] = [
   },
   {
     name: "get_readiness",
-    description: "Read the lifter's current training readiness score, contributing signals and reason. Null when there is too little data. Use the verdict to discuss training as planned, taking it lighter or attempting a PR.",
-    parameters: obj({ day: str("The lifter's current local calendar day (YYYY-MM-DD), if known. Defaults to the current day.") }),
+    description: "Read the lifter's training readiness score, contributing signals and reason. The client's local day takes precedence over the day argument. Null when there is too little data. Use the verdict to discuss training as planned, taking it lighter or attempting a PR.",
+    parameters: obj({ day: str("Fallback calendar day (YYYY-MM-DD) when the client has no valid local day. Defaults to the current UTC day.") }),
   },
   { name: "get_prs", description: "Records per lift: best e1RM, rep maxes (1 to 12 reps) and the latest PR. Optionally one exercise.", parameters: obj({ exercise_id: str("Exercise id") }) },
   { name: "get_plan", description: "The active plan: training weekdays (1 = Monday) and sessions with exercises and per-set targets. Null when none.", parameters: obj({}) },
