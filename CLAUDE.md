@@ -186,7 +186,8 @@ and tests pass.
   Done since: phone set sync fix (orphan skipped sets), History by workout, post-workout feedback + weekly set adjustments + Size ramp.
   Done since: web plan viewer (cycle at a glance).
   Phase 3 (readiness) started: Health Connect reading into `metric_sample` (+ onboarding watch step, Profile → Health).
-  Next: check-in, then nightly baseline → readiness. Handoff and decisions: `docs/STATE.md`.
+  Done since: morning check-in, nightly baseline, offline readiness score and the coach's `get_readiness` tool.
+  Next: the phone's morning readiness card. Handoff and decisions: `docs/STATE.md`.
 
 ## When unsure
 

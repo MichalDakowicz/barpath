@@ -19,7 +19,7 @@ The token and the full connector URL are passwords. Keep them out of shared conf
 
 | Purpose | Tools |
 | --- | --- |
-| Read training data | `get_profile`, `get_gym`, `get_history`, `get_feedback`, `get_prs`, `get_plan`, `search_exercises` |
+| Read training data | `get_profile`, `get_gym`, `get_history`, `get_feedback`, `get_readiness`, `get_prs`, `get_plan`, `search_exercises` |
 | Calculate | `calc_e1rm`, `calc_load`, `plate_math`, `weekly_volume` |
 | Read and draft plans | `list_plans`, `get_plan_by_id`, `generate_plan_draft` |
 | Apply changes | `save_plan`, `set_active_plan`, `update_profile`, `save_note` |

@@ -56,6 +56,11 @@ export const READ_TOOLS: CoachToolSpec[] = [
       "The lifter's post-workout feedback per muscle (pump, workload, next-day soreness) and an overall performance row, newest first, plus hard sets in the last 7 days per muscle against their MEV and MRV. Optionally a number of days (default 14).",
     parameters: obj({ days: num("Window in days", { minimum: 1, maximum: 90 }) }),
   },
+  {
+    name: "get_readiness",
+    description: "Read the lifter's training readiness score, contributing signals and reason. The client's local day takes precedence over the day argument. Null when there is too little data. Use the verdict to discuss training as planned, taking it lighter or attempting a PR.",
+    parameters: obj({ day: str("Fallback calendar day (YYYY-MM-DD) when the client has no valid local day. Defaults to the current UTC day.") }),
+  },
   { name: "get_prs", description: "Records per lift: best e1RM, rep maxes (1 to 12 reps) and the latest PR. Optionally one exercise.", parameters: obj({ exercise_id: str("Exercise id") }) },
   { name: "get_plan", description: "The active plan: training weekdays (1 = Monday) and sessions with exercises and per-set targets. Null when none.", parameters: obj({}) },
   {

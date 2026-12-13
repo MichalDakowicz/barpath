@@ -3,8 +3,8 @@
 
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import {
-  BLOCK_LABEL, BadToolArgs, COACH_TOOLS, EXERCISE_COLUMNS, FEEDBACK_COLUMNS, GYM_COLUMNS, LANDMARK_COLUMNS, PLAN_COLUMNS, PROFILE_COLUMNS, PROFILE_DEFAULTS, SET_COLUMNS,
-  exerciseFromRow, exerciseIdsIn, feedbackFromRow, feedbackReport, generatePlan, landmarkFromRow, setsText, fromRow, gymFromRow, parseSessions, planFromRow, workoutFromRow, cyclePosition, repMaxes, runCalcTool, setLibrary, summarize, withGym,
+  BASELINE_COLUMNS, BLOCK_LABEL, BadToolArgs, CHECKIN_COLUMNS, COACH_TOOLS, EXERCISE_COLUMNS, FEEDBACK_COLUMNS, GYM_COLUMNS, LANDMARK_COLUMNS, METRIC_COLUMNS, PLAN_COLUMNS, PROFILE_COLUMNS, PROFILE_DEFAULTS, READINESS_METRICS, SET_COLUMNS,
+  checkinFromRow, exerciseFromRow, exerciseIdsIn, feedbackFromRow, feedbackReport, generatePlan, landmarkFromRow, setsText, fromRow, gymFromRow, parseSessions, planFromRow, readinessForDay, workoutFromRow, cyclePosition, repMaxes, runCalcTool, setLibrary, summarize, withGym,
 } from "../_shared/core.js";
 
 export const tools = COACH_TOOLS;
@@ -12,6 +12,11 @@ export const tools = COACH_TOOLS;
 const MAX_NOTES = 50;
 const DAY_MS = 86_400_000;
 const day = (iso: string) => iso.slice(0, 10);
+const validDay = (v: unknown): v is string => {
+  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v) || v.startsWith("0000")) return false;
+  const parsed = Date.parse(v);
+  return Number.isFinite(parsed) && day(new Date(parsed).toISOString()) === v;
+};
 const blockLabel = (kind: string) => BLOCK_LABEL[kind as keyof typeof BLOCK_LABEL];
 const must = <T>(r: { data: T; error: unknown }): T => {
   if (r.error) throw new Error("could not read your data");
@@ -26,7 +31,7 @@ const PROFILE_PATCH = [
 ] as const;
 
 /** Returns `run(toolName, args)` for one lifter. */
-export function coachTools(db: SupabaseClient, now: () => Date = () => new Date()) {
+export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(), clientDay?: unknown) {
   const profile = async () => {
     const row = must(await db.from("profile").select(PROFILE_COLUMNS).maybeSingle().overrideTypes<typeof PROFILE_DEFAULTS, { merge: false }>());
     return { ...PROFILE_DEFAULTS, ...row };
@@ -76,6 +81,18 @@ export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(
         const overrides = (must(await db.from("landmark").select(LANDMARK_COLUMNS)) as Parameters<typeof landmarkFromRow>[0][]).flatMap((r) => landmarkFromRow(r) ?? []);
         const ctx = await calcContext();
         return feedbackReport({ feedback: rows.map(feedbackFromRow), sets: ctx.sets, landmarks: overrides, experience: (await profile()).experience, now: ctx.now });
+      }
+      case "get_readiness": {
+        const requestedDay = args.day;
+        if (requestedDay !== undefined && !validDay(requestedDay)) throw new BadToolArgs("day must be YYYY-MM-DD");
+        const date = validDay(clientDay) ? clientDay : requestedDay ?? day(now().toISOString());
+        const [baselines, samples, checkin] = await Promise.all([
+          db.from("baseline").select(BASELINE_COLUMNS),
+          db.from("metric_sample").select(`${METRIC_COLUMNS}, updated_at`).eq("day", date).in("kind", READINESS_METRICS),
+          db.from("checkin").select(CHECKIN_COLUMNS).eq("day", date).maybeSingle(),
+        ]);
+        const row = must(checkin);
+        return readinessForDay(date, must(baselines) ?? [], must(samples) ?? [], row ? checkinFromRow(row) : undefined);
       }
       case "get_prs": {
         const all = await sets({ exercise: typeof args.exercise_id === "string" ? args.exercise_id : undefined, limit: 20_000 });
