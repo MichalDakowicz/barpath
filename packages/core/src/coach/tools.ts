@@ -141,4 +141,4 @@ export function runCalcTool(name: string, a: Args, ctx: CalcContext): unknown | 
 }
 
 /** Tools that change data. The lifter's interrupt waits until one of these has finished. */
-export const SAVING_TOOLS: readonly string[] = ["generate_plan", "propose_plan_change", "update_profile", "save_note"];
+export const SAVING_TOOLS: readonly string[] = ["generate_plan", "propose_plan_change", "propose_plan", "update_profile", "save_note"];

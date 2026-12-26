@@ -4,17 +4,18 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import {
   BASELINE_COLUMNS, BLOCK_LABEL, BadToolArgs, CHECKIN_COLUMNS, COACH_TOOLS, EXERCISE_COLUMNS, FEEDBACK_COLUMNS, GYM_COLUMNS, LANDMARK_COLUMNS, METRIC_COLUMNS, PLAN_COLUMNS, PROFILE_COLUMNS, PROFILE_DEFAULTS, READINESS_METRICS, SET_COLUMNS,
-  checkinFromRow, exerciseFromRow, exerciseIdsIn, exerciseLookup, feedbackFromRow, feedbackReport, generatePlan, landmarkFromRow, setsText, fromRow, gymFromRow, parseSessions, planFromRow, readinessForDay, workoutFromRow, cyclePosition, repMaxes, runCalcTool, summarize, withGym,
+  checkinFromRow, exerciseFromRow, exerciseIdsIn, exerciseLookup, feedbackFromRow, feedbackReport, generatePlan, landmarkFromRow, setsText, fromRow, gymFromRow, parsePlanArgs, parseSessions, planFromRow, readinessForDay, workoutFromRow, cyclePosition, repMaxes, runCalcTool, summarize, withGym,
 } from "../_shared/core.js";
 
 export const tools = COACH_TOOLS;
 
 const MAX_NOTES = 50;
+const CARD_NOTE = "The lifter sees a card and decides. Do not say it is applied.";
 const DAY_MS = 86_400_000;
 /** The server's cap on one response. */
 const PAGE = 1000;
 const day = (iso: string) => iso.slice(0, 10);
-const validDay = (v: unknown): v is string => {
+export const validDay = (v: unknown): v is string => {
   if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v) || v.startsWith("0000")) return false;
   const parsed = Date.parse(v);
   return Number.isFinite(parsed) && day(new Date(parsed).toISOString()) === v;
@@ -25,6 +26,13 @@ const must = <T>(r: { data: T; error: unknown }): T => {
   return r.data;
 };
 const clamp = (v: unknown, lo: number, hi: number, fallback: number) => (typeof v === "number" ? Math.min(hi, Math.max(lo, v)) : fallback);
+
+interface NewPlan {
+  name: string;
+  trainingDays: number[];
+  sessions: { name: string; exercises: { exerciseId: string; sets: never[] }[] }[];
+  blocks: { kind: string; weeks: number }[];
+}
 
 const PROFILE_PATCH = [
   ["goal", ["strength", "hypertrophy", "hybrid"]],
@@ -66,6 +74,36 @@ export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(
     const ids = [...new Set(recent.map((s: { exerciseId: string }) => s.exerciseId))];
     const rows = ids.length ? (must(await db.from("exercise").select(EXERCISE_COLUMNS).in("id", ids)) as Parameters<typeof exerciseFromRow>[0][]) : [];
     return { sets: recent, bar: p.bar_kg, plates: p.plates, now: now(), lookup: exerciseLookup(rows.map(exerciseFromRow)) };
+  }
+
+  /** Exercise ids to names, for those the library has. */
+  async function namesOf(ids: string[]) {
+    return new Map((must(await db.from("exercise").select("id, name").in("id", ids)) as { id: string; name: string }[]).map((r) => [r.id, r.name]));
+  }
+
+  /** Names of the exercises a model chose; throws for unknown and avoided ones. */
+  async function allowedExercises(ids: string[]) {
+    const names = await namesOf(ids);
+    const missing = ids.filter((i) => !names.has(i));
+    if (missing.length) throw new BadToolArgs(`unknown exercise ids: ${missing.join(", ")}; find ids with search_exercises`);
+    const avoided = must(await db.from("exercise_pref").select("id").eq("pref", "avoid").in("id", ids)) as { id: string }[];
+    if (avoided.length) throw new BadToolArgs(`the lifter avoids: ${avoided.map((p) => p.id).join(", ")}`);
+    return names;
+  }
+
+  /** Stores a whole new plan as a proposal; accepting it makes it the active plan. */
+  async function proposeNewPlan(plan: NewPlan, names: Map<string, string>) {
+    const current = must(await db.from("plan").select("id").eq("active", true).maybeSingle()) as { id: string } | null;
+    const summary = `New plan: ${plan.name}, ${plan.sessions.length} sessions a week`;
+    const row = must(await db.from("change_log").insert({ kind: "plan", status: "proposed", summary, plan_id: null, before: { activePlanId: current?.id ?? null }, after: { name: plan.name, trainingDays: plan.trainingDays, sessions: plan.sessions, blocks: plan.blocks } }).select("id").single()) as { id: string };
+    return {
+      change_id: row.id,
+      status: "proposed",
+      name: plan.name,
+      training_weekdays: plan.trainingDays,
+      sessions: plan.sessions.map((s) => ({ name: s.name, exercises: s.exercises.map((e) => `${names.get(e.exerciseId)}: ${setsText(e.sets)}`) })),
+      blocks: plan.blocks.map((b) => `${blockLabel(b.kind)} ${b.weeks}w`),
+    };
   }
 
   return async function run(name: string, args: Record<string, unknown>): Promise<unknown> {
@@ -175,23 +213,18 @@ export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(
         });
         if ("error" in made) throw new BadToolArgs(made.error);
         const ids = exerciseIdsIn(made.sessions);
-        const names = new Map((must(await db.from("exercise").select("id, name").in("id", ids)) as { id: string; name: string }[]).map((r) => [r.id, r.name]));
+        const names = await namesOf(ids);
         const missing = ids.filter((i) => !names.has(i));
         if (missing.length) throw new Error(`generator used unknown exercises: ${missing.join(", ")}`);
         if (name === "generate_plan_draft") return made;
-        const current = must(await db.from("plan").select("id").eq("active", true).maybeSingle()) as { id: string } | null;
-        const summary = `New plan: ${made.name}, ${made.sessions.length} sessions a week`;
-        const row = must(await db.from("change_log").insert({ kind: "plan", status: "proposed", summary, plan_id: null, before: { activePlanId: current?.id ?? null }, after: { name: made.name, trainingDays: made.trainingDays, sessions: made.sessions, blocks: made.blocks } }).select("id").single()) as { id: string };
-        return {
-          change_id: row.id,
-          status: "proposed",
-          name: made.name,
-          training_weekdays: made.trainingDays,
-          sessions: made.sessions.map((s: { name: string; exercises: { exerciseId: string; sets: never[] }[] }) => ({ name: s.name, exercises: s.exercises.map((e) => `${names.get(e.exerciseId)}: ${setsText(e.sets)}`) })),
-          blocks: made.blocks.map((b) => `${blockLabel(b.kind)} ${b.weeks}w`),
-          notes: made.notes,
-          note: "The lifter sees a card and decides. Do not say it is applied.",
-        };
+        return { ...(await proposeNewPlan(made, names)), notes: made.notes, note: CARD_NOTE };
+      }
+      case "propose_plan": {
+        const newId = () => crypto.randomUUID();
+        const plan = parsePlanArgs({ ...args, blocks: Array.isArray(args.blocks) ? args.blocks.map((b) => ({ id: newId(), ...b })) : args.blocks }, newId);
+        if (!plan.sessions.some((s) => s.exercises.length)) throw new BadToolArgs("the plan has no exercises");
+        const names = await allowedExercises(exerciseIdsIn(plan.sessions));
+        return { ...(await proposeNewPlan({ ...plan, blocks: plan.blocks ?? [] }, names)), note: CARD_NOTE };
       }
       case "update_profile": {
         const patch: Record<string, string> = {};
@@ -221,14 +254,9 @@ export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(
         if ("error" in parsed) throw new BadToolArgs(parsed.error);
         const plan = must(await db.from("plan").select("id, sessions").eq("active", true).maybeSingle()) as { id: string; sessions: unknown } | null;
         if (!plan) throw new BadToolArgs("there is no active plan to change");
-        const ids = exerciseIdsIn(parsed.sessions);
-        const found = new Set((must(await db.from("exercise").select("id").in("id", ids)) as { id: string }[]).map((r) => r.id));
-        const missing = ids.filter((i) => !found.has(i));
-        if (missing.length) throw new BadToolArgs(`unknown exercise ids: ${missing.join(", ")}; find ids with search_exercises`);
-        const avoided = must(await db.from("exercise_pref").select("id").eq("pref", "avoid").in("id", ids)) as { id: string }[];
-        if (avoided.length) throw new BadToolArgs(`the lifter avoids: ${avoided.map((p) => p.id).join(", ")}`);
+        await allowedExercises(exerciseIdsIn(parsed.sessions));
         const row = must(await db.from("change_log").insert({ kind: "plan", status: "proposed", summary, plan_id: plan.id, before: plan.sessions, after: parsed.sessions }).select("id").single()) as { id: string };
-        return { change_id: row.id, status: "proposed", note: "The lifter sees a card and decides. Do not say it is applied." };
+        return { change_id: row.id, status: "proposed", note: CARD_NOTE };
       }
       default: {
         const out = runCalcTool(name, args, await calcContext());
