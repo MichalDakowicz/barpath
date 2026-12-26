@@ -28,10 +28,13 @@ export function parseClaudeUsage(data: unknown): ClaudeUsage {
   return usage;
 }
 
-/** Cents are cut off, never rounded up: "$50 of $50" must only show when Claude is paused. */
-function dollars(v: number): string {
-  if (v > 0 && v < DOLLAR / 100) return "less than $0.01";
-  const cents = Math.floor(v / (DOLLAR / 100));
+const CENT = DOLLAR / 100;
+
+/** To the nearest cent, but an amount under the limit never rounds up to it: "$50 of $50" must only show when Claude is paused. */
+function dollars(v: number, limit = Infinity): string {
+  if (v > 0 && v < CENT) return "less than $0.01";
+  const nearest = Math.round(v / CENT);
+  const cents = v < limit && nearest * CENT >= limit ? Math.floor(v / CENT) : nearest;
   return `$${cents % 100 ? (cents / 100).toFixed(2) : cents / 100}`;
 }
 
@@ -39,11 +42,11 @@ const resetDay = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long
 
 /** The cost block's words and bar, the same on web and phone. */
 export function claudeUsageView(u: ClaudeUsage, now = new Date()) {
-  const spent = `${dollars(u.cost)} of ${dollars(u.limit)} this month`;
+  const spent = `${dollars(u.cost, u.limit)} of ${dollars(u.limit)} this month`;
   const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
   return {
     spent: spent.charAt(0).toUpperCase() + spent.slice(1),
-    split: u.cost > 0 ? `Chat ${dollars(u.chat)} · Plan work ${dollars(u.plans)}` : null,
+    split: u.cost > 0 ? `Chat ${dollars(u.chat, u.limit)} · Plan work ${dollars(u.plans, u.limit)}` : null,
     /** 0 to 1. */
     fraction: u.limit > 0 ? Math.min(1, u.cost / u.limit) : 1,
     // The server refuses a new turn from this point on.
