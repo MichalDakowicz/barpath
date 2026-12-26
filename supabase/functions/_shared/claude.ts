@@ -10,6 +10,7 @@ import {
 } from "./core.js";
 import { asText, BREAK, callTool, type CoachEvent, type CoachRun, FALLBACK } from "./coachLoop.ts";
 import { LlmError, type ToolSpec } from "./llm.ts";
+import { appGuideSpec, appPlanningGuide, plannerGuide } from "./planningGuide.ts";
 
 type Client = Pick<Anthropic, "messages">;
 type Message = Anthropic.MessageParam;
@@ -25,8 +26,9 @@ export interface Tokens {
 export type OnUsage = (model: string, tokens: Tokens) => void;
 
 // The bundled core is JavaScript, so its specs need their type back.
-const COACH_TOOLS = CLAUDE_COACH_TOOLS as ToolSpec[];
-const PLANNER_TOOLS = CLAUDE_PLANNER_TOOLS as ToolSpec[];
+const COACH_TOOLS = [...(CLAUDE_COACH_TOOLS as ToolSpec[]), appGuideSpec];
+const PLANNER_TOOLS = [...(CLAUDE_PLANNER_TOOLS as ToolSpec[]), appGuideSpec];
+const PLANNER_PROMPT = `${CLAUDE_PLANNER_PROMPT}\n\n${plannerGuide}`;
 
 /** `failed`: the turn ended without a real answer; `text` then holds a sentence that says so. */
 export type ClaudeEvent = CoachEvent | { type: "done"; text: string; failed: true; ask?: undefined };
@@ -231,6 +233,9 @@ async function* request(c: Claude, agent: Agent, messages: Message[], signal?: A
   return { stop, content: content as unknown as Anthropic.ContentBlockParam[], calls, text: blocks.map((b) => (b.type === "text" ? b.text : "")).join("") };
 }
 
+/** A topic of the guide goes back whole and as it is; every other result is data with a limit. */
+const resultText = (name: string, out: unknown) => (name === appGuideSpec.name && typeof out === "string" ? out : asText(out));
+
 /** An agent's whole turn: ask, run the tools it wants, repeat until it answers in plain text. */
 async function* runAgent(c: Claude, agent: Agent, first: Message[], run: Pick<CoachRun, "runTool" | "signal"> & { up: AbortSignal; timeUp?: () => string }): AsyncGenerator<ClaudeEvent> {
   const messages = [...first];
@@ -278,7 +283,7 @@ async function* runAgent(c: Claude, agent: Agent, first: Message[], run: Pick<Co
     );
     messages.push(
       { role: "assistant", content: answer.content },
-      { role: "user", content: results.map(({ out, failed }, i) => ({ type: "tool_result", tool_use_id: answer.calls[i].id, content: asText(out), ...(failed && { is_error: true }) })) },
+      { role: "user", content: results.map(({ out, failed }, i) => ({ type: "tool_result", tool_use_id: answer.calls[i].id, content: resultText(answer.calls[i].name, out), ...(failed && { is_error: true }) })) },
     );
     // A question ends the turn: the lifter's tap is the next message.
     const ask = results.findLast((r) => r.ask)?.ask;
@@ -345,7 +350,7 @@ function planWork(c: Claude, run: ClaudeRun, chat: Turn, clock: Clock) {
       const up = AbortSignal.any([AbortSignal.timeout(time), clock.up]);
       const facts = await Promise.all(PLANNER_FACTS.map(async (name) => [name, asText((await callTool({ tools: PLANNER_TOOLS, runTool }, name, {})).out)] as const));
       const brief = plannerBrief({ day: run.day, task, lifterWants, chat: chat.slice(-PLANNER_CHAT), facts });
-      const agent = { model: CLAUDE_PLANNER_MODEL, prompt: CLAUDE_PLANNER_PROMPT, tools: PLANNER_TOOLS, maxSteps: PLANNER_STEPS, maxTokens: PLANNER_MAX_TOKENS };
+      const agent = { model: CLAUDE_PLANNER_MODEL, prompt: PLANNER_PROMPT, tools: PLANNER_TOOLS, maxSteps: PLANNER_STEPS, maxTokens: PLANNER_MAX_TOKENS };
       for await (const ev of runAgent(c, agent, [{ role: "user", content: brief }], { runTool, signal: run.signal, up })) {
         if (ev.type === "tool") run.onPlannerTool?.(ev.name);
         else if (ev.type === "done" && !("failed" in ev)) summary = ev.text.replaceAll(BREAK, "\n\n");
@@ -371,7 +376,9 @@ function planWork(c: Claude, run: ClaudeRun, chat: Turn, clock: Clock) {
 }
 
 /** The coach's turn on Claude: the same events as runCoach. */
-export function runClaude(c: Claude, run: ClaudeRun): AsyncGenerator<ClaudeEvent> {
+export function runClaude(c: Claude, turn: ClaudeRun): AsyncGenerator<ClaudeEvent> {
+  // The guide is the same for everyone, so it needs none of the lifter's own tools.
+  const run: ClaudeRun = { ...turn, runTool: async (name, args) => (name === appGuideSpec.name ? appPlanningGuide(args.topic) : await turn.runTool(name, args)) };
   // The API wants the lifter to speak first; the history window can start with the coach.
   const history = run.history.slice(run.history.findIndex((m) => m.role === "user"));
   const clock = run.clock ?? turnClock();
