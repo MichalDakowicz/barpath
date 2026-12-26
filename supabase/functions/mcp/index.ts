@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { BadToolArgs } from "../_shared/core.js";
 import { handleRpc, hashMcpToken, McpToolError, mintUserJwt, parseMcpToken, rpcError, rpcId } from "../_shared/mcp.ts";
+import { planningGuide, planningGuideSpec } from "../_shared/planningGuide.ts";
 import { coachTools } from "../coach/tools.ts";
 import { planSpecs, planTools } from "./plans.ts";
 import { mcpTools } from "./specs.ts";
@@ -90,6 +91,7 @@ async function handle(req: Request): Promise<Response> {
   const runPlan = planTools(db);
   const result = await handleRpc(body, mcpTools, async (name, args) => {
     try {
+      if (name === planningGuideSpec.name) return planningGuide(args.topic);
       return await (planNames.has(name) ? runPlan : runCoach)(name, args);
     } catch (e) {
       if (e instanceof BadToolArgs) throw new McpToolError(e.message);
