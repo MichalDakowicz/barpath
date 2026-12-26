@@ -1,4 +1,4 @@
-import { daysAgo, e1rmSeries, exerciseById, nextLift, PR_LABEL, prTimeline, summarize, when, type LoggedSet } from "@barpath/core";
+import { daysAgo, e1rmSeries, exerciseById, MAIN_LIFTS, nextLift, PR_LABEL, prTimeline, summarize, when, type LoggedSet } from "@barpath/core";
 import { useSets } from "../lib/store";
 import { Spark } from "../ui/charts";
 
@@ -57,7 +57,8 @@ function Hype({ sets }: { sets: LoggedSet[] }) {
 
 export function Today() {
   const sets = useSets();
-  const lifts = summarize(sets);
+  const all = summarize(sets);
+  const lifts = MAIN_LIFTS.flatMap((id) => all.find((l) => l.exerciseId === id) ?? []);
   const recent = prTimeline(sets).filter((p) => daysAgo(p.set.at) <= 7);
 
   return (
@@ -75,7 +76,7 @@ export function Today() {
           <div className="empty">
             <h3 className="h2">Nothing here yet.</h3>
             <p className="muted" style={{ margin: 0 }}>
-              Train with the Barpath phone app and your maxes land here.
+              Train squat, bench, deadlift or overhead press with the Barpath phone app and your maxes land here.
             </p>
           </div>
         ) : (
