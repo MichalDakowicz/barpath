@@ -90,6 +90,7 @@ Tags: `[mobile]` `[web]` `[core]` (shared logic) `[db]` (Supabase) `[coach]` (LL
 - [x] `[coach]` Read tools: `get_profile`, `get_gym`, `get_history`, `get_prs`, `get_plan`, `search_exercises`, `get_feedback`, and `get_readiness` (shared score from the lifter's baseline and today's data)
 - [x] `[coach]` Deterministic tools: `calc_load`, `calc_e1rm`, `weekly_volume`, `plate_math` (`core/coach/calc.ts` + `tools.ts`: the model chooses, code calculates)
 - [x] `[coach]` Write tools: `propose_plan_change` (stores a proposal in `change_log`; the app shows the diff to accept), `update_profile`, `save_note`
+- [x] `[web]` + `[mobile]` "What the coach remembers" (Profile → Coach): every coach note with its day, open stop signs marked, delete with a second tap; notes are in export / import (`core/coach/coachNotes.ts`)
 - [x] `[db]` `chat_message`, `coach_note`, `change_log` (before-state kept for undo; the undo UI comes with the chat screens)
 - [x] `[web]` Chat with the coach (`#/coach`): streamed replies, tool progress, plan-change diff cards (accept / reject / undo), profile-change undo, clear chat. Core: `createCoachClient`, `diffSessions`
 - [x] `[mobile]` Chat with the coach and diff cards (Today → Open chat; same core client, streamed with expo's fetch; checked on the phone)
