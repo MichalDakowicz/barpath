@@ -16,11 +16,11 @@ The MCP server also hands out this skill: `get_planning_guide` without a topic i
 6. `calc_e1rm` from a recent set, then `calc_load` (e1RM, reps, RIR, and `bar_kg` for barbell lifts). `get_prs` holds all-time bests: check the date in `get_history` before you load from one.
 7. Show the plan as a table, say what the app will change week by week, **get a yes**, then `save_plan`.
 8. `activate: true` only when they want it now. It switches the old plan off. New plans start inactive.
-9. `save_note` for lasting facts (injury, schedule, dislikes), one short sentence.
+9. `save_note` for lasting facts (injury, schedule, dislikes), one short sentence. Ask before you save it.
 
 **Edits:** `save_plan` replaces the whole session list. Start from `get_plan` (another plan than the active one: `list_plans`, then `get_plan_by_id`), send all sessions, keep their `id`s: history and "next session" hang on them. Leave out `blocks` to keep the cycle, send `[]` to remove it. To restart the cycle now, send a new `cycle_start`.
 
-**Undo:** the app has no Undo for `save_plan`. Before you replace a plan, keep what `get_plan_by_id` returns, so you can save it back. Cards from the in-app coach and the weekly set changes never overwrite your save: once it changed the sessions, an accepted card can no longer be undone and an open one for that plan can no longer be accepted. A new plan from the coach also cannot be undone after a change to its name, days, blocks or active state.
+**Undo:** the app has no Undo for `save_plan`. Before you replace a plan, keep what `get_plan_by_id` returns, so you can save it back. One case is refused, on a save-back and on any edit: the apps allow more than 6 work sets on one exercise, `save_plan` does not. Then ask the lifter whether to cut sets or split the exercise into two entries. Never trim just to get it through. Cards from the in-app coach and the weekly set changes never overwrite your save: once it changed the sessions, an accepted card can no longer be undone and an open one for that plan can no longer be accepted. A new plan from the coach also cannot be undone after a change to its name, days, blocks or active state.
 
 ## Plan JSON
 

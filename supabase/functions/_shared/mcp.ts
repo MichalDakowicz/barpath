@@ -11,7 +11,7 @@ export class McpToolError extends Error {}
 
 const VERSION = "2025-06-18";
 const VERSIONS = new Set([VERSION, "2025-03-26", "2024-11-05"]);
-const INSTRUCTIONS = "Barpath tracks strength training, records, gyms, and training plans. Before you build, review, or change a plan, call get_planning_guide without a topic, then with topic barpath. Explain the changes to the lifter and get their approval before calling save_plan or set_active_plan. Never guess a load. Get it from calc tools, or leave the weight blank if you lack the data. Use exercises marked avoid only if the lifter explicitly asks. save_plan takes the full session list. Keep existing session IDs on edits.";
+const INSTRUCTIONS = "Barpath tracks strength training, records, gyms, and training plans. Before you build, review, or change a plan, call get_planning_guide without a topic, then with topic barpath. Before writing, read get_profile, get_gym, get_prs and list_plans. Explain the changes to the lifter and get their approval before calling save_plan or set_active_plan. Never guess a load. Get it from calc tools, or leave the weight blank if you lack the data. Use exercises marked avoid only if the lifter explicitly asks. save_plan takes the full session list. Keep existing session IDs on edits.";
 
 type Id = string | number | null;
 

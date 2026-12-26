@@ -21,7 +21,7 @@ Connect, then tell the agent what you want, for example:
 
 > Build me a strength plan in Barpath for 3 days a week, 60 minutes each. Read the planning guide first, ask me what you still need, and show me the plan before you save it.
 
-It reads the guide, your profile, gym, and records, then shows a plan in the chat. Nothing is saved until you say yes. Say whether to make the plan active too: a new one starts inactive.
+It reads the guide, your profile, gym, and records, then shows a plan in the chat. No plan is saved until you say yes. Say whether to make the plan active too: a new one starts inactive.
 
 ## Tools
 
