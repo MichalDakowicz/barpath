@@ -193,11 +193,11 @@
   visibility: visible;
 }
 
-.proposal-days ul {
+.session-lines {
   margin-top: 6px;
 }
 
-.proposal-days li {
+.session-lines li {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
@@ -207,16 +207,16 @@
   overflow-wrap: anywhere;
 }
 
-.proposal-days li:last-child {
+.session-lines li:last-child {
   border: 0;
 }
 
-.proposal-days li span {
+.session-lines li span {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 
-.proposal-note {
+.session-note {
   margin: 6px 0 0;
   color: var(--muted);
   font-size: 13.5px;

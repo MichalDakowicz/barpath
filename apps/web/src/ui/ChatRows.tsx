@@ -1,6 +1,7 @@
 import type { ChatRow } from "@barpath/core";
 import { useState } from "react";
 import { ChangeCard } from "./ChangeCard";
+import { ChatBlock } from "./ChatBlock";
 import { ChatBubble, CoachRow, Typing } from "./ChatBubble";
 import { ChatChips } from "./ChatChips";
 
@@ -46,6 +47,12 @@ export function ChatRows({ rows, onPick, onReply, onRetry, onRecover, onDecided 
           <CoachRow key={r.key} lead={r.lead}>
             <p className="ask-question">{r.item.content}</p>
             <ChatChips label="Answers" texts={r.item.options ?? []} strong onPick={onPick} />
+          </CoachRow>
+        );
+      case "block":
+        return (
+          <CoachRow key={r.key} lead={false} enter={r.enter}>
+            <ChatBlock block={r.block} />
           </CoachRow>
         );
       case "change":
