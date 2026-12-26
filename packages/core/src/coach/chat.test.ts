@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createCoachChat } from "./chat";
 import { chatView, type ChatClient } from "./chatState";
+import type { LlmKeyInfo } from "../llm";
+import { createProviderChoice } from "./providers";
 import type { ChatMessage, CoachChange, CoachEvent } from "./client";
 
 interface Call {
@@ -30,6 +32,8 @@ function fake(saved: ChatMessage[] = []) {
 const row = (id: string, role: "user" | "assistant", content: string): ChatMessage => ({ id, role, content, at: "" });
 const make = (c: ChatClient) => createCoachChat({ client: c, loadErrorText: "load failed", revealMs: 700, lateReloadMs: 3000 });
 const text = (call: Call, delta: string) => call.emit({ type: "text", delta });
+/** A provider choice that never changes. */
+const still = { choose: () => {}, getState: () => ({ options: [], active: undefined }), subscribe: () => () => undefined };
 const flush = () => vi.advanceTimersByTimeAsync(0);
 
 beforeEach(() => vi.useFakeTimers());
@@ -185,6 +189,60 @@ describe("opening the chat", () => {
     expect(chatView(chat.getState())).toMatchObject({ empty: true, loading: false });
   });
 
+  // Bug: opened without a connection, the chat stays without its history until the app is started again.
+  it("loads by itself once the connection is back, while the screen is open or when it opens again", async () => {
+    const f = fake([row("1", "assistant", "old")]);
+    const net = { on: false };
+    const history = vi.fn(async () => (net.on ? f.rows.saved : Promise.reject(new Error("offline"))));
+    const refresh = vi.fn(async () => {});
+    const chat = createCoachChat({ client: { ...f.client, history }, loadErrorText: "load failed", providers: { current: () => undefined, keep: () => undefined, others: () => [], ...still, refresh } });
+    chat.resume();
+    await vi.advanceTimersByTimeAsync(9000);
+    expect(chat.getState()).toMatchObject({ error: "load failed", retry: "load" });
+    chat.pause();
+    history.mockClear();
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(history).not.toHaveBeenCalled();
+    chat.resume();
+    await flush();
+    net.on = true;
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(chat.getState()).toMatchObject({ error: null, retry: null });
+    expect(chat.getState().items).toHaveLength(1);
+    // Without the keys the switch between providers stays away.
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  // Bug: the reload after a failed start wipes the message the lifter has just sent.
+  it("does not load over a message that is on its way, and brings the history when that one fails", async () => {
+    const f = fake([row("1", "assistant", "old")]);
+    const history = vi.fn(f.client.history).mockRejectedValueOnce(new Error("offline"));
+    const chat = make({ ...f.client, history });
+    chat.resume();
+    await flush();
+    chat.send("hi");
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(chat.getState().items.map((x) => x.content)).toEqual(["hi"]);
+    f.calls[0]!.emit({ type: "error", status: 0 });
+    f.calls[0]!.end();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(chat.getState().items.map((x) => x.content)).toEqual(["old", "hi"]);
+    expect(chat.getState().retry).toBe("send");
+  });
+
+  // Bug: the last error stands alone in a chat that was just cleared.
+  it("clears the error with the chat", async () => {
+    const { client, calls } = fake();
+    const chat = make(client);
+    chat.send("hi");
+    calls[0]!.emit({ type: "error", status: 0 });
+    calls[0]!.end();
+    await flush();
+    await chat.clear();
+    expect(chat.getState()).toMatchObject({ items: [], error: null, retry: null });
+    expect(chatView(chat.getState()).empty).toBe(true);
+  });
+
   it("loads once, and looks again after a while when the lifter spoke last", async () => {
     const { client, rows } = fake([row("1", "user", "hi")]);
     const spy = vi.spyOn(client, "history");
@@ -246,7 +304,7 @@ describe("opening the chat", () => {
 describe("who answers", () => {
   const picker = () => {
     const pick = { now: "gemini" };
-    return { pick, providers: { current: () => pick.now, keep: (id: string | undefined) => id, others: () => ["Claude"], refresh: async () => {} } };
+    return { pick, providers: { current: () => pick.now, keep: (id: string | undefined) => id, others: () => ["Claude"], refresh: async () => {}, ...still } };
   };
   const chatWith = (c: ChatClient, providers: ReturnType<typeof picker>["providers"]) => createCoachChat({ client: c, loadErrorText: "x", providers });
 
@@ -285,24 +343,73 @@ describe("who answers", () => {
     expect(await fail(1, "two")).not.toMatch(/Change model/);
   });
 
-  // Bug: "Connect your own AI key first" to a lifter who has another one, and Retry asks for the gone key again.
-  it("says that the asked provider's key is gone, and Retry goes to the one that is left", async () => {
-    const { client, calls } = fake();
-    const { pick, providers } = picker();
-    const refresh = vi.fn(async () => void (pick.now = "gemini"));
-    pick.now = "anthropic";
-    const chat = chatWith(client, { ...providers, refresh });
+  /** The real choice between the keys in `box`, Gemini chosen. */
+  function connected(...ids: string[]) {
+    const keyOf = (provider: string, i: number): LlmKeyInfo => ({ provider, base_url: "", model: "m", key_last4: "0000", updated_at: new Date(i).toISOString() });
+    const box = { keys: ids.map(keyOf) };
+    const store = new Map([["barpath.coach.provider.u", "gemini"]]);
+    const make = () => createProviderChoice({ list: async () => box.keys, userId: "u", storage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => void store.set(k, v) } });
+    return { box, make, providers: make(), only: (...left: string[]) => (box.keys = left.map(keyOf)) };
+  }
+  /** A message Gemini did not answer; `left` are the keys still there by then. */
+  async function refused(detail: string, status: number, ids: string[], left = ids) {
+    const f = fake();
+    const c = connected(...ids);
+    await c.providers.refresh();
+    const chat = createCoachChat({ client: f.client, loadErrorText: "x", providers: c.providers });
     chat.send("hi");
     await flush();
-    calls[0]!.emit({ type: "error", status: 409, detail: "no_key" });
-    calls[0]!.end();
-    expect(chat.getState().error).toMatch(/Your Claude key is no longer saved\. Connect it again/);
+    c.only(...left);
+    f.calls[0]!.emit({ type: "error", status, detail });
+    f.calls[0]!.end();
+    return { ...f, ...c, chat };
+  }
+
+  // Bug: "Connect your own AI key first" to a lifter who has another one, and Retry asks for the gone key again.
+  it("says that the asked provider's key is gone, and Retry goes to the one that is left", async () => {
+    const { chat, calls } = await refused("no_key", 409, ["gemini", "anthropic"], ["anthropic"]);
     await flush();
-    expect(refresh).toHaveBeenCalledOnce();
-    expect(chat.getState().error).toMatch(/Your Claude key is no longer saved\. Gemini answers now: press Retry/);
-    chat.retry(chat.getState().items.at(-1)!.id);
+    expect(chat.getState()).toMatchObject({ error: null, notice: "Your Gemini key is no longer saved. Claude answers now.", retry: "send" });
+    chat.recover();
     await flush();
-    expect(calls[1]!.opts.provider).toBe("gemini");
+    expect(calls[1]!.opts.provider).toBe("anthropic");
+    expect(chat.getState().notice).toBeNull();
+  });
+
+  // Bug: the switch jumps to another provider without a word, or says so again on every start of the app.
+  it("says once who answers when the chosen key was removed", async () => {
+    const c = connected("gemini", "anthropic");
+    const open = async () => {
+      const providers = c.make();
+      const chat = createCoachChat({ client: fake().client, loadErrorText: "x", providers });
+      await providers.refresh();
+      return chat.getState().notice;
+    };
+    expect(await open()).toBeNull();
+    c.only("anthropic");
+    expect(await open()).toBe("Your Gemini key is no longer saved. Claude answers now.");
+    expect(await open()).toBeNull();
+  });
+
+  // Bug: "Gemini refused your key" stays although Claude answers now, and Retry is gone with it.
+  it("drops a provider's error when another one is chosen, and keeps Retry", async () => {
+    const { chat, providers } = await refused("API key not valid", 400, ["gemini", "anthropic"]);
+    await flush();
+    expect(chat.getState().error).toMatch(/^Gemini refused your key.*Claude can answer too/);
+    providers.choose("anthropic");
+    expect(chat.getState()).toMatchObject({ error: null, notice: "Claude answers now.", retry: "send" });
+  });
+
+  // Bug: "Claude or OpenRouter can answer too" after their keys are gone.
+  it("offers only who is still connected", async () => {
+    const { chat, providers, only } = await refused("API key not valid", 400, ["gemini", "anthropic", "openrouter"]);
+    await flush();
+    only("gemini", "openrouter");
+    await providers.refresh();
+    expect(chat.getState().error).toMatch(/key\. Check it on Profile → Coach\. OpenRouter can answer too/);
+    only();
+    await providers.refresh();
+    expect(chat.getState()).toMatchObject({ error: null, notice: "Your Gemini key is no longer saved. Connect one on Profile → Coach." });
   });
 
   it("retries with the provider that is on now, after saying who else could answer", async () => {
@@ -325,7 +432,7 @@ describe("who answers", () => {
 describe("an answer whose connection is gone", () => {
   const talk = async (provider: string, spoken = "On it.") => {
     const f = fake();
-    const chat = createCoachChat({ client: f.client, loadErrorText: "load failed", lookMs: 4000, providers: { current: () => provider, keep: () => provider, others: () => [], refresh: async () => {} } });
+    const chat = createCoachChat({ client: f.client, loadErrorText: "load failed", lookMs: 4000, providers: { current: () => provider, keep: () => provider, others: () => [], refresh: async () => {}, ...still } });
     chat.resume();
     await flush();
     chat.send("new plan");
@@ -394,7 +501,7 @@ describe("an answer whose connection is gone", () => {
 
   it("waits again after a page reload, and gives up with a way to send again", async () => {
     const { client, calls } = fake([{ ...row("u", "user", "new plan"), at: new Date().toISOString() }]);
-    const chat = createCoachChat({ client, loadErrorText: "x", providers: { current: () => "anthropic", keep: (x) => x, others: () => [], refresh: async () => {} } });
+    const chat = createCoachChat({ client, loadErrorText: "x", providers: { current: () => "anthropic", keep: (x) => x, others: () => [], refresh: async () => {}, ...still } });
     chat.resume();
     await flush();
     expect(chat.getState().waiting).toBe(true);

@@ -20,9 +20,11 @@ export interface ChatState {
   replying: ChatItem | null;
   tool: string | null;
   error: string | null;
+  /** What changed about who answers, until the next message. */
+  notice: string | null;
   /** The connection is gone, but the server still works on the last message and will save the answer. */
   waiting: boolean;
-  /** What Retry does about the error: ask the last message again, load the chat again, or nothing. */
+  /** What Retry does about the error or the notice: ask the last message again, load the chat again, or nothing. */
   retry: "send" | "load" | null;
   /** Proposals that came in while the lifter was here, by id. */
   fresh: readonly string[];

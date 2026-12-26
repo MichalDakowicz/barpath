@@ -112,13 +112,21 @@ describe("coachEventMessage", () => {
   it("prefers the function's code, then the provider's status", () => {
     expect(coachEventMessage(err(409, "no_key"))).toMatch(/Profile/);
     expect(coachEventMessage(err(503, "This model is currently experiencing high demand"))).toMatch(/busy/);
-    expect(coachEventMessage(err(401, "API key not valid"))).toMatch(/rejected your key/);
+    expect(coachEventMessage(err(401, "API key not valid"))).toMatch(/refused your key/);
     expect(coachEventMessage(err(0))).toMatch(/reach the coach/);
     expect(coachEventMessage(err(500, "server_error"))).toMatch(/our side/);
     expect(coachEventMessage(err(500))).not.toMatch(/key/);
     expect(coachEventMessage(err(500, "cannot_use_key"))).toMatch(/saved key/);
     expect(coachEventMessage(err(402, "monthly_limit"))).toMatch(/limit/);
-    expect(coachEventMessage(err(400, "Request contains an invalid argument"))).toMatch(/couldn't answer/);
+  });
+
+  // Bug: a refused key does not say whose, and Gemini's, which comes as a 400, reads as "couldn't answer" without a reason.
+  it("names the provider and its reason", () => {
+    for (const [status, detail] of [[400, "API key not valid. Please pass a valid API key."], [400, "API key expired. Please renew the API key."], [401, "invalid x-api-key"], [401, undefined]] as const)
+      expect(coachEventMessage(err(status, detail), "gemini"), detail).toBe("Gemini refused your key. Check it on Profile → Coach.");
+    expect(coachEventMessage(err(400, "Request contains an invalid argument"), "gemini")).toBe("Gemini couldn't answer. It says: Request contains an invalid argument");
+    expect(coachEventMessage(err(401), "custom")).toMatch(/^The AI provider refused/);
+    expect(coachEventMessage(err(413, "too_large"), "gemini")).toMatch(/too long/);
   });
 });
 
@@ -157,7 +165,7 @@ describe("coachEventMessage about the model", () => {
     expect(say(402, "monthly_limit", "anthropic")).toMatch(/this month's AI limit/);
     expect(say(429, "You exceeded your current quota, please check your plan and billing details.", "gemini")).toMatch(/quota is used up/);
     expect(say(429, "Number of requests has exceeded your rate limit", "anthropic")).toMatch(/busy/);
-    expect(say(403, "Permission denied", "gemini")).toMatch(/rejected your key/);
+    expect(say(403, "Permission denied", "gemini")).toMatch(/^Gemini refused your key/);
   });
 
   // Bug: "try again in a moment" on a daily limit, so the lifter retries all evening instead of switching.

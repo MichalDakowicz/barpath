@@ -18,6 +18,8 @@ export type ChatRow =
   | { kind: "earlier"; key: string; changes: CoachChange[] }
   | { kind: "live"; key: string; text: string; lead: boolean }
   | { kind: "typing"; key: string; /** What the coach is doing, when that is known. */ label: string | null; lead: boolean }
+  /** News about who answers. */
+  | { kind: "note"; key: string; text: string; retry: boolean }
   | { kind: "error"; key: string; text: string; retry: boolean }
   | { kind: "replies"; key: string; replies: readonly string[] };
 
@@ -86,7 +88,7 @@ function dayTitle(day: number, now: Date): string {
   return (new Date(day).getFullYear() === now.getFullYear() ? thisYear : otherYear).format(day);
 }
 
-export type ThreadState = Pick<ChatState, "items" | "changes" | "live" | "pending" | "tool" | "waiting" | "error" | "retry" | "fresh">;
+export type ThreadState = Pick<ChatState, "items" | "changes" | "live" | "pending" | "tool" | "waiting" | "notice" | "error" | "retry" | "fresh">;
 
 /** Every row of the chat, in reading order. */
 export function chatRows(s: ThreadState, now = new Date()): ChatRow[] {
@@ -128,11 +130,11 @@ export function chatRows(s: ThreadState, now = new Date()): ChatRow[] {
   for (const c of old.filter(isOpen)) change(c, true);
 
   const last = s.items.at(-1);
-  const failed = s.error !== null && s.retry === "send" ? s.items.filter((x) => x.role === "user").at(-1) : undefined;
+  const failed = s.retry === "send" ? s.items.filter((x) => x.role === "user").at(-1) : undefined;
   const say = (item: ChatItem) => {
     divide(time(item));
     if (item.options && item === last && !busy && !s.pending) return rows.push({ kind: "question", key: item.id, item, lead: first() });
-    // The failed message has its Retry on the error line below it.
+    // The failed message has its Retry on the line below it.
     rows.push({ kind: "message", key: item.id, item, quote: item.replyTo && quoted.get(item.replyTo), lead: item.role === "assistant" && first(), enter: item.enter === true, retry: !!item.unsent && !busy && item !== failed });
   };
 
@@ -160,8 +162,9 @@ export function chatRows(s: ThreadState, now = new Date()): ChatRow[] {
   }
 
   if (s.pending) rows.push({ kind: "message", key: "pending", item: { id: "local-pending", role: "user", content: s.pending.text, at: "" }, quote: s.pending.replyTo && quoted.get(s.pending.replyTo), lead: false, enter: true, retry: false });
+  if (s.notice !== null && !busy && !s.pending) rows.push({ kind: "note", key: "note", text: s.notice, retry: s.error === null && s.retry !== null });
   if (s.error !== null) rows.push({ kind: "error", key: "error", text: s.error, retry: s.retry !== null });
-  else if (!busy && !s.pending && last?.role === "assistant" && !last.options) {
+  else if (!busy && !s.pending && s.retry === null && last?.role === "assistant" && !last.options) {
     const { changes, after } = turns.at(-1)!;
     const replies = suggestedReplies(changes.at(-1), now);
     // Below a card the coach did not make they would seem to be about that one.

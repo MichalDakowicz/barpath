@@ -1,5 +1,5 @@
 import { CLAUDE_PROVIDER } from "../claude";
-import { modelNotServed, outOfMoney, outOfMoneyMessage } from "../llm";
+import { keyRefused, llmProviderSays, modelNotServed, outOfMoney, outOfMoneyMessage } from "../llm";
 import { localDay } from "../prEntry";
 import { alreadyWritten, writePlanChange } from "./planChange";
 
@@ -71,18 +71,19 @@ export function coachErrorMessage(code: string | number | undefined): string {
     case "monthly_limit":
       return "You've reached this month's AI limit. Raise it on Profile → Coach, or wait for the new month.";
     case "bad_message":
+    case "too_large":
       return "That message is empty or too long (up to 2000 characters).";
     default:
       return "The coach couldn't answer. Check your key on Profile → Coach and try again.";
   }
 }
 
-const FUNCTION_CODES = ["no_key", "rate_limited", "not_signed_in", "not_configured", "bad_message", "server_error", "cannot_use_key", "monthly_limit"];
+const FUNCTION_CODES = ["no_key", "rate_limited", "not_signed_in", "not_configured", "bad_message", "server_error", "cannot_use_key", "monthly_limit", "too_large"];
 
 /** True when the failure is this provider's (its limit, key or service), so another connected one may answer. */
 export function anotherMayAnswer(e: Extract<CoachEvent, { type: "error" }>): boolean {
   if (e.detail === "monthly_limit" || e.detail === "cannot_use_key") return true;
-  return e.status !== 0 && !(e.detail && (FUNCTION_CODES.includes(e.detail) || e.detail === "too_large"));
+  return e.status !== 0 && !(e.detail && FUNCTION_CODES.includes(e.detail));
 }
 
 // A used-up allowance, unlike a provider that is only busy. Groq answers 413 when one message is over the minute's tokens.
@@ -93,14 +94,16 @@ const quotaUsedUp = (e: { status: number; detail?: string }) =>
 export function coachEventMessage(e: Extract<CoachEvent, { type: "error" }>, provider?: string): string {
   if (e.detail && FUNCTION_CODES.includes(e.detail)) return coachErrorMessage(e.detail);
   if (outOfMoney(e.status, e.detail)) return outOfMoneyMessage(provider);
+  const who = llmProviderSays(provider);
   // Claude's models are fixed, so there is no other to choose.
   if (provider !== CLAUDE_PROVIDER) {
-    if (modelNotServed(e.status, e.detail)) return "The AI provider doesn't offer the model you saved. Choose another with Change model on Profile → Coach.";
+    if (modelNotServed(e.status, e.detail)) return `${who} doesn't offer the model you saved. Choose another with Change model on Profile → Coach.`;
     if (quotaUsedUp(e)) return "This model's daily or per-minute quota is used up. Another model may still answer: choose one with Change model on Profile → Coach.";
   }
   if (e.status === 0) return "Couldn't reach the coach. Check your connection and try again.";
-  if (e.status === 503 || e.status === 429 || e.status === 529) return "The AI provider is busy right now. Try again in a moment.";
-  if (e.status === 401 || e.status === 403) return "The AI provider rejected your key. Check it on Profile → Coach.";
+  if (e.status === 503 || e.status === 429 || e.status === 529) return `${who} is busy right now. Try again in a moment.`;
+  if (keyRefused(e.status, e.detail)) return `${who} refused your key. Check it on Profile → Coach.`;
+  if (e.detail && e.status >= 400 && e.status < 500) return `${who} couldn't answer. It says: ${e.detail}`;
   return coachErrorMessage(e.status);
 }
 

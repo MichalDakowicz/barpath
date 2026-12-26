@@ -1,9 +1,8 @@
 import { interruptedReply, splitBubbles } from "./bubbles";
 import type { ChatClient, ChatState } from "./chatState";
-import { anotherMayAnswer, coachEventMessage, type CoachChange, type CoachEvent } from "./client";
 import { createComeback } from "./comeback";
-import { llmProviderLabel } from "../llm";
-import type { ProviderChoice } from "./providers";
+import { createLoading } from "./loading";
+import { createProviderNews, type Providers } from "./providerNews";
 import { SAVING_TOOLS } from "./tools";
 import { bubbleCount, lastReply, local, readOfOpen, visibleBubbles, type ChatItem, type Live } from "./turn";
 
@@ -17,30 +16,22 @@ export interface CoachChatOptions {
   /** How often to look for an answer that no stream brings any more. */
   lookMs?: number;
   /** Who answers. Without it the server picks. */
-  providers?: Pick<ProviderChoice, "current" | "keep" | "others" | "refresh">;
+  providers?: Providers;
 }
 
 type Reply = { replyTo?: string; partial?: string; provider?: string };
-
-/** An error's words, naming who else could answer when the fault is the provider's. */
-function errorText(e: Extract<CoachEvent, { type: "error" }>, others: string[], provider?: string): string {
-  const message = coachEventMessage(e, provider);
-  if (!others.length || !anotherMayAnswer(e)) return message;
-  return `${message} ${others.join(" or ")} can answer too: switch below and press Retry.`;
-}
 
 /**
  * The coach chat without a screen: saved messages, the reply as it streams in bubbles, interrupting it
  * and replying to a message. It lives for the whole session, so leaving the screen loses nothing.
  */
 export function createCoachChat({ client, loadErrorText, revealMs = 700, lateReloadMs = 3000, lookMs = 4000, providers }: CoachChatOptions) {
-  let state: ChatState = { loaded: false, items: [], changes: [], live: null, pending: null, replying: null, tool: null, error: null, waiting: false, retry: null, fresh: [], said: "" };
+  let state: ChatState = { loaded: false, items: [], changes: [], live: null, pending: null, replying: null, tool: null, error: null, notice: null, waiting: false, retry: null, fresh: [], said: "" };
   const subs = new Set<() => void>();
   let turn = 0;
   let abort: AbortController | null = null;
   let timer: { key: string; id: ReturnType<typeof setTimeout> } | null = null;
   let settling = -1;
-  let opened = false;
   let visible = true;
   let disposed = false;
   let stepping = false;
@@ -54,50 +45,9 @@ export function createCoachChat({ client, loadErrorText, revealMs = 700, lateRel
     step();
   }
   const setLive = (f: (l: Live) => Live) => set((s) => (s.live ? { live: f(s.live) } : {}));
-  let asked = 0;
-  /** The changes on the server. An answer that a later look has overtaken changes nothing. */
-  async function readChanges(): Promise<readonly CoachChange[]> {
-    const n = ++asked;
-    const changes = await client.changes();
-    return n === asked ? changes : state.changes;
-  }
-  const fetchAll = () => Promise.all([client.history(), readChanges()]);
-  const failLoad = () => set({ error: loadErrorText, retry: "load" });
-
-  /** The changes as they are now. The messages stay: a reply may be streaming under them. */
-  async function refreshChanges() {
-    try {
-      showChanges(await readChanges());
-    } catch {
-      // The ones on screen stay; the next look brings the rest.
-    }
-  }
-  const showChanges = (changes: readonly CoachChange[]) =>
-    set((s) => ({ changes, fresh: [...s.fresh, ...changes.filter((c) => c.status === "proposed" && !s.changes.some((x) => x.id === c.id)).map((c) => c.id)] }));
-
-  async function load() {
-    try {
-      const [m, c] = await fetchAll();
-      set((s) => ({ loaded: true, items: [...m, ...s.items.filter((x) => x.unsent)], changes: c }));
-    } catch {
-      failLoad();
-    }
-  }
-
-  /** Swaps the streamed reply for what the server saved, in one render. False when another turn took over. */
-  async function settle(id: number) {
-    try {
-      const [m, c] = await fetchAll();
-      if (id !== turn) return false;
-      showChanges(c);
-      set((s) => ({ loaded: true, items: [...m, ...s.items.filter((x) => x.unsent)], said: lastReply(m), live: null, tool: null }));
-    } catch {
-      if (id !== turn) return false;
-      failLoad();
-      set({ live: null, tool: null });
-    }
-    return true;
-  }
+  const { load, settle, readChanges, refreshChanges, showChanges, unread } = createLoading({ client, loadErrorText, getState: () => state, set, turn: () => turn });
+  let reload: ReturnType<typeof setTimeout> | undefined;
+  const { blame, unsubscribe } = createProviderNews({ providers, getState: () => state, set });
 
   /** The bubbles on screen of a reply that stops here, as messages of the thread. */
   const seen = () => (state.live ? visibleBubbles(state.live.raw, state.live.shown).map((b) => local("assistant", b)) : []);
@@ -111,6 +61,7 @@ export function createCoachChat({ client, loadErrorText, revealMs = 700, lateRel
     history: () => client.history(),
     lost(patch) {
       set((s) => ({ items: [...s.items, ...seen()], live: null, waiting: false, tool: null, ...patch }));
+      if (unread()) lookAfter();
     },
     async found(saved) {
       const id = turn;
@@ -119,19 +70,10 @@ export function createCoachChat({ client, loadErrorText, revealMs = 700, lateRel
       turn++;
       abort?.abort();
       showChanges(changes);
-      set((s) => ({ items: [...saved, ...s.items.filter((x) => x.unsent)], said: lastReply(saved), live: null, waiting: false, tool: null }));
+      set((s) => ({ loaded: true, items: [...saved, ...s.items.filter((x) => x.unsent)], said: lastReply(saved), live: null, waiting: false, tool: null }));
     },
     loadFailed: { error: loadErrorText, retry: "load" },
   });
-
-  /** The provider that was asked has no key any more (removed on another device): says so, and who answers instead. */
-  async function keyGone(id: number, asked: string) {
-    const gone = `Your ${llmProviderLabel(asked)} key is no longer saved.`;
-    set({ error: `${gone} Connect it again on Profile → Coach.`, retry: "send" });
-    await providers?.refresh();
-    const next = providers?.current();
-    if (id === turn && next && next !== asked) set({ error: `${gone} ${llmProviderLabel(next)} answers now: press Retry, or connect it again on Profile → Coach.`, retry: "send" });
-  }
 
   async function start(text: string, opts: Reply = {}, enter = true) {
     const id = ++turn;
@@ -143,7 +85,7 @@ export function createCoachChat({ client, loadErrorText, revealMs = 700, lateRel
     let accepted = false;
     let dropped = false;
     comeback.begin(provider);
-    set((s) => ({ error: null, retry: null, waiting: false, tool: null, live: { raw: "", shown: 0, ended: false, accepted: false }, items: [...s.items, mine] }));
+    set((s) => ({ error: null, notice: null, retry: null, waiting: false, tool: null, live: { raw: "", shown: 0, ended: false, accepted: false }, items: [...s.items, mine] }));
     await client.send(
       text,
       (e) => {
@@ -155,9 +97,8 @@ export function createCoachChat({ client, loadErrorText, revealMs = 700, lateRel
         } else if (e.type === "tool") set({ tool: e.name });
         else if (e.type === "error") {
           failed = true;
-          if (e.detail === "no_key" && provider) return void keyGone(id, provider);
           dropped = accepted && e.dropped === true && comeback.stillWorking();
-          if (!dropped) set({ error: errorText(e, providers?.others(provider) ?? [], provider), retry: "send" });
+          if (!dropped) blame(e, provider);
         }
       },
       {
@@ -184,14 +125,27 @@ export function createCoachChat({ client, loadErrorText, revealMs = 700, lateRel
     if (dropped) return void (visible && comeback.look());
     // The coach may have saved a plan before it failed.
     if (accepted) void refreshChanges();
+    if (unread()) lookAfter();
   }
 
-  /** Looks for an answer to the last message when nothing brings one. */
+  /** Loads after a failed try. What did not come in then either, the keys, is asked for as well. */
+  async function loadAgain() {
+    await load();
+    if (!unread()) void providers?.refresh();
+    lookAfter();
+  }
+
+  /** Looks after what nothing else brings: a chat that did not load, and the answer to the last message. */
   function lookAfter() {
+    clearTimeout(reload);
     if (disposed || !visible) return;
     if (state.live || state.waiting) return comeback.look(0);
+    if (unread()) {
+      reload = setTimeout(() => void loadAgain(), lookMs);
+      return;
+    }
     const last = state.items.at(-1);
-    if (!state.pending && state.error === null && last?.role === "user" && !last.unsent) comeback.lookFor(last, lateReloadMs);
+    if (!state.pending && state.error === null && state.retry === null && last?.role === "user" && !last.unsent) comeback.lookFor(last, lateReloadMs);
   }
 
   /** Sends a message of the thread once more, to whoever is on now, in place of its failed try. */
@@ -225,7 +179,7 @@ export function createCoachChat({ client, loadErrorText, revealMs = 700, lateRel
     const l = state.live;
     if (l?.ended && l.shown >= bubbleCount(l.raw) && !state.pending && settling !== turn) {
       settling = turn;
-      void settle(turn);
+      void settle(turn).then(() => unread() && lookAfter());
     }
   }
 
@@ -280,20 +234,19 @@ export function createCoachChat({ client, loadErrorText, revealMs = 700, lateRel
     refreshChanges,
 
     /**
-     * Called whenever a screen opens or comes back to the front: loads once, after that only the changes
-     * (they are settled on other screens too). A last message without an answer is looked after until
+     * Called whenever a screen opens or comes back to the front: loads the chat until it is there, after that
+     * only the changes (they are settled on other screens too). A last message without an answer is looked after until
      * the answer is there or can't come any more.
      */
     resume() {
       visible = true;
-      const first = !opened;
-      opened = true;
-      void (first ? load() : refreshChanges()).then(lookAfter);
+      void (unread() ? load() : refreshChanges()).then(lookAfter);
     },
 
     /** Called when the screen closes or goes to the background: stops looking. A stream goes on. */
     pause() {
       visible = false;
+      clearTimeout(reload);
       comeback.stop();
     },
 
@@ -324,7 +277,7 @@ export function createCoachChat({ client, loadErrorText, revealMs = 700, lateRel
       const last = state.items.filter((x) => x.role === "user").at(-1);
       if (retry === "load") {
         set({ error: null, retry: null });
-        void load().then(lookAfter);
+        void loadAgain();
       } else if (retry === "send" && last) resend(last);
     },
 
@@ -334,7 +287,7 @@ export function createCoachChat({ client, loadErrorText, revealMs = 700, lateRel
     async clear() {
       try {
         await client.clear();
-        set({ loaded: true, items: [], replying: null, error: null, retry: null });
+        set({ loaded: true, items: [], replying: null, error: null, notice: null, retry: null });
       } catch {
         set({ error: "Couldn't clear the chat.", retry: null });
       }
@@ -343,7 +296,9 @@ export function createCoachChat({ client, loadErrorText, revealMs = 700, lateRel
     dispose() {
       abort?.abort();
       if (timer) clearTimeout(timer.id);
+      clearTimeout(reload);
       comeback.stop();
+      unsubscribe();
       disposed = true;
       subs.clear();
     },

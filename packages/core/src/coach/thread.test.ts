@@ -9,7 +9,7 @@ const ago = (min: number) => new Date(NOW.getTime() - min * 60_000).toISOString(
 const me = (id: string, min: number, over: Partial<ChatItem> = {}): ChatItem => ({ id, role: "user", content: `text of ${id}`, at: ago(min), ...over });
 const coach = (id: string, min: number, over: Partial<ChatItem> = {}): ChatItem => ({ id, role: "assistant", content: `text of ${id}`, at: ago(min), ...over });
 const plan = (id: string, min: number, over: Partial<CoachChange> = {}): CoachChange => ({ id, kind: "plan", status: "proposed", summary: "New plan: X", planId: null, before: { activePlanId: null }, after: { name: "X", trainingDays: [1], sessions: [] }, at: ago(min), updatedAt: ago(min), ...over });
-const state = (items: ChatItem[], changes: CoachChange[] = [], over: Partial<ThreadState> = {}): ThreadState => ({ items, changes, live: null, pending: null, tool: null, waiting: false, error: null, retry: null, fresh: [], ...over });
+const state = (items: ChatItem[], changes: CoachChange[] = [], over: Partial<ThreadState> = {}): ThreadState => ({ items, changes, live: null, pending: null, tool: null, waiting: false, notice: null, error: null, retry: null, fresh: [], ...over });
 const live = { raw: "", shown: 0, ended: false, accepted: true };
 
 /** The rows as short names, days and suggested replies left out; "C " marks the one with the coach's sign. */
