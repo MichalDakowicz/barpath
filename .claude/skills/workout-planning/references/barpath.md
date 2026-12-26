@@ -20,7 +20,7 @@ The MCP server also hands out this skill: `get_planning_guide` without a topic i
 
 **Edits:** `save_plan` replaces the whole session list. Start from `get_plan` (another plan than the active one: `list_plans`, then `get_plan_by_id`), send all sessions, keep their `id`s: history and "next session" hang on them. Leave out `blocks` to keep the cycle, send `[]` to remove it. To restart the cycle now, send a new `cycle_start`.
 
-**Undo:** the app has no Undo for `save_plan`. Before you replace a plan, keep what `get_plan_by_id` returns, so you can save it back. Undo on an older card from the in-app coach or the weekly set changes restores the plan from before that card, and edits made since are lost, yours too: after your save, tell the lifter not to use it.
+**Undo:** the app has no Undo for `save_plan`. Before you replace a plan, keep what `get_plan_by_id` returns, so you can save it back. Cards from the in-app coach and the weekly set changes never overwrite your save: once it changed the sessions, an accepted card can no longer be undone and an open one for that plan can no longer be accepted. A new plan from the coach also cannot be undone after a change to its name, days, blocks or active state.
 
 ## Plan JSON
 
