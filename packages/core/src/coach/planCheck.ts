@@ -1,4 +1,4 @@
-import type { Exercise } from "../exercises";
+import type { Exercise, ExerciseLookup } from "../exercises";
 import { primaryMuscles } from "../muscles";
 import type { PlanExercise, PlanSession } from "../plan";
 import type { Experience, Goal } from "../profile";
@@ -123,6 +123,12 @@ const workSets = (e: PlanExercise) => e.sets.filter(isWorkSet);
 const hardSets = (e: PlanExercise) => workSets(e).filter((s) => (s.rir ?? 0) <= LEAST).length;
 const n = (v: number) => String(Math.round(v * 10) / 10);
 
+/** About how long a session takes, in minutes: the warm-up, whose sets are in its time, then every work set with its rest. */
+export function sessionMinutes(session: PlanSession, lookup: ExerciseLookup): number {
+  const seconds = session.exercises.reduce((sum, x) => sum + workSets(x).length * ((x.rest ?? lookup(x.exerciseId)?.rest ?? 90) + SET_SECONDS), 0);
+  return Math.round(WARM_UP_MIN + seconds / 60);
+}
+
 /** The plan's sets, main lifts, minutes and balance by the guide, and where they leave its ranges. */
 export function checkPlan(p: PlanCheckInput): PlanCheck {
   const faults: PlanFault[] = [];
@@ -145,10 +151,8 @@ export function checkPlan(p: PlanCheckInput): PlanCheck {
   for (const s of trained) {
     const here = new Map<GuideMuscle, number>();
     const liftsHere = new Set<string>();
-    let seconds = WARM_UP_MIN * 60;
     for (const x of s.exercises) {
       const e = p.lookup(x.exerciseId);
-      seconds += workSets(x).length * ((x.rest ?? e?.rest ?? 90) + SET_SECONDS);
       const sets = hardSets(x);
       const primary = primaryMuscles(x.exerciseId, p.lookup);
       if (!e || !primary.length) unknown.add(e?.name ?? x.exerciseId);
@@ -168,7 +172,7 @@ export function checkPlan(p: PlanCheckInput): PlanCheck {
       week[m] += sets * perWeek;
       outside(`session:${s.id}:${m}`, sets, [-Infinity, SESSION_MOST], (wants) => `${s.name}: ${m} ${n(sets)} sets in one session, the guide wants ${wants}`);
     }
-    const min = Math.round(seconds / 60);
+    const min = sessionMinutes(s, p.lookup);
     minutes.push(`${s.name} ${min}`);
     if (p.minutes !== null) outside(`minutes:${s.id}`, min, [-Infinity, p.minutes], (wants) => `${s.name}: ${min} minutes, the lifter wants ${wants}`);
   }
