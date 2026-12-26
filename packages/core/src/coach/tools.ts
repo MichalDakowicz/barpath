@@ -153,7 +153,7 @@ const READY: Record<string, string> = {
   get_prs:
     "Records per lift: best e1RM (an estimate) with the set and date behind it, the best sets really done, rep maxes (1 to 12 reps) and the latest PR. Optionally one exercise, then also with its next session in the plan.",
   weekly_volume:
-    "Hard sets per muscle in the last N days (default 7), the range a week that works, whether they are in it, and what the plan gives a week. A group covers everything in \"covers\": rows and pull-ups train the whole back. Warm-ups, cool-downs and skipped sets do not count.",
+    "Hard sets per muscle in the last N days (default 7), the range a week that works, whether they are in it, and what the plan gives a week, with its first day when it was not trained for all of those days: then the sets are not short of the plan. A group covers everything in \"covers\": rows and pull-ups train the whole back. Warm-ups, cool-downs and skipped sets do not count.",
   calc_load: "Weight for a number of reps at a reps-in-reserve, from an e1RM, on the lifter's plates when bar_kg is given. Only when the plan has no weight for the lift, or the lifter names other reps.",
 };
 const LIFT_ID = { exercise_id: str("squat, bench, deadlift, ohp, row, pullup, or an id from search_exercises") };

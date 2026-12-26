@@ -59,7 +59,10 @@ export function readyTools(from: Sources) {
       case "weekly_volume": {
         const [ctx, week, p, marks] = await Promise.all([from.calcContext(), from.planned(), from.profile(), from.landmarks()]);
         const { days } = runCalcTool(name, args, ctx) as { days: number };
-        return weekFacts({ sets: ctx.sets, days, experience: p.experience, landmarks: marks, now: ctx.now, lookup: ctx.lookup }, week && weekPlanned(week.coming, week.plan.trainingDays, week.lookup));
+        return weekFacts(
+          { sets: ctx.sets, days, experience: p.experience, landmarks: marks, now: ctx.now, lookup: ctx.lookup },
+          week && { sets: weekPlanned(week.coming, week.plan.trainingDays, week.lookup), trained: week.done.map((w) => w.startedAt.slice(0, 10)), next: week.coming[0]?.day ?? null, today: from.today() },
+        );
       }
     }
   };
