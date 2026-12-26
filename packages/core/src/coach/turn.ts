@@ -2,7 +2,7 @@ import { streamBubbles } from "./bubbles";
 import type { ChatMessage } from "./client";
 
 /** A chat message on screen. `unsent` is a lifter message the server never took, kept so it can be retried. */
-export type ChatItem = ChatMessage & { unsent?: { replyTo?: string; partial?: string } };
+export type ChatItem = ChatMessage & { unsent?: { replyTo?: string; partial?: string; provider?: string } };
 
 /** The reply being streamed: all text so far, how many bubbles are on screen, and whether the server took the message. */
 export interface Live {
@@ -16,6 +16,7 @@ export interface Live {
 export interface Pending {
   text: string;
   replyTo?: string;
+  provider?: string;
   from: number;
 }
 

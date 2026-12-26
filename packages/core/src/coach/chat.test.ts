@@ -4,7 +4,7 @@ import type { ChatMessage, CoachChange, CoachEvent } from "./client";
 
 interface Call {
   message: string;
-  opts: { signal?: AbortSignal; replyTo?: string; partial?: string; onAccepted?: () => void };
+  opts: { provider?: string; signal?: AbortSignal; replyTo?: string; partial?: string; onAccepted?: () => void };
   emit: (e: CoachEvent) => void;
   end: () => void;
 }
@@ -211,5 +211,45 @@ describe("opening the chat", () => {
     expect(chatView(chat.getState()).bubbles).toEqual(["Still here."]);
     chat.dispose();
     expect(calls[0]!.opts.signal?.aborted).toBe(true);
+  });
+});
+
+describe("who answers", () => {
+  const picker = () => {
+    const pick = { now: "gemini" };
+    return { pick, providers: { current: () => pick.now, keep: (id: string | undefined) => id, others: () => ["Claude"] } };
+  };
+  const chatWith = (c: ChatClient, providers: ReturnType<typeof picker>["providers"]) => createCoachChat({ client: c, loadErrorText: "x", providers });
+
+  it("sends a queued message to the provider picked when it was pressed, not the one picked while it waited", async () => {
+    const { client, calls } = fake();
+    const { pick, providers } = picker();
+    const chat = chatWith(client, providers);
+    chat.send("first");
+    await flush();
+    pick.now = "anthropic";
+    chat.send("second");
+    pick.now = "groq";
+    calls[0]!.opts.onAccepted?.();
+    text(calls[0]!, "Done. ");
+    calls[0]!.end();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(calls.map((c) => c.opts.provider)).toEqual(["gemini", "anthropic"]);
+  });
+
+  it("retries with the same provider and says who else could answer", async () => {
+    const { client, calls } = fake();
+    const { pick, providers } = picker();
+    const chat = chatWith(client, providers);
+    chat.send("hi");
+    await flush();
+    calls[0]!.emit({ type: "error", status: 402, detail: "monthly_limit" });
+    calls[0]!.end();
+    await flush();
+    expect(chat.getState().error).toContain("Claude can answer too");
+    pick.now = "anthropic";
+    chat.retry(chat.getState().items.at(-1)!.id);
+    await flush();
+    expect(calls[1]!.opts.provider).toBe("gemini");
   });
 });
