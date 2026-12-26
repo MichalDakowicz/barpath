@@ -87,7 +87,7 @@ describe("coachSystemPrompt", () => {
   });
   it("teaches bubbles, interruptions and replies", () => {
     const p = coachSystemPrompt("buddy", day);
-    expect(COACH_PROMPT_VERSION).toBe(11);
+    expect(COACH_PROMPT_VERSION).toBe(12);
     expect(p).toContain("only ||| between bubbles");
     expect(p).toContain("[interrupted by the lifter]");
     expect(p).toContain("(replying to your earlier message");
