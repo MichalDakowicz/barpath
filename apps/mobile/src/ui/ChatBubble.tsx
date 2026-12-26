@@ -36,7 +36,8 @@ export const ChatBubble = memo(function ChatBubble({ item, quote, lead, enter, o
           {snippet(quote)}
         </Text>
       )}
-      <Body style={mine && [s.mineText, { color: colors.bg }]}>{item.content}</Body>
+      {/* Android can draw a text a hair wider than it measured it, which hides the last word of a bubble that fits it exactly. The hair space is that room. */}
+      <Body style={mine && [s.mineText, { color: colors.bg }]}>{mine ? `${item.content}\u200A` : item.content}</Body>
     </Pressable>
   );
   if (!mine) {
