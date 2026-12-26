@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { askText, BREAK, runCoach, type CoachEvent } from "./coachLoop.ts";
+import { askText, BREAK, liveText, runCoach, type CoachEvent } from "./coachLoop.ts";
 
 const sse = (...chunks: unknown[]) =>
   new Response([...chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`), "data: [DONE]\n\n"].join(""), { status: 200 });
@@ -97,12 +97,15 @@ test("a tool that returns a question ends the turn with it, so the lifter can ta
   assert.deepEqual(events.at(-1), { type: "done", text: "How many days?", ask });
 });
 
-// Bugs: the question shows twice when its wording differs a little; or a different question, or text that is no question, is lost with it.
-test("only the question that is asked again is dropped from the text before it", () => {
+// Bugs: the question shows twice, in the same words or in others ("Which of these fits?"); or an earlier, different question, or text that is no question, is lost with it.
+test("a question that closes the text goes, an earlier one only when it is asked again", () => {
   const doctor = "Have you seen a doctor about the chest tightness yet?";
   assert.equal(askText(["That comes first.\n|||\nThen I'll set up the plan.\nHave you seen a doctor about it yet?"], doctor), ["That comes first.", "Then I'll set up the plan.", doctor].join(BREAK));
   assert.equal(askText([doctor], doctor), doctor);
-  for (const other of ["How many minutes do you have a day?", "You can train three days a week. Good.", "Which days?"]) {
+  const chest = "Which best describes how your chest feels right now?";
+  assert.equal(askText(["Usually normal soreness.\n|||\nI need to rule out more. Any tightness? Which of these fits?"], chest), ["Usually normal soreness.", "I need to rule out more.", chest].join(BREAK));
+  assert.equal(askText(["Any pain?\n|||\nWhich of these fits?"], chest), chest);
+  for (const other of ["How many minutes do you have a day? I need that too.", "You can train three days a week. Good."]) {
     assert.equal(askText([other], "How many days a week can you train?"), `${other}${BREAK}How many days a week can you train?`);
   }
 });
@@ -118,4 +121,27 @@ test("text before a tool call becomes its own bubble and is kept in the saved te
   const streamed = events.flatMap((e) => (e.type === "text" ? [e.delta] : [])).join("");
   assert.equal(streamed, "Let me look.\n|||\nAbout 117 kg.");
   assert.equal((events.at(-1) as { text: string }).text, "Let me look.\n|||\nAbout 117 kg.");
+});
+
+// Bugs: the closing question is on screen and then gone when it comes as tiles; or a held sentence never arrives.
+test("text is shown a sentence at a time, a question only once more follows", () => {
+  const text = "Squat 102.5 kg.\nToo light? Then add 2.5 kg.\n|||\nAny pain? Or a click?";
+  for (const size of [1, 3, 7, text.length]) {
+    const live = liveText();
+    let seen = "";
+    for (let i = 0; i < text.length; i += size) seen += live.add(text.slice(i, i + size));
+    assert.equal(seen, "Squat 102.5 kg.\nToo light? Then add 2.5 kg.\n");
+    assert.equal(seen + live.rest(), text);
+  }
+});
+
+// Bug: ask_user is refused, the model goes on in text, and the question it wrote is never shown.
+test("a question that was held back is shown when ask_user was refused", async () => {
+  const replies = [
+    sse({ choices: [{ delta: { content: "Sure. Which days?" } }] }, { choices: [{ delta: { tool_calls: [{ index: 0, id: "q", function: { name: "ask_user", arguments: "{}" } }] }, finish_reason: "tool_calls" }] }),
+    text("Tell me."),
+  ];
+  const fetchImpl = (async () => replies.shift()!) as typeof fetch;
+  const events = await collect(runCoach(provider, { ...base, tools: [{ name: "ask_user", description: "d", parameters: {} }], runTool: async () => { throw new Error("options"); } }, fetchImpl));
+  assert.equal(events.flatMap((e) => (e.type === "text" ? [e.delta] : [])).join(""), `Sure. Which days?${BREAK}Tell me.`);
 });
