@@ -76,10 +76,10 @@ describe("coachSystemPrompt", () => {
   });
   // Bug: the chat is cleared and the coach plans on, although a stop sign nobody cleared is in the notes; or it never lets go of one.
   it("carries the stop signs since the last clearance, whichever provider answers", () => {
-    const notes = ["Stop sign (2026-12-25): tight chest on stairs", "Likes to stop at eight", "Cleared (2026-11-02): knee is fine", "Stop sign (2026-11-01): knee locks"];
+    const notes = ["Stop sign (2026-12-25): tight chest on stairs", "Likes to stop at eight", "Cleared (2026-11-02): knee is fine", "Stop sign (2026-11-01): knee locks"].map((note) => ({ note }));
     expect(openStopSigns(notes)).toEqual([notes[0]]);
-    expect(openStopSigns(["Cleared (2026-12-26): doctor said yes", ...notes])).toEqual([]);
-    expect(coachSystemPrompt("buddy", day, openStopSigns(notes))).toContain("tight chest on stairs");
+    expect(openStopSigns([{ note: "Cleared (2026-12-26): doctor said yes" }, ...notes])).toEqual([]);
+    expect(coachSystemPrompt("buddy", day, openStopSigns(notes).map((n) => n.note))).toContain("tight chest on stairs");
   });
   it("teaches bubbles, interruptions and replies", () => {
     const p = coachSystemPrompt("buddy", day);

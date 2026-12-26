@@ -1,5 +1,6 @@
 import { parseBlocks } from "./blocks";
 import { dedupeCheckins, parseCheckin, type Checkin } from "./checkin";
+import type { CoachNote } from "./coach/coachNotes";
 import { exerciseById } from "./exercises";
 import type { SessionFeedback } from "./feedback";
 import type { Gym } from "./gym";
@@ -13,7 +14,7 @@ import { EXPERIENCE_OPTIONS, SEX_OPTIONS, SESSION_MINUTES, type Profile } from "
 import type { StoredSet } from "./sync";
 
 // Full export and import. Everything the user owns, as JSON; never LLM keys (those can't be
-// read back by design). Version 1 files (sets only) and files from before feedback, health metrics or check-ins still import.
+// read back by design). Version 1 files (sets only) and files from before feedback, health metrics, check-ins or coach notes still import.
 
 export const BACKUP_VERSION = 2;
 
@@ -34,6 +35,8 @@ export interface Backup {
   metrics: MetricSample[];
   /** Morning check-ins; files from before them lack this. */
   checkins: Checkin[];
+  /** What the coach remembers; files from before it lack this. */
+  coachNotes: CoachNote[];
 }
 
 export type BackupParts = Omit<Backup, "version" | "exportedAt">;
@@ -80,6 +83,20 @@ function validMetric(m: Record<string, unknown>): boolean {
     typeof m.source === "string" &&
     !!m.source &&
     typeof m.device === "string"
+  );
+}
+
+/** A coach note the server will take: one bad row would fail them all. The time decides which stop signs are cleared. */
+function validCoachNote(n: Record<string, unknown>): boolean {
+  return (
+    typeof n.id === "string" &&
+    /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(n.id) &&
+    typeof n.note === "string" &&
+    !!n.note &&
+    [...n.note].length <= 500 &&
+    typeof n.created_at === "string" &&
+    /^\d{4}-\d{2}-\d{2}T/.test(n.created_at) &&
+    !Number.isNaN(Date.parse(n.created_at))
   );
 }
 
@@ -140,6 +157,7 @@ export function parseBackup(text: string): ParsedBackup {
     landmarks: arr(data.landmarks).filter((l) => (MUSCLES as readonly unknown[]).includes(l.muscle) && landmarkValue(l.mev) && landmarkValue(l.mrv) && !(typeof l.mev === "number" && typeof l.mrv === "number" && l.mev > l.mrv)) as unknown as LandmarkOverride[],
     metrics: arr(data.metrics).filter(validMetric).map((m) => ({ day: m.day, kind: m.kind, value: m.value, source: m.source, device: m.device })) as unknown as MetricSample[],
     checkins: dedupeCheckins(arr(data.checkins).flatMap((c) => parseCheckin(c) ?? [])),
+    coachNotes: arr(data.coachNotes).filter(validCoachNote).map((n) => ({ id: n.id, note: n.note, created_at: n.created_at })) as CoachNote[],
   };
   return { ok: true, parts, skipped: rawSets.length - sets.length };
 }

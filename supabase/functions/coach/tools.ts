@@ -40,7 +40,7 @@ const readNotes = async (db: SupabaseClient) =>
   must(await db.from("coach_note").select("note, created_at").order("created_at", { ascending: false }).limit(MAX_HEALTH_NOTES)) as { note: string; created_at: string }[];
 
 /** The lifter's stop signs that no doctor has cleared yet. */
-export const stopSigns = async (db: SupabaseClient): Promise<string[]> => openStopSigns((await readNotes(db)).map((n) => n.note));
+export const stopSigns = async (db: SupabaseClient): Promise<string[]> => openStopSigns(await readNotes(db)).map((n: { note: string }) => n.note);
 
 const setText = (s: LoggedSet) => `${s.weight} kg x ${s.reps}${s.rpe === undefined ? "" : ` at RPE ${s.rpe}`} on ${day(s.at)}`;
 

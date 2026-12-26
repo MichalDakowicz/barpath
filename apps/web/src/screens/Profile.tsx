@@ -1,7 +1,9 @@
 import type { Session } from "@supabase/supabase-js";
 import { EFFORT_OPTIONS, GOAL_OPTIONS, TONE_OPTIONS, type Option, type Profile as ProfileData } from "@barpath/core";
+import { useState } from "react";
 import { useSyncStatus } from "../lib/store";
 import { supabase } from "../lib/supabase";
+import { CoachNotes } from "../ui/CoachNotes";
 import { DataSection } from "../ui/DataSection";
 import { DeleteAccount } from "../ui/DeleteAccount";
 import { ExercisePrefs } from "../ui/ExercisePrefs";
@@ -48,6 +50,8 @@ export function Profile(props: {
   const { session, profile, error, onUpdate, theme, onTheme, onSignIn } = props;
   const sync = useSyncStatus();
   const email = session?.user.email;
+  // An import can bring coach notes, and with them an open stop sign: the list starts over.
+  const [imports, setImports] = useState(0);
 
   return (
     <>
@@ -143,6 +147,7 @@ export function Profile(props: {
         <div className="panel">
           <Segmented label="Tone" value={profile.tone} options={TONE_OPTIONS} onChange={(tone) => onUpdate({ tone })} />
           {session && <LlmKeys />}
+          {session && <CoachNotes key={imports} />}
         </div>
       </section>
 
@@ -172,7 +177,7 @@ export function Profile(props: {
         </div>
       </section>
 
-      <DataSection profile={profile} signedIn={!!session} onUpdate={onUpdate} />
+      <DataSection profile={profile} signedIn={!!session} onUpdate={onUpdate} onImported={() => setImports((n) => n + 1)} />
     </>
   );
 }

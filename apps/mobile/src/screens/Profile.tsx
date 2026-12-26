@@ -7,6 +7,7 @@ import { fonts } from "../theme/fonts";
 import { useTheme } from "../theme/useTheme";
 import { Eyebrow, Section } from "../ui/Bits";
 import { Button } from "../ui/Button";
+import { CoachNotes } from "../ui/CoachNotes";
 import { ExercisePrefs } from "../ui/ExercisePrefs";
 import { HealthSection } from "../ui/HealthSection";
 import { LlmKeys } from "../ui/LlmKeys";
@@ -102,6 +103,7 @@ export function Profile(props: {
       <Section title="Coach" hint="how it talks, not what it decides">
         <Segmented label="Tone" value={profile.tone} options={TONE_OPTIONS} onChange={(tone) => onUpdate({ tone })} />
         <LlmKeys />
+        <CoachNotes />
       </Section>
 
       <HealthSection />
