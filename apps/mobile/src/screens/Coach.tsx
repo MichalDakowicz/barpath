@@ -31,6 +31,7 @@ export function Coach({ userId }: { userId: string }) {
 
   useAnnounce(chat.said);
   useAnnounce(chat.error);
+  useAnnounce(chat.notice);
   useAnnounce(replying ? `Replying to: ${snippet(replying.content)}` : null);
 
   const send = useCallback(

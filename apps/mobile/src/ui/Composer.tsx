@@ -24,22 +24,26 @@ interface Props {
 export function Composer({ input, draft, onDraft, onSend, blocked, replying, onCancelReply, who, onWho }: Props) {
   const { colors } = useTheme();
   const off = !draft.trim() || blocked;
+  const choice = who.options.length > 1;
+  const field = (
+    <TextInput
+      ref={input}
+      value={draft}
+      onChangeText={onDraft}
+      multiline
+      maxLength={2000}
+      placeholder="Message your coach"
+      placeholderTextColor={colors.muted}
+      accessibilityLabel="Message your coach"
+      style={[s.input, !choice && s.beside, { color: colors.fg }]}
+    />
+  );
   return (
     <View style={[s.frame, { borderColor: colors.edge, backgroundColor: colors.surface }]}>
       {replying && <ReplyChip text={snippet(replying.content)} onClose={onCancelReply} />}
-      <TextInput
-        ref={input}
-        value={draft}
-        onChangeText={onDraft}
-        multiline
-        maxLength={2000}
-        placeholder="Message your coach"
-        placeholderTextColor={colors.muted}
-        accessibilityLabel="Message your coach"
-        style={[s.input, { color: colors.fg }]}
-      />
-      <View style={s.bar}>
-        {who.options.length > 1 && <Pills label="Who answers" options={who.options} value={who.active ?? ""} onChange={onWho} bare />}
+      {choice && field}
+      <View style={[s.bar, choice && s.under]}>
+        {choice ? <Pills label="Who answers" options={who.options} value={who.active ?? ""} onChange={onWho} bare /> : field}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Send"
@@ -60,7 +64,10 @@ export function Composer({ input, draft, onDraft, onSend, blocked, replying, onC
 const s = StyleSheet.create({
   frame: { padding: 8, borderWidth: 2, borderRadius: 24 },
   input: { maxHeight: 168, paddingHorizontal: 8, paddingVertical: 6, fontFamily: fonts.body, fontSize: 16, lineHeight: 24, textAlignVertical: "top" },
-  bar: { flexDirection: "row", alignItems: "flex-end", gap: 8, marginTop: 4 },
+  // Nobody to choose between: the button stands beside the field.
+  beside: { flex: 1, minHeight: 44, paddingVertical: 10 },
+  bar: { flexDirection: "row", alignItems: "flex-end", gap: 8 },
+  under: { marginTop: 4 },
   send: { width: 44, height: 44, marginLeft: "auto", borderWidth: 2, borderRadius: 22, alignItems: "center", justifyContent: "center" },
   ready: { borderColor: ink.outline, backgroundColor: brights.orange },
   pressed: { transform: [{ scale: 0.95 }] },

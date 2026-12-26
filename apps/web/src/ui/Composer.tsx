@@ -17,16 +17,17 @@ interface Props {
 
 /** Where the lifter writes: the field, who answers and the send button in one frame. */
 export function Composer({ input, draft, onDraft, onSend, blocked, replying, onCancelReply, who, onWho }: Props) {
+  const choice = who.options.length > 1;
   useLayoutEffect(() => {
     const el = input.current;
     if (!el) return;
     el.style.height = "auto";
     el.style.height = `${el.scrollHeight}px`;
-  }, [draft, input]);
+  }, [draft, input, choice]);
 
   return (
     <form
-      className="composer"
+      className={choice ? "composer" : "composer short"}
       onSubmit={(e) => {
         e.preventDefault();
         onSend();
@@ -56,7 +57,7 @@ export function Composer({ input, draft, onDraft, onSend, blocked, replying, onC
         }}
       />
       <div className="composer-bar">
-        {who.options.length > 1 && <Pills label="Who answers" options={who.options} value={who.active ?? ""} onChange={onWho} />}
+        {choice && <Pills label="Who answers" options={who.options} value={who.active ?? ""} onChange={onWho} />}
         <button className="send" type="submit" aria-label="Send" disabled={!draft.trim() || blocked}>
           <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true">
             <path d="M8 14V3M3 8l5-5 5 5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />

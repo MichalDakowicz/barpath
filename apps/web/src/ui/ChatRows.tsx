@@ -56,6 +56,19 @@ export function ChatRows({ rows, onPick, onReply, onRetry, onRecover, onDecided 
         );
       case "earlier":
         return <Earlier key={r.key} changes={r.changes} onDecided={onDecided} />;
+      case "note":
+        return (
+          <CoachRow key={r.key} lead={false}>
+            <div className="chat-note" role="status">
+              <p>{r.text}</p>
+              {r.retry && (
+                <button className="text-btn" type="button" onClick={onRecover}>
+                  Retry
+                </button>
+              )}
+            </div>
+          </CoachRow>
+        );
       case "error":
         return (
           <CoachRow key={r.key} lead={false}>

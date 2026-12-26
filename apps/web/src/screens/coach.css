@@ -333,6 +333,23 @@ body:has(.coach) .topbar {
   color: var(--muted);
 }
 
+.chat-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 8px;
+  padding: 0 6px 0 14px;
+  border-radius: 14px;
+  background: var(--tint);
+}
+
+.chat-note p {
+  margin: 0;
+  padding: 10px 0;
+  font-weight: 600;
+}
+
 .chat-error {
   display: flex;
   flex-wrap: wrap;
@@ -443,9 +460,30 @@ body:has(.coach) .topbar {
   outline-offset: 1px;
 }
 
+/* Nobody to choose between: the button stands beside the field. */
+.composer.short {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+
+.composer.short .reply-chip {
+  flex: 0 0 100%;
+}
+
+.composer.short textarea {
+  flex: 1;
+  margin-block: 4px;
+}
+
+.composer.short .composer-bar {
+  margin: 0;
+}
+
 .composer textarea {
   display: block;
   width: 100%;
+  min-width: 0;
   max-height: 168px;
   padding: 6px 8px;
   overflow-y: auto;

@@ -65,12 +65,25 @@ export function ChatRows({ rows, onPick, onReply, onRetry, onRecover, onDecided,
         );
       case "earlier":
         return <Earlier key={r.key} changes={r.changes} onDecided={onDecided} />;
+      case "note":
+        return (
+          <CoachRow key={r.key} lead={false}>
+            <View style={[s.note, { backgroundColor: colors.tint }]}>
+              <Body style={s.noteText}>{r.text}</Body>
+              {r.retry && <TextButton label="Retry" onPress={onRecover} />}
+            </View>
+          </CoachRow>
+        );
       case "error":
         return (
           <CoachRow key={r.key} lead={false}>
             <View style={s.error}>
               <Body style={s.errorText}>{r.text}</Body>
-              {r.retry && <Button label="Retry" onPress={onRecover} />}
+              {r.retry && (
+                <View style={s.retry}>
+                  <Button label="Retry" onPress={onRecover} />
+                </View>
+              )}
             </View>
           </CoachRow>
         );
@@ -100,7 +113,10 @@ function Earlier({ changes, onDecided }: { changes: Extract<ChatRow, { kind: "ea
 const s = StyleSheet.create({
   day: { alignSelf: "center", marginTop: 14, marginBottom: 2, fontFamily: fonts.mono, fontSize: 12, lineHeight: 17 },
   question: { fontFamily: fonts.bodyBold, fontSize: 18, lineHeight: 25 },
+  note: { flexDirection: "row", alignItems: "center", paddingLeft: 14, paddingRight: 4, borderRadius: 14 },
+  noteText: { flex: 1, paddingVertical: 10, fontFamily: fonts.bodySemi },
   error: { gap: 12, padding: 14, borderWidth: 2, borderColor: ink.outline, borderRadius: 14, backgroundColor: brights.yellow },
+  retry: { alignSelf: "flex-start" },
   errorText: { fontFamily: fonts.bodySemi, color: ink.onBright },
   earlier: { gap: 8 },
   earlierButton: { alignSelf: "center" },
