@@ -11,6 +11,8 @@ export interface ChatClient {
 
 /** Everything a screen shows. Each change makes a new object. */
 export interface ChatState {
+  /** The saved chat has been read, so no messages means there are none. */
+  loaded: boolean;
   items: ChatItem[];
   changes: readonly CoachChange[];
   live: Live | null;
@@ -28,10 +30,12 @@ export interface ChatState {
   said: string;
 }
 
-/** What a screen needs on top of the state: the bubbles of the reply on screen and whether the dots show. */
+/** What a screen needs on top of the state: the bubbles of the reply on screen, whether the dots show, and whether it is a new chat or not read yet. */
 export function chatView(s: ChatState) {
   const total = s.live ? bubbleCount(s.live.raw) : 0;
   const shown = s.live?.shown ?? 0;
   const drained = s.live?.ended === true && shown >= total;
-  return { busy: s.live !== null || s.waiting, bubbles: s.live ? visibleBubbles(s.live.raw, shown) : [], typing: s.live !== null && !drained && shown >= total };
+  const busy = s.live !== null || s.waiting;
+  const blank = !busy && !s.pending && s.items.length === 0;
+  return { busy, empty: blank && s.loaded, loading: blank && !s.loaded && s.error === null, bubbles: s.live ? visibleBubbles(s.live.raw, shown) : [], typing: s.live !== null && !drained && shown >= total };
 }

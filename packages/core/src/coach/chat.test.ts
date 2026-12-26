@@ -172,6 +172,19 @@ describe("failures", () => {
 });
 
 describe("opening the chat", () => {
+  // Bug: the welcome of a new chat flashes on every open, or stands above "Couldn't load your chat".
+  it("calls the chat new only once it has been read", async () => {
+    const f = fake();
+    const chat = make({ ...f.client, history: vi.fn(f.client.history).mockRejectedValueOnce(new Error("offline")) });
+    chat.resume();
+    expect(chatView(chat.getState())).toMatchObject({ empty: false, loading: true });
+    await flush();
+    expect(chatView(chat.getState())).toMatchObject({ empty: false, loading: false });
+    chat.recover();
+    await flush();
+    expect(chatView(chat.getState())).toMatchObject({ empty: true, loading: false });
+  });
+
   it("loads once, and looks again after a while when the lifter spoke last", async () => {
     const { client, rows } = fake([row("1", "user", "hi")]);
     const spy = vi.spyOn(client, "history");

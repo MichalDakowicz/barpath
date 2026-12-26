@@ -34,7 +34,7 @@ function errorText(e: Extract<CoachEvent, { type: "error" }>, others: string[], 
  * and replying to a message. It lives for the whole session, so leaving the screen loses nothing.
  */
 export function createCoachChat({ client, loadErrorText, revealMs = 700, lateReloadMs = 3000, lookMs = 4000, providers }: CoachChatOptions) {
-  let state: ChatState = { items: [], changes: [], live: null, pending: null, replying: null, tool: null, error: null, waiting: false, retry: null, fresh: [], said: "" };
+  let state: ChatState = { loaded: false, items: [], changes: [], live: null, pending: null, replying: null, tool: null, error: null, waiting: false, retry: null, fresh: [], said: "" };
   const subs = new Set<() => void>();
   let turn = 0;
   let abort: AbortController | null = null;
@@ -78,7 +78,7 @@ export function createCoachChat({ client, loadErrorText, revealMs = 700, lateRel
   async function load() {
     try {
       const [m, c] = await fetchAll();
-      set((s) => ({ items: [...m, ...s.items.filter((x) => x.unsent)], changes: c }));
+      set((s) => ({ loaded: true, items: [...m, ...s.items.filter((x) => x.unsent)], changes: c }));
     } catch {
       failLoad();
     }
@@ -90,7 +90,7 @@ export function createCoachChat({ client, loadErrorText, revealMs = 700, lateRel
       const [m, c] = await fetchAll();
       if (id !== turn) return false;
       showChanges(c);
-      set((s) => ({ items: [...m, ...s.items.filter((x) => x.unsent)], said: lastReply(m), live: null, tool: null }));
+      set((s) => ({ loaded: true, items: [...m, ...s.items.filter((x) => x.unsent)], said: lastReply(m), live: null, tool: null }));
     } catch {
       if (id !== turn) return false;
       failLoad();
@@ -334,7 +334,7 @@ export function createCoachChat({ client, loadErrorText, revealMs = 700, lateRel
     async clear() {
       try {
         await client.clear();
-        set({ items: [], replying: null, error: null, retry: null });
+        set({ loaded: true, items: [], replying: null, error: null, retry: null });
       } catch {
         set({ error: "Couldn't clear the chat.", retry: null });
       }

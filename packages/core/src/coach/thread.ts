@@ -162,8 +162,10 @@ export function chatRows(s: ThreadState, now = new Date()): ChatRow[] {
   if (s.pending) rows.push({ kind: "message", key: "pending", item: { id: "local-pending", role: "user", content: s.pending.text, at: "" }, quote: s.pending.replyTo && quoted.get(s.pending.replyTo), lead: false, enter: true, retry: false });
   if (s.error !== null) rows.push({ kind: "error", key: "error", text: s.error, retry: s.retry !== null });
   else if (!busy && !s.pending && last?.role === "assistant" && !last.options) {
-    const replies = suggestedReplies(turns.at(-1)!.changes.at(-1), now);
-    if (replies.length) rows.push({ kind: "replies", key: "replies", replies });
+    const { changes, after } = turns.at(-1)!;
+    const replies = suggestedReplies(changes.at(-1), now);
+    // Below a card the coach did not make they would seem to be about that one.
+    if (replies.length && !after.length) rows.push({ kind: "replies", key: "replies", replies });
   }
   return rows;
 }

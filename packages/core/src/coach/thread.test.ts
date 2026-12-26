@@ -96,13 +96,14 @@ describe("the rest of the thread", () => {
     expect(rows.flatMap((r) => (r.kind === "message" || r.kind === "error" ? [r.retry] : []))).toEqual([true, false, true]);
   });
 
-  // Bug: suggestions about a plan stay under a chat that has moved on.
+  // Bug: suggestions about a plan stay under a chat that has moved on, or under a weekly set change below it.
   it("suggests replies only under the turn that brought the plan", () => {
     const has = (s: ThreadState) => chatRows(s, NOW).some((r) => r.kind === "replies");
     const items = [me("u1", 9), coach("a1", 8)];
     expect(has(state(items, [plan("p", 8.5)]))).toBe(true);
     expect(has(state([...items, me("u2", 5), coach("a2", 4)], [plan("p", 8.5)]))).toBe(false);
     expect(has(state([...items, me("u2", 5)], [plan("p", 8.5)], { live }))).toBe(false);
+    expect(has(state(items, [plan("p", 8.5), plan("w", 2, { summary: "Sets a week, bench up 1 (week 2026-12-21)", planId: "p", before: [], after: [] })]))).toBe(false);
   });
 
   it("lists the proposals that wait for an answer", () => {
