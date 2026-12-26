@@ -18,16 +18,17 @@ interface DocStoreOptions<T, R> {
   pushOrder?: (a: T, b: T) => number;
   /** Whether the doc's parent is gone on this device: a doc the server refuses for a missing parent is then dropped, not retried forever. */
   orphaned?: (d: T) => boolean;
+  /** What to send instead of a doc the server refused, when that can help; null to keep the doc and try again later. */
+  repair?: (d: T, error: { code?: string; message?: string }) => T | null;
   /** Columns of a unique index besides the id (e.g. "owner,day"): pushes upsert on them, so a doc made on another device for the same key replaces it instead of failing. */
   onConflict?: string;
   /** The doc's value for that unique key; a pulled doc never sits beside an unsent local one with the same key. */
   uniqueKey?: (d: T) => string;
 }
 
-export function createDocStore<T extends { id: string }, R>({ table, columns, fromRow, toRow, pushOrder, orphaned, onConflict, uniqueKey }: DocStoreOptions<T, R>) {
+export function createDocStore<T extends { id: string }, R>({ table, columns, fromRow, toRow, pushOrder, orphaned, repair, onConflict, uniqueKey }: DocStoreOptions<T, R>) {
   let owner: string | null = null;
   let docs: T[] = [];
-  let busy = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const listeners = new Set<() => void>();
 
@@ -75,6 +76,14 @@ export function createDocStore<T extends { id: string }, R>({ table, columns, fr
           // Resume on the next pass with the resolved row; do not retry the stale snapshot.
           return true;
         }
+        const repaired = d.deleted ? null : repair?.(d.doc, error);
+        if (repaired && owner === user) {
+          // Edited while it was being sent: the next round repairs the newer doc.
+          if (loadDirtyDocs<T>(table, user).some((row) => row.data === d.data && !row.deleted)) saveDocLocal(table, user, repaired);
+          docs = loadDocs<T>(table, user);
+          emit();
+          return push();
+        }
         if (error.code !== "23503" || d.deleted || !orphaned?.(d.doc)) return false;
         deleteDocLocal(table, user, d.doc.id);
         docSent(table, d.doc.id, d.data, true);
@@ -101,10 +110,14 @@ export function createDocStore<T extends { id: string }, R>({ table, columns, fr
         pushing = null;
       }));
 
-  async function sync() {
+  // One pass at a time; a caller during one gets that pass.
+  let syncing: Promise<boolean> | null = null;
+  const sync = () => (syncing ??= pass().finally(() => (syncing = null)));
+
+  /** Push, then pull. Resolves false when the server couldn't be reached. */
+  async function pass(): Promise<boolean> {
     const user = owner;
-    if (!user || busy) return;
-    busy = true;
+    if (!user) return false;
     let ok = false;
     try {
       ok = await pushOnce();
@@ -122,11 +135,10 @@ export function createDocStore<T extends { id: string }, R>({ table, columns, fr
       }
     } catch {
       ok = false;
-    } finally {
-      busy = false;
     }
     if (!ok) schedule(RETRY_MS);
     else if (owner === user && loadDirtyDocs(table, user).length) schedule(0);
+    return ok;
   }
 
   return {
@@ -147,6 +159,11 @@ export function createDocStore<T extends { id: string }, R>({ table, columns, fr
       const ok = await pushOnce();
       // Joined a push that began before the caller's save: send what it missed.
       return ok && owner && loadDirtyDocs(table, owner).length ? pushOnce() : ok;
+    },
+    /** Pull again and wait for it, after a write that went straight to the server. A pull already under way may be too old, so it doesn't count. */
+    pull: async () => {
+      await syncing;
+      return sync();
     },
     /** Pull again now, for when the server changed docs as a side effect of another write. */
     refresh: () => schedule(0),

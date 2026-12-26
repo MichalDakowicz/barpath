@@ -1,6 +1,7 @@
-import { startWorkout, WORKOUT_COLUMNS, workoutFromRow, workoutToRow, type Plan, type PlanSession, type Workout, type WorkoutRow } from "@barpath/core";
+import { startWorkout, withoutLostPlan, WORKOUT_COLUMNS, workoutFromRow, workoutToRow, type Plan, type PlanSession, type Workout, type WorkoutRow } from "@barpath/core";
 import { randomUUID } from "expo-crypto";
 import { createDocStore } from "./docs";
+import { planExists, refreshPlans } from "./plans";
 
 // The signed-in user's workouts. At most one is in progress (no end time) at a time.
 
@@ -9,6 +10,12 @@ const store = createDocStore<Workout, WorkoutRow>({
   columns: WORKOUT_COLUMNS,
   fromRow: workoutFromRow,
   toRow: workoutToRow,
+  repair: (w, error) => {
+    const known = !!w.planId && planExists(w.planId);
+    // Still here but refused: not sent yet, or deleted on another device. Sync the plans before the next try.
+    if (known && error.code === "23503") refreshPlans();
+    return withoutLostPlan(w, error, known);
+  },
 });
 
 export const attachWorkouts = store.attach;

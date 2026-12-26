@@ -96,7 +96,7 @@ Tags: `[mobile]` `[web]` `[core]` (shared logic) `[db]` (Supabase) `[coach]` (LL
 - [x] `[coach]` MCP: bad tokens are rate limited: one shared token query at a time, and 429 after 30 a minute. Not per address, since Claude.ai and ChatGPT call for many lifters from shared ones (`docs/mcp.md`)
 - [x] `[coach]` MCP: `get_planning_guide` serves the workout-planning skill by topic, bundled from `.claude/skills/workout-planning/` by `supabase/scripts/build-core.mjs` (`docs/mcp.md`)
 - [x] `[coach]` Edge Functions: the exercise library is passed per request (`exerciseLookup`) instead of the module-wide `setLibrary`, so concurrent users' calc calls cannot mix custom exercises
-- [ ] `[web]` + `[mobile]` Undo of an applied coach change checks that the plan has not changed since (an agent or manual edit would be thrown away)
+- [x] `[web]` + `[mobile]` Undo of an applied coach change checks that the plan has not changed since (an agent or manual edit would be thrown away); accepting a proposal is guarded the same way (`core/coach/planChange.ts`)
 - [ ] `[mobile]` + `[web]` "Edit" a coach proposal in the plan builder before accepting
 - [x] `[coach]` Questions as tiles: `ask_user` tool shows 2–6 tappable answers instead of a text question (web and phone, kept in `chat_message.ask`); generated plans and changes arrive as cards, not pasted text
 - [x] `[coach]` + `[web]` Chat like a person (from Brief): replies in 1–3 bubbles split by a `|||` marker (one row each), typing dots; sending mid-reply lets the coach finish its sentence, saves what was shown and answers the new message; reply-to quotes on both sides (`chat_message.reply_to`, `interrupted`); unsent messages kept with Retry. The phone shows the bubbles only

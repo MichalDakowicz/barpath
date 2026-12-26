@@ -207,11 +207,11 @@ export function createCoachChat({ client, loadErrorText, revealMs = 700, lateRel
     },
     load,
 
-    /** Called whenever a screen opens: loads once, and looks again soon when the lifter spoke last (the reply may still be written). */
+    /** Called whenever a screen opens: loads once, after that only the changes (they are settled on other screens too), and looks again soon when the lifter spoke last (the reply may still be written). */
     resume() {
       const first = !opened;
       opened = true;
-      void (first ? load() : Promise.resolve()).then(() => {
+      void (first ? load() : client.changes().then((changes) => set({ changes }), () => {})).then(() => {
         const last = state.items.at(-1);
         if (disposed || state.live || state.pending || last?.role !== "user" || last.unsent) return;
         if (late) clearTimeout(late);
