@@ -32,6 +32,11 @@ describe("claudeUsageView", () => {
     expect(claudeUsageView(usage(400), now).spent).toBe("Less than $0.01 of $50 this month");
   });
 
+  // Bug: $0.3479 shows as $0.34, less than what was spent.
+  it("rounds to the nearest cent", () => {
+    expect(claudeUsageView(usage(347_900), now).spent).toBe("$0.35 of $50 this month");
+  });
+
   it("does not round up to the limit while the coach still answers", () => {
     expect(claudeUsageView(usage(49_999_000), now)).toMatchObject({ spent: "$49.99 of $50 this month", paused: null });
   });

@@ -14,17 +14,20 @@ export function calcE1rm(a: { weight: number; reps: number; rir?: number }): { e
   return { e1rm: Math.round(e1rm(a.weight, a.reps, rpe) * 10) / 10 };
 }
 
+/** Half of the last decimal an e1RM was given with. The tools give one decimal, so a whole number was 0.05 off at most too. */
+const roundingError = (e1rmKg: number) => 0.5 * 10 ** -Math.max(1, String(e1rmKg).split(".")[1]?.length ?? 0);
+
 /**
- * Weight for a target of reps at a reps-in-reserve, from an e1RM, rounded to the plates the
- * lifter has when a bar is given, otherwise to `step` kg (default 2.5).
+ * Weight for a target of reps at a reps-in-reserve, from an e1RM, rounded down to the plates the
+ * lifter has when a bar is given, otherwise to the nearest `step` kg (default 2.5). Rounding down
+ * allows for the e1RM being rounded itself: 85 x 5 gives 104.83, and 104.8 has to give the 85 back.
  */
 export function calcLoad(a: { e1rm: number; reps: number; rir?: number; step?: number; bar?: number; plates?: readonly PlateStock[] }) {
-  const raw = loadFor(a.e1rm, a.reps, a.rir ?? 0);
   if (a.bar !== undefined) {
-    const load = plateMath(raw, a.bar, a.plates ?? STANDARD_PLATES);
+    const load = plateMath(loadFor(a.e1rm + roundingError(a.e1rm), a.reps, a.rir), a.bar, a.plates ?? STANDARD_PLATES);
     return { weight: load.total, perSide: load.perSide };
   }
-  return { weight: clean(round(raw, a.step ?? 2.5)) };
+  return { weight: clean(round(loadFor(a.e1rm, a.reps, a.rir), a.step ?? 2.5)) };
 }
 
 /** Plates per side for a weight, rounded down to what the plates can build. */

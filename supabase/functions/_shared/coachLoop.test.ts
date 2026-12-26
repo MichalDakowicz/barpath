@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { runCoach, type CoachEvent } from "./coachLoop.ts";
+import { askText, BREAK, runCoach, type CoachEvent } from "./coachLoop.ts";
 
 const sse = (...chunks: unknown[]) =>
   new Response([...chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`), "data: [DONE]\n\n"].join(""), { status: 200 });
@@ -95,6 +95,16 @@ test("a tool that returns a question ends the turn with it, so the lifter can ta
   const events = await collect(runCoach(provider, { ...base, tools: [...base.tools, { name: "ask_user", description: "d", parameters: {} }], runTool: async () => ({ ask }) }, fetchImpl));
   assert.equal(requests, 1);
   assert.deepEqual(events.at(-1), { type: "done", text: "How many days?", ask });
+});
+
+// Bugs: the question shows twice when its wording differs a little; or a different question, or text that is no question, is lost with it.
+test("only the question that is asked again is dropped from the text before it", () => {
+  const doctor = "Have you seen a doctor about the chest tightness yet?";
+  assert.equal(askText(["That comes first.\n|||\nThen I'll set up the plan.\nHave you seen a doctor about it yet?"], doctor), ["That comes first.", "Then I'll set up the plan.", doctor].join(BREAK));
+  assert.equal(askText([doctor], doctor), doctor);
+  for (const other of ["How many minutes do you have a day?", "You can train three days a week. Good.", "Which days?"]) {
+    assert.equal(askText([other], "How many days a week can you train?"), `${other}${BREAK}How many days a week can you train?`);
+  }
 });
 
 test("text before a tool call becomes its own bubble and is kept in the saved text", async () => {

@@ -17,6 +17,7 @@ const TOOL_LABELS: Record<string, string> = {
   generate_plan: "Building a plan",
   generate_plan_draft: "Drafting your plan",
   propose_plan: "Writing up your plan",
+  keep_plan: "Writing up your plan",
   propose_plan_change: "Drafting a plan change",
   ask_user: "Preparing a question",
   save_note: "Saving a note",

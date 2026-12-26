@@ -8,7 +8,7 @@ import {
   CLAUDE_BASE_URL, CLAUDE_COACH_MODEL, CLAUDE_COACH_PROMPT, CLAUDE_COACH_TOOLS, CLAUDE_PLANNER_MODEL, CLAUDE_PLANNER_PROMPT, CLAUDE_PLANNER_TOOLS, PLANNER_FACTS, PLAN_WORK_MAX, PROPOSING_TOOLS,
   coachContext, plannerBrief,
 } from "./core.js";
-import { asText, BREAK, callTool, type CoachEvent, type CoachRun, FALLBACK } from "./coachLoop.ts";
+import { asText, askText, BREAK, callTool, type CoachEvent, type CoachRun, FALLBACK } from "./coachLoop.ts";
 import { LlmError, type ToolSpec } from "./llm.ts";
 import { appGuideSpec, appPlanningGuide, plannerGuide } from "./planningGuide.ts";
 
@@ -288,7 +288,7 @@ async function* runAgent(c: Claude, agent: Agent, first: Message[], run: Pick<Co
     // A question ends the turn: the lifter's tap is the next message.
     const ask = results.findLast((r) => r.ask)?.ask;
     if (ask) {
-      yield { type: "done", text: [...earlier, ask.question].join(BREAK), ask };
+      yield { type: "done", text: askText(earlier, ask.question), ask };
       return;
     }
   }
@@ -300,6 +300,8 @@ export interface ClaudeRun extends Pick<CoachRun, "history" | "runTool" | "signa
   tone: "buddy" | "professional";
   /** The lifter's day, YYYY-MM-DD. */
   day: string;
+  /** Stop signs from the lifter's notes that no doctor has cleared yet. */
+  stopSigns?: string[];
   /** A tool the planner started, for the chat's "working on it" line. */
   onPlannerTool?: (name: string) => void;
   clock?: Clock;
@@ -322,8 +324,9 @@ function planWork(c: Claude, run: ClaudeRun, chat: Turn, clock: Clock) {
   let blocked = "";
   let card = "";
   const start = async (args: Record<string, unknown>): Promise<unknown> => {
-    const [task, lifterWants] = [args.task, args.lifter_wants].map((v) => (typeof v === "string" ? v.trim() : ""));
-    if (!task || !lifterWants || task.length > PLAN_WORK_MAX || lifterWants.length > PLAN_WORK_MAX) throw new Error(`task and lifter_wants must be 1 to ${PLAN_WORK_MAX} characters`);
+    const texts = [args.task, args.lifter_wants, args.health].map((v) => (typeof v === "string" ? v.trim() : ""));
+    if (texts.some((t) => !t || t.length > PLAN_WORK_MAX)) throw new Error(`task, lifter_wants and health must be 1 to ${PLAN_WORK_MAX} characters`);
+    const [task, lifterWants, health] = texts;
     if (blocked) throw new Error(blocked);
     const time = Math.min(PLANNER_MS, clock.left() - COACH_MS);
     if (time < PLANNER_MIN_MS) throw new Error("there is not enough time left in this turn for the planner; tell the lifter in a sentence and offer to do it next");
@@ -349,7 +352,7 @@ function planWork(c: Claude, run: ClaudeRun, chat: Turn, clock: Clock) {
     try {
       const up = AbortSignal.any([AbortSignal.timeout(time), clock.up]);
       const facts = await Promise.all(PLANNER_FACTS.map(async (name) => [name, asText((await callTool({ tools: PLANNER_TOOLS, runTool }, name, {})).out)] as const));
-      const brief = plannerBrief({ day: run.day, task, lifterWants, chat: chat.slice(-PLANNER_CHAT), facts });
+      const brief = plannerBrief({ day: run.day, task, lifterWants, health, chat: chat.slice(-PLANNER_CHAT), facts });
       const agent = { model: CLAUDE_PLANNER_MODEL, prompt: PLANNER_PROMPT, tools: PLANNER_TOOLS, maxSteps: PLANNER_STEPS, maxTokens: PLANNER_MAX_TOKENS };
       for await (const ev of runAgent(c, agent, [{ role: "user", content: brief }], { runTool, signal: run.signal, up })) {
         if (ev.type === "tool") run.onPlannerTool?.(ev.name);
@@ -383,7 +386,7 @@ export function runClaude(c: Claude, turn: ClaudeRun): AsyncGenerator<ClaudeEven
   const history = run.history.slice(run.history.findIndex((m) => m.role === "user"));
   const clock = run.clock ?? turnClock();
   const plan = planWork(c, run, history, clock);
-  const agent = { model: CLAUDE_COACH_MODEL, prompt: CLAUDE_COACH_PROMPT, context: coachContext(run.tone, run.day), tools: COACH_TOOLS, maxSteps: COACH_STEPS, maxTokens: COACH_MAX_TOKENS };
+  const agent = { model: CLAUDE_COACH_MODEL, prompt: CLAUDE_COACH_PROMPT, context: coachContext(run.tone, run.day, run.stopSigns), tools: COACH_TOOLS, maxSteps: COACH_STEPS, maxTokens: COACH_MAX_TOKENS };
   return runAgent(c, agent, history, {
     signal: run.signal,
     up: clock.up,
