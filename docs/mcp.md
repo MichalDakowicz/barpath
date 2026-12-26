@@ -31,7 +31,7 @@ Plan writes are recorded in `plan_audit`. Audit history is excluded from backup 
 ## Rate limits
 
 - A valid token: 60 requests a minute per account, then `429` with `Retry-After`.
-- Bad tokens: `401`, and after 30 in a minute `429` with `Retry-After`. Only bad tokens get this answer. A valid token is still looked up and works during a flood, from any address.
+- Unknown tokens (the right form, but revoked or never issued): `401`, and after 30 in a minute `429` with `Retry-After`. A missing or malformed token always gets `401`: it costs no lookup and is not counted. A valid token is still looked up and works during a flood, from any address.
 - All token lookups in a function worker go through one database query at a time, up to 100 tokens each, so a flood of bad tokens cannot multiply the queries.
 - The count of bad tokens is kept in the worker's memory. It starts again when the worker is replaced. Nothing about the token or the caller is stored or logged.
 - There is no limit by address, on purpose. Claude.ai and ChatGPT send many lifters' requests from shared addresses. Address headers can also be forged by the client: the first entries of `X-Forwarded-For` always come from it.

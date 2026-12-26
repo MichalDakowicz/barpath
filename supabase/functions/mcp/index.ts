@@ -4,7 +4,7 @@ import { handleRpc, hashMcpToken, McpToolError, mintUserJwt, parseMcpToken, rpcE
 import { coachTools } from "../coach/tools.ts";
 import { planSpecs, planTools } from "./plans.ts";
 import { mcpTools } from "./specs.ts";
-import { badTokenLimit, tokenFinder } from "./tokens.ts";
+import { tokenCheck } from "./tokens.ts";
 
 const url = Deno.env.get("SUPABASE_URL")!;
 const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -21,15 +21,8 @@ const MAX_BODY_BYTES = 256 * 1024;
 const reply = (status: number, body: object | null, headers: Record<string, string> = {}) =>
   body === null ? new Response(null, { status, headers: { ...cors, ...headers } }) : Response.json(body, { status, headers: { ...cors, ...headers } });
 
-const tooMany = (seconds: number) => reply(429, rpcError(null, -32029, "Too many requests"), { "Retry-After": String(seconds) });
-
-const findToken = tokenFinder(async (hashes) => {
-  // The timeout keeps one stuck query from holding up everyone behind it.
-  const found = await admin.from("mcp_token").select("id, user_id, last_used_at, token_hash").in("token_hash", hashes).abortSignal(AbortSignal.timeout(5_000));
-  if (found.error) throw found.error;
-  return found.data;
-});
-const badToken = badTokenLimit();
+const tooMany = (seconds: number, message: string) => reply(429, rpcError(null, -32029, message), { "Retry-After": String(seconds) });
+const checkToken = tokenCheck(admin);
 
 class BodyTooLarge extends Error {}
 
@@ -61,16 +54,14 @@ async function handle(req: Request): Promise<Response> {
   const token = parseMcpToken(new URL(req.url), req.headers.get("Authorization"));
   if (!token) return unauthorized();
 
-  const found = await findToken(await hashMcpToken(token));
-  if (!found) {
-    const wait = badToken();
-    return wait ? tooMany(wait) : unauthorized();
-  }
-  const { id, user_id: userId, last_used_at: lastUsed } = found;
+  const found = await checkToken(await hashMcpToken(token));
+  if (found.status === 401) return unauthorized();
+  if (found.status === 429) return tooMany(found.retryAfter, "This Barpath connector token is not valid. Too many invalid tokens, wait before trying again");
+  const { id, user_id: userId, last_used_at: lastUsed } = found.row;
 
   const limit = await admin.rpc("take_rate_token", { p_user: userId, p_bucket: "mcp", p_limit: 60, p_window_seconds: 60 });
   if (limit.error) throw limit.error;
-  if (!limit.data) return tooMany(60 - Math.floor(Date.now() / 1000) % 60);
+  if (!limit.data) return tooMany(60 - Math.floor(Date.now() / 1000) % 60, "Too many requests");
 
   let body: unknown;
   try {
