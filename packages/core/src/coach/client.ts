@@ -1,5 +1,5 @@
 import { CLAUDE_PROVIDER } from "../claude";
-import { modelNotServed } from "../llm";
+import { modelNotServed, outOfMoney, outOfMoneyMessage } from "../llm";
 import { localDay } from "../prEntry";
 import { alreadyWritten, writePlanChange } from "./planChange";
 
@@ -90,6 +90,7 @@ const quotaUsedUp = (e: { status: number; detail?: string }) =>
 /** The message for an error event: the function's own code when it sent one, else what the provider's status says. `provider` is who was asked. */
 export function coachEventMessage(e: Extract<CoachEvent, { type: "error" }>, provider?: string): string {
   if (e.detail && FUNCTION_CODES.includes(e.detail)) return coachErrorMessage(e.detail);
+  if (outOfMoney(e.status, e.detail)) return outOfMoneyMessage(provider);
   // Claude's models are fixed, so there is no other to choose.
   if (provider !== CLAUDE_PROVIDER) {
     if (modelNotServed(e.status, e.detail)) return "The AI provider doesn't offer the model you saved. Choose another with Change model on Profile → Coach.";
@@ -160,9 +161,11 @@ export function createCoachClient(backend: CoachBackend | null) {
       onEvent: (e: CoachEvent) => void,
       opts: { provider?: string; signal?: AbortSignal; replyTo?: string; partial?: string; onAccepted?: () => void } = {},
     ): Promise<void> {
-      if (!db) return onEvent({ type: "error", status: 401 });
+      // The code tells it apart from a provider that refuses the key.
+      const signedOut = { type: "error", status: 401, detail: "not_signed_in" } as const;
+      if (!db) return onEvent(signedOut);
       const token = await db.accessToken();
-      if (!token) return onEvent({ type: "error", status: 401 });
+      if (!token) return onEvent(signedOut);
       let res: Response;
       try {
         res = await db.fetch(`${db.url}/functions/v1/coach`, {
@@ -181,6 +184,8 @@ export function createCoachClient(backend: CoachBackend | null) {
         } catch {
           // keep the status
         }
+        // Before the reply starts, a 401 is about the session, also from the gateway, which sends no code.
+        if (res.status === 401) return onEvent(signedOut);
         return onEvent({ type: "error", status: res.status, detail: code });
       }
       opts.onAccepted?.();

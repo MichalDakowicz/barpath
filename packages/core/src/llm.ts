@@ -10,6 +10,8 @@ export interface LlmProvider {
   /** A starting point; any model the provider offers works. */
   model: string;
   keyUrl: string | null;
+  /** Where credit and spend limits are, as the lifter types it. */
+  billing?: string;
   steps: string[];
   /** Shown next to the provider when its terms touch the user's data. */
   warning?: string;
@@ -25,6 +27,7 @@ export const LLM_PROVIDERS: LlmProvider[] = [
     baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
     model: "gemini-helium",
     keyUrl: "https://aistudio.google.com/apikey",
+    billing: "aistudio.google.com/billing",
     steps: ["Open Google AI Studio and sign in with a Google account.", "Choose Create API key (a new project is fine) and copy it.", "Paste it below and save, then press Test."],
     warning: GEMINI_FREE_TIER_WARNING,
   },
@@ -35,6 +38,7 @@ export const LLM_PROVIDERS: LlmProvider[] = [
     baseUrl: CLAUDE_BASE_URL,
     model: CLAUDE_COACH_MODEL,
     keyUrl: "https://platform.claude.com/keys/api-keys",
+    billing: "platform.claude.com/spending/billing",
     steps: [
       "Sign in to the Claude Console and choose Create key. For its scope pick a workspace, not Organization, then copy the key.",
       "The coach uses API credit, bought in the Console. A Claude Pro subscription does not pay for it; Max includes a monthly API credit once you link it to the Console.",
@@ -48,6 +52,7 @@ export const LLM_PROVIDERS: LlmProvider[] = [
     baseUrl: "https://openrouter.ai/api/v1",
     model: "google/gemini-helium",
     keyUrl: "https://openrouter.ai/keys",
+    billing: "openrouter.ai/settings/credits",
     steps: ["Open OpenRouter and sign in.", "Create a key under Keys and copy it.", "Paste it below and save, then press Test."],
   },
   {
@@ -56,6 +61,7 @@ export const LLM_PROVIDERS: LlmProvider[] = [
     baseUrl: "https://api.groq.com/openai/v1",
     model: "openai/gpt-oss-120b",
     keyUrl: "https://console.groq.com/keys",
+    billing: "console.groq.com/settings/billing",
     steps: ["Open the Groq console and sign in.", "Create an API key and copy it.", "Paste it below and save, then press Test."],
   },
   {
@@ -134,8 +140,19 @@ export const modelNotServed = (status: number, detail: string | undefined) =>
   [400, 404, 410].includes(status) &&
   /\bmodel[\s\S]*(not found|does(n't| not) exist|no longer|(been|is) (decommissioned|deprecated|retired))|not a valid model|invalid model|no endpoints found (for|that support)/i.test(detail ?? "");
 
-export function llmTestMessage(r: LlmTestResult): string {
+/** True when the provider refuses over money: no credit left, or a spend limit reached there. Claude says so with a 400 or 429 too, OpenRouter's key limit with a 403. */
+export const outOfMoney = (status: number, detail: string | undefined) =>
+  status === 402 ||
+  ([400, 403, 429].includes(status) && /reached your [\w ]*API usage limits|credit balance|key limit exceeded|insufficient (credit|balance|funds)|spend(ing)? (limit|cap)/i.test(detail ?? ""));
+
+export function outOfMoneyMessage(provider: string | undefined): string {
+  const page = provider && llmProvider(provider)?.billing;
+  return `The AI provider says your credit there has run out or your spend limit is reached. Check it ${page ? `at ${page}` : "on the provider's billing page"}.`;
+}
+
+export function llmTestMessage(r: LlmTestResult, provider?: string): string {
   if (r.ok) return "Works. The model answered.";
+  if (outOfMoney(r.status, r.detail)) return outOfMoneyMessage(provider);
   if (modelNotServed(r.status, r.detail)) return `The provider doesn't offer this model. Choose another with Change model. It says: ${r.detail}`;
   if (r.status === 401 || r.status === 403) return "The provider refused this key. Check that you copied all of it.";
   if (r.status === 404) return r.detail ? `The provider says: ${r.detail}` : "The provider doesn't know that model or address.";

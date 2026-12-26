@@ -217,7 +217,7 @@ describe("opening the chat", () => {
 describe("who answers", () => {
   const picker = () => {
     const pick = { now: "gemini" };
-    return { pick, providers: { current: () => pick.now, keep: (id: string | undefined) => id, others: () => ["Claude"] } };
+    return { pick, providers: { current: () => pick.now, keep: (id: string | undefined) => id, others: () => ["Claude"], refresh: async () => {} } };
   };
   const chatWith = (c: ChatClient, providers: ReturnType<typeof picker>["providers"]) => createCoachChat({ client: c, loadErrorText: "x", providers });
 
@@ -254,6 +254,26 @@ describe("who answers", () => {
     expect(await fail(0, "one")).toMatch(/quota is used up.*Change model.*can answer too/);
     pick.now = "anthropic";
     expect(await fail(1, "two")).not.toMatch(/Change model/);
+  });
+
+  // Bug: "Connect your own AI key first" to a lifter who has another one, and Retry asks for the gone key again.
+  it("says that the asked provider's key is gone, and Retry goes to the one that is left", async () => {
+    const { client, calls } = fake();
+    const { pick, providers } = picker();
+    const refresh = vi.fn(async () => void (pick.now = "gemini"));
+    pick.now = "anthropic";
+    const chat = chatWith(client, { ...providers, refresh });
+    chat.send("hi");
+    await flush();
+    calls[0]!.emit({ type: "error", status: 409, detail: "no_key" });
+    calls[0]!.end();
+    expect(chat.getState().error).toMatch(/Your Claude key is no longer saved\. Connect it again/);
+    await flush();
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(chat.getState().error).toMatch(/Your Claude key is no longer saved\. Gemini answers now: press Retry/);
+    chat.retry(chat.getState().items.at(-1)!.id);
+    await flush();
+    expect(calls[1]!.opts.provider).toBe("gemini");
   });
 
   it("retries with the provider that is on now, after saying who else could answer", async () => {

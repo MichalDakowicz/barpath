@@ -65,6 +65,9 @@ describe("messages", () => {
     expect(llmTestMessage({ ok: false, status: 404, detail: "model 'x' not found" })).toContain("model 'x' not found");
     expect(llmTestMessage({ ok: false, status: 429 })).toMatch(/quota/);
     expect(llmTestMessage({ ok: false, status: 0 })).toMatch(/reach/);
+    // Bug: a used-up credit reads as a broken key or a bare "answered 402".
+    expect(llmTestMessage({ ok: false, status: 402, detail: "Insufficient credits" }, "openrouter")).toMatch(/run out.*openrouter\.ai\/settings\/credits/);
+    expect(llmTestMessage({ ok: false, status: 402 }, "custom")).toMatch(/provider's billing page/);
     expect(llmTestMessage({ ok: false, status: 400, detail: "The model `x` has been decommissioned" })).toMatch(/Change model.*decommissioned/);
     expect(llmTestMessage({ ok: false, status: 500, detail: "boom" })).toBe("The provider answered 500: boom");
   });

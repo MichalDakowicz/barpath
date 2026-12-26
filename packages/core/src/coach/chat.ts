@@ -1,5 +1,6 @@
 import { interruptedReply, splitBubbles } from "./bubbles";
 import { anotherMayAnswer, coachEventMessage, type ChatMessage, type CoachChange, type CoachEvent } from "./client";
+import { llmProviderLabel } from "../llm";
 import type { ProviderChoice } from "./providers";
 import { SAVING_TOOLS } from "./tools";
 import { bubbleCount, lastReply, local, readOfOpen, visibleBubbles, type ChatItem, type Live, type Pending } from "./turn";
@@ -41,7 +42,7 @@ export interface CoachChatOptions {
   /** How long after opening the chat to look again when the last saved message is the lifter's. */
   lateReloadMs?: number;
   /** Who answers. Without it the server picks. */
-  providers?: Pick<ProviderChoice, "current" | "keep" | "others">;
+  providers?: Pick<ProviderChoice, "current" | "keep" | "others" | "refresh">;
 }
 
 type Reply = { replyTo?: string; partial?: string; provider?: string };
@@ -103,6 +104,15 @@ export function createCoachChat({ client, loadErrorText, revealMs = 700, lateRel
     return true;
   }
 
+  /** The provider that was asked has no key any more (removed on another device): says so, and who answers instead. */
+  async function keyGone(id: number, asked: string) {
+    const gone = `Your ${llmProviderLabel(asked)} key is no longer saved.`;
+    set({ error: `${gone} Connect it again on Profile → Coach.` });
+    await providers?.refresh();
+    const next = providers?.current();
+    if (id === turn && next && next !== asked) set({ error: `${gone} ${llmProviderLabel(next)} answers now: press Retry, or connect it again on Profile → Coach.` });
+  }
+
   async function start(text: string, opts: Reply = {}) {
     const id = ++turn;
     const ac = new AbortController();
@@ -122,6 +132,7 @@ export function createCoachChat({ client, loadErrorText, revealMs = 700, lateRel
         } else if (e.type === "tool") set({ tool: e.name });
         else if (e.type === "error") {
           failed = true;
+          if (e.detail === "no_key" && provider) return void keyGone(id, provider);
           set({ error: errorText(e, providers?.others(provider) ?? [], !accepted, provider) });
         }
       },
