@@ -44,7 +44,7 @@ describe("barLoadBlock", () => {
 
   // Bug: the model makes up a load, and the picture gives it the look of a number from the lifter's data.
   it("refuses a weight nothing backs up and says which ones are", () => {
-    expect(() => load({ weight: 137.5, logged: [100], planned: [105], e1rms: [120] })).toThrow(/backs up 137.5 kg.*plan this week: 105 kg.*4 reps with 2 in reserve: 100 kg/);
+    expect(() => load({ weight: 137.5, logged: [100], planned: [105], e1rms: [120] })).toThrow(/backs up 137.5 kg.*plan this week: 105 kg.*a set of 4 with 2 in reserve: 100 kg/);
   });
 
   it.each([
@@ -74,12 +74,18 @@ describe("volumeBlock", () => {
 
   // Bug: four weeks of sets are held against the range of one week, and everything looks far too much.
   it("shows sets a week whatever the period, and names what got none", () => {
-    const b = volume(28, Array.from({ length: 20 }, (_, i) => set(i + 1, 100)));
+    const b = volume(28, [set(40, 90), ...Array.from({ length: 20 }, (_, i) => set(i + 1, 100))]);
     const chest = b.muscles.find((m) => m.muscle === "chest")!;
     expect(chest.sets).toBe(5);
     expect(b.none).toContain("Calves");
     expect(volumeRows({ id: "x", ...b }).find((m) => m.muscle === "chest")).toMatchObject({ state: "under", to: 100, done: (5 / chest.max) * 100 });
-    expect(() => volume(7, [])).toThrow(/no hard sets in the last 7 days/);
+    expect(() => volume(28, [])).toThrow(/no hard sets in the last 28 days/);
+  });
+
+  // Bug: someone who started ten days ago reads that they do a third of the work they should.
+  it("counts only the days since a new lifter's first set", () => {
+    const b = volume(28, Array.from({ length: 10 }, (_, i) => set(i / 2 + 5, 100)));
+    expect([b.days, b.muscles.find((m) => m.muscle === "chest")!.sets]).toEqual([10, 7]);
   });
 });
 

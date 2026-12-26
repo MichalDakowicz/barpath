@@ -21,8 +21,8 @@ type Made<B> = Omit<B, "id">;
 
 const DAY_MS = 864e5;
 const TEXT_MAX = 600;
-/** More days than this and the line shows the best of each week. */
-const MAX_POINTS = 104;
+/** More days than this and the line shows the best of each week, or light and heavy days make it a comb. */
+const MAX_POINTS = 40;
 /** A single day can be a light one, so both ends of a trend are the best of this many days. */
 const END_DAYS = 14;
 /** With a shorter history there is no change to speak of. */
@@ -109,7 +109,7 @@ export function barLoadBlock(a: BarLoadInput): Made<BarLoadBlock> {
   if (typeof weight !== "number" || !Number.isFinite(weight) || weight <= 0) throw new BadToolArgs("weight must be a positive number");
   const worked = a.e1rms.filter((x) => x > 0).flatMap((e1rm) => [calcLoad({ e1rm, reps, rir, bar: a.bar, plates: a.plates }).weight, calcLoad({ e1rm, reps, rir }).weight]);
   if (![...a.logged, ...a.planned, ...worked, ...saidWeights(a.said)].some((w) => same(w, weight))) {
-    const known = [["in the plan this week", a.planned], [`from their best for ${reps} reps with ${rir} in reserve`, worked]] as const;
+    const known = [["in the plan this week", a.planned], [`from their best for a set of ${reps} with ${rir} in reserve`, worked]] as const;
     const hints = known.flatMap(([what, list]) => (list.length ? [`${what}: ${[...new Set(list)].sort((x, y) => x - y).join(", ")} kg`] : []));
     throw new BadToolArgs(`nothing in their data backs up ${weight} kg, so it is not shown.${hints.length ? ` ${hints.join("; ")}.` : ""} Show one of theirs or leave the picture out`);
   }
@@ -133,18 +133,21 @@ export function sessionBlock(a: { plan: Plan; session: PlanSession; at: CyclePos
   return {
     v: BLOCK_VERSION, component: "session", planId: plan.id, sessionId: session.id, name: session.name, week: at?.cycleWeek ?? null, exercises,
     plan: at ? `${plan.name}, ${BLOCK_LABEL[at.block.kind].toLowerCase()} week ${at.week + 1} of ${at.weeks}` : plan.name,
-    weightNote: open ? "No weight on a lift: it starts from your last sets." : null,
+    weightNote: open ? "No weight on a lift: it starts from your last sets, or you find it the first time." : null,
     text: cut(`${session.name}: ${exercises.map((e) => `${e.name} ${e.sets}`).join("; ")}.`),
   };
 }
 
 /** Hard sets a week per muscle against the range that works. */
 export function volumeBlock(a: { sets: readonly LoggedSet[]; days: unknown; experience: Experience | null; landmarks: readonly LandmarkOverride[]; now: Date; lookup: ExerciseLookup }): Made<VolumeBlock> {
-  const days = whole(a.days ?? 7, "days", 7, 84);
+  const asked = whole(a.days ?? 7, "days", 7, 84);
+  // Someone who started two weeks ago did not train too little for a month.
+  const trained = Math.ceil((a.now.getTime() - Math.min(...a.sets.map((s) => Date.parse(s.at)))) / DAY_MS);
+  const days = Math.max(7, Math.min(asked, trained));
   const done = loggedVolume(a.sets, new Date(a.now.getTime() - days * DAY_MS).toISOString(), a.now.toISOString(), a.lookup);
   const marks = landmarksFor(a.experience, a.landmarks);
   const muscles = MUSCLES.filter((m) => done[m]).map((m) => ({ muscle: m, label: MUSCLE_LABEL[m], sets: Math.round((done[m]! / days) * 70) / 10, min: marks[m].mev, max: marks[m].mrv }));
-  if (!muscles.length) throw new BadToolArgs(`no hard sets in the last ${days} days, so there is nothing to draw`);
+  if (!muscles.length) throw new BadToolArgs(`no hard sets in the last ${asked} days, so there is nothing to draw`);
   const none = MUSCLES.filter((m) => !done[m]).map((m) => MUSCLE_LABEL[m]);
   return {
     v: BLOCK_VERSION, component: "volume", days, muscles, none,
