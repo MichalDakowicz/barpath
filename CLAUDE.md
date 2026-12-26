@@ -190,6 +190,7 @@ and tests pass.
   Done since: web plan viewer (cycle at a glance).
   Phase 3 (readiness) started: Health Connect reading into `metric_sample` (+ onboarding watch step, Profile → Health).
   Done since: morning check-in, nightly baseline, offline readiness score and the coach's `get_readiness` tool.
+  Done since: MCP server for outside agents (`docs/mcp.md`), with the workout-planning skill served by topic (`get_planning_guide`).
   Next: the phone's morning readiness card. Handoff and decisions: `docs/STATE.md`.
 
 ## When unsure

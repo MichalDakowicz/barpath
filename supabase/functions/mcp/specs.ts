@@ -1,10 +1,12 @@
 import { CALC_TOOLS, READ_TOOLS, WRITE_TOOLS } from "../_shared/core.js";
 import { toMcpTool } from "../_shared/mcp.ts";
+import { planningGuideSpec } from "../_shared/planningGuide.ts";
 import { planSpecs } from "./plans.ts";
 
 const draft = WRITE_TOOLS.find((spec) => spec.name === "generate_plan")!;
 
 export const mcpTools = [
+  toMcpTool(planningGuideSpec, true),
   ...[...READ_TOOLS, ...CALC_TOOLS].map((spec) => toMcpTool(spec, true)),
   ...WRITE_TOOLS.filter((spec) => spec.name === "update_profile" || spec.name === "save_note").map((spec) => toMcpTool(spec, false)),
   ...planSpecs,

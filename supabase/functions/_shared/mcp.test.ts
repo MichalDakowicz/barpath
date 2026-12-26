@@ -24,6 +24,10 @@ test("initialize echoes supported protocol versions and falls back otherwise", a
     assert.equal(body.result.serverInfo.name, "barpath");
     assert.match(body.result.serverInfo.version, /^\d+\.\d+\.\d+$/);
     assert.ok(body.result.instructions.length <= 1200);
+    // Bug: a renamed tool leaves the instructions sending agents to one that does not exist.
+    const named = body.result.instructions.match(/\b[a-z]+(_[a-z]+)+\b/g) ?? [];
+    assert.ok(named.includes("get_planning_guide"));
+    for (const name of named) assert.ok(mcpTools.some((tool) => tool.name === name), name);
   }
 });
 
@@ -42,6 +46,7 @@ test("tools/list uses MCP schemas and exposes only the intended tools", async ()
   const response = await handleRpc(message("tools/list"), mcpTools, unexpected);
   const { result } = response.body as { result: { tools: typeof mcpTools } };
   assert.deepEqual(result.tools.map((tool) => tool.name), [
+    "get_planning_guide",
     ...[...READ_TOOLS, ...CALC_TOOLS].map((tool: { name: string }) => tool.name),
     "update_profile", "save_note", "list_plans", "get_plan_by_id", "save_plan", "set_active_plan", "generate_plan_draft",
   ]);
@@ -50,6 +55,8 @@ test("tools/list uses MCP schemas and exposes only the intended tools", async ()
       name: spec.name, description: spec.description, inputSchema: spec.parameters, annotations: { readOnlyHint: true },
     });
   }
+  // Bug: a guide that looks like a write makes the client ask the lifter for approval on every topic.
+  assert.equal(result.tools.find((tool) => tool.name === "get_planning_guide")?.annotations.readOnlyHint, true);
   assert.equal(result.tools.find((tool) => tool.name === "save_plan")?.annotations.readOnlyHint, false);
 });
 
