@@ -49,6 +49,15 @@ const LIBRARY_GROUP: Record<string, Muscle> = {
   forearms: "forearms",
 };
 
+/** Sets per library muscle added up in the app's groups, each with every library muscle it stands for. */
+export function volumeGroups(rows: readonly { muscle: string; sets: number }[]): { group: string; covers: string; sets: number }[] {
+  return MUSCLES.flatMap((group) => {
+    const covers = Object.keys(LIBRARY_GROUP).filter((m) => LIBRARY_GROUP[m] === group);
+    const sets = rows.filter((r) => covers.includes(r.muscle.toLowerCase())).reduce((sum, r) => sum + r.sets, 0);
+    return sets ? [{ group, covers: covers.join(", "), sets }] : [];
+  });
+}
+
 /** The starter lifts carry no muscles on the client (only the library rows do). Same names as the library. */
 const STARTER_MUSCLES: Record<string, string[]> = {
   squat: ["quadriceps"],
