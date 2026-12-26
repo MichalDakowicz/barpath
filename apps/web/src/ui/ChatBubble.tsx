@@ -1,5 +1,6 @@
 import { snippet, type ChatItem } from "@barpath/core";
 import { memo, type ReactNode } from "react";
+import { useWaited } from "../lib/useWaited";
 
 /** A coach row: the "C" at the start of a turn, then everything on one left edge. */
 export function CoachRow({ lead, enter, children }: { lead: boolean; enter?: boolean; children: ReactNode }) {
@@ -72,9 +73,15 @@ export const ChatBubble = memo(function ChatBubble({ item, quote, lead, enter, o
 
 /** The coach is typing, or busy with what `label` says. */
 export function Typing({ label }: { label: string | null }) {
+  const waited = useWaited();
   return (
     <p className="typing" role="status">
       {label ? <span>{label}</span> : <span className="sr-only">Coach is typing</span>}
+      {waited && (
+        <span className="waited" aria-hidden="true">
+          {waited}
+        </span>
+      )}
       <span className="dots" aria-hidden="true">
         <span />
         <span />

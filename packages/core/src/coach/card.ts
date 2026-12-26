@@ -1,7 +1,7 @@
 import { DELOAD_SUMMARY_PREFIX, displaySummary, isAdjustmentSummary } from "../adjust";
 import { BLOCK_LABEL, cycleWeeks, type BlockKind } from "../blocks";
 import { exerciseById } from "../exercises";
-import type { PlanSession } from "../plan";
+import type { PlanExercise, PlanSession } from "../plan";
 import { WEEKDAYS } from "../planEdit";
 import { restFor } from "../rest";
 import { newPlanOf, sessionsOf, type NewPlanDraft } from "./change";
@@ -46,6 +46,8 @@ export interface PlanCardDay {
   tab: string;
   name: string;
   exercises: { name: string; sets: string }[];
+  /** Where the weight comes from when the plan leaves it out for some lift. */
+  weightNote: string | null;
 }
 
 export interface PlanCard {
@@ -56,6 +58,8 @@ export interface PlanCard {
   weeks: number;
   blocks: { id: string; kind: BlockKind; label: string; weeks: number }[];
 }
+
+const needsWeight = (e: PlanExercise) => exerciseById(e.exerciseId)?.equipment !== "body only" && e.sets.some((x) => x.weight === undefined);
 
 /** What the card of a new plan shows. */
 export function planCard(draft: NewPlanDraft): PlanCard {
@@ -68,6 +72,7 @@ export function planCard(draft: NewPlanDraft): PlanCard {
       tab: `Day ${i + 1}`,
       name: s.name,
       exercises: s.exercises.map((e) => ({ name: exerciseById(e.exerciseId)?.name ?? e.exerciseId, sets: setsText(e.sets) })),
+      weightNote: s.exercises.some(needsWeight) ? "No weight on a lift: it starts from your last sets, or you find it in week 1." : null,
     })),
     weeks: cycleWeeks(draft.blocks),
     blocks: draft.blocks.map((b) => ({ id: b.id, kind: b.kind, label: BLOCK_LABEL[b.kind], weeks: b.weeks })),

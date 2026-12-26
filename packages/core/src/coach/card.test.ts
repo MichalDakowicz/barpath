@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { setLibrary } from "../exercises";
 import { changeGroups, changeLabel, changeName, changeState, planCard, sessionMinutes } from "./card";
 import type { NewPlanDraft } from "./change";
 import type { CoachChange } from "./client";
@@ -27,6 +28,15 @@ describe("a change's card", () => {
     const draft: NewPlanDraft = { name: "P", trainingDays: [1, 4], sessions: [session("a", 3), session("b", 10)], blocks: [] };
     expect(planCard(draft).schedule).toBe("Mon, Thu, up to 45 min a session");
     expect(planCard({ ...draft, trainingDays: [] }).schedule).toBe("2 sessions, any day, up to 45 min a session");
+  });
+
+  // Bug: a lift without a weight looks like a mistake in the plan, or push-ups are said to need one.
+  it("says where the weight comes from on the days that leave one out", () => {
+    setLibrary([{ id: "Pushups", name: "Pushups", short: "push-ups", accent: "red", rest: 60, barbell: false, equipment: "body only" }]);
+    const day = (id: string, exerciseId: string, weight?: number) => ({ id, name: id, exercises: [{ exerciseId, sets: sets(3, 5, weight) }] });
+    const { days } = planCard({ name: "P", trainingDays: [], sessions: [day("a", "bench", 100), day("b", "bench"), day("c", "Pushups")], blocks: [] });
+    setLibrary([]);
+    expect(days.map((d) => d.weightNote !== null)).toEqual([false, true, false]);
   });
 
   // Bug: two changed sessions run into one list and can't be told apart.

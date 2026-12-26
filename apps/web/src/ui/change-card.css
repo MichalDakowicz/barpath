@@ -216,6 +216,12 @@
   font-variant-numeric: tabular-nums;
 }
 
+.proposal-note {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
 /* ---------- a change to a plan ---------- */
 
 .diff {

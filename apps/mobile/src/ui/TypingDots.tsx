@@ -2,6 +2,7 @@ import { brights } from "@barpath/core";
 import { useEffect, useRef } from "react";
 import { Animated, StyleSheet, View } from "react-native";
 import { useReduceMotion } from "../lib/useReduceMotion";
+import { useWaited } from "../lib/useWaited";
 import { fonts } from "../theme/fonts";
 import { useTheme } from "../theme/useTheme";
 import { Body } from "./Type";
@@ -13,6 +14,7 @@ const STEP_MS = 160;
 export function TypingDots({ label }: { label: string | null }) {
   const { colors } = useTheme();
   const reduce = useReduceMotion();
+  const waited = useWaited();
   const phase = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -28,6 +30,7 @@ export function TypingDots({ label }: { label: string | null }) {
   return (
     <View accessible accessibilityLabel={label ?? "Coach is typing"} accessibilityLiveRegion="polite" style={s.row}>
       {label && <Body style={[s.label, { color: colors.muted }]}>{label}</Body>}
+      {waited && <Body style={{ color: colors.muted, fontVariant: ["tabular-nums"] }}>{waited}</Body>}
       <View style={s.dots}>
         {DOTS.map((i) => {
           const at = i / 6;

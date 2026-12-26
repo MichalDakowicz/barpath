@@ -61,6 +61,7 @@ export function PlanProposal({ draft }: { draft: NewPlanDraft }) {
             <Body style={{ color: colors.muted, fontVariant: ["tabular-nums"] }}>{e.sets}</Body>
           </View>
         ))}
+        {day.weightNote && <Text style={[s.note, { color: colors.muted }]}>{day.weightNote}</Text>}
       </View>
     </>
   );
@@ -81,5 +82,6 @@ const s = StyleSheet.create({
   day: { paddingHorizontal: 16, paddingTop: 14 },
   name: { fontFamily: fonts.display, fontSize: 20, lineHeight: 23, textTransform: "uppercase", marginBottom: 6 },
   exercise: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", columnGap: 16, paddingVertical: 7 },
+  note: { fontFamily: fonts.body, fontSize: 13.5, lineHeight: 20, marginTop: 6 },
   lift: { fontFamily: fonts.bodyBold },
 });

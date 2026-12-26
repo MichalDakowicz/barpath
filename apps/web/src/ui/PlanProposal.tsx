@@ -64,6 +64,7 @@ export function PlanProposal({ draft }: { draft: NewPlanDraft }) {
                 </li>
               ))}
             </ul>
+            {d.weightNote && <p className="proposal-note">{d.weightNote}</p>}
           </div>
         ))}
       </div>

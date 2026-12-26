@@ -249,6 +249,11 @@ body:has(.coach) .topbar {
   font-weight: 600;
 }
 
+.waited {
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
 .dots {
   display: inline-flex;
   gap: 4px;
