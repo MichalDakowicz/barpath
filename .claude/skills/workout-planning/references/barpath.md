@@ -4,6 +4,8 @@ Open this only when Barpath tools are available or you work in the Barpath repo.
 
 The plan tools (`save_plan`, `list_plans`, `generate_plan_draft`...) belong to the Barpath MCP server. The coach inside the app has `propose_plan_change` and `generate_plan` instead, and the lifter accepts a card.
 
+The MCP server also hands out this skill: `get_planning_guide` without a topic is `SKILL.md`, topic `x` is `references/x.md`.
+
 ## Order of calls
 
 1. `get_profile`: goal, experience, birth year, days, minutes, priority lifts, effort scale, saved notes. Do not ask again for what is there.
@@ -16,7 +18,9 @@ The plan tools (`save_plan`, `list_plans`, `generate_plan_draft`...) belong to t
 8. `activate: true` only when they want it now. It switches the old plan off. New plans start inactive.
 9. `save_note` for lasting facts (injury, schedule, dislikes), one short sentence.
 
-**Edits:** `save_plan` replaces the whole session list. Start from `get_plan`, send all sessions, keep their `id`s: history and "next session" hang on them. Leave out `blocks` to keep the cycle, send `[]` to remove it. To restart the cycle now, send a new `cycle_start`.
+**Edits:** `save_plan` replaces the whole session list. Start from `get_plan` (another plan than the active one: `list_plans`, then `get_plan_by_id`), send all sessions, keep their `id`s: history and "next session" hang on them. Leave out `blocks` to keep the cycle, send `[]` to remove it. To restart the cycle now, send a new `cycle_start`.
+
+**Undo:** the app has no Undo for `save_plan`. Before you replace a plan, keep what `get_plan_by_id` returns, so you can save it back. Undo on an older card from the in-app coach or the weekly set changes restores the plan from before that card, and edits made since are lost, yours too: after your save, tell the lifter not to use it.
 
 ## Plan JSON
 
