@@ -1,4 +1,4 @@
-import { brights, checkLlmForm, DEFAULT_LLM_PROVIDER, ink, llmErrorMessage, llmProvider, LLM_PROVIDERS, type LlmKeyInfo } from "@barpath/core";
+import { brights, checkLlmForm, CLAUDE_MODELS_LINE, CLAUDE_PROVIDER, DEFAULT_LLM_PROVIDER, ink, llmErrorMessage, llmProvider, LLM_PROVIDERS, type LlmKeyInfo } from "@barpath/core";
 import { useState } from "react";
 import { Linking, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { LlmCallError, saveLlmKey } from "../lib/llm";
@@ -40,12 +40,13 @@ export function LlmKeyForm({ saved, onSaved }: { saved: LlmKeyInfo[]; onSaved: (
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const preset = llmProvider(provider)!;
+  const claude = provider === CLAUDE_PROVIDER;
   const existing = saved.find((k) => k.provider === provider);
 
   function pick(id: string) {
     const had = saved.find((k) => k.provider === id);
     setProvider(id);
-    setModel(had?.model ?? llmProvider(id)!.model);
+    setModel(id === CLAUDE_PROVIDER ? llmProvider(id)!.model : (had?.model ?? llmProvider(id)!.model));
     setBaseUrl(had?.base_url ?? "");
     setKey("");
     setError(null);
@@ -91,7 +92,7 @@ export function LlmKeyForm({ saved, onSaved }: { saved: LlmKeyInfo[]; onSaved: (
       )}
 
       {preset.baseUrl === null && <Field label="Base URL" value={baseUrl} onChange={setBaseUrl} placeholder="https://api.example.com/v1" />}
-      <Field label="Model" value={model} onChange={setModel} />
+      {claude ? <Label>{CLAUDE_MODELS_LINE}</Label> : <Field label="Model" value={model} onChange={setModel} />}
       <Field label={existing ? "New key" : "API key"} value={key} onChange={setKey} secret placeholder={existing ? `Replaces the key ending ${existing.key_last4}` : "Paste it here"} />
 
       {error && (

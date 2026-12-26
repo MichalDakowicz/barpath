@@ -1,10 +1,11 @@
-import { brights, llmErrorMessage, llmProviderLabel, llmTestMessage, type LlmKeyInfo } from "@barpath/core";
+import { CLAUDE_MODELS_LINE, CLAUDE_PROVIDER, brights, llmErrorMessage, llmProviderLabel, llmTestMessage, type LlmKeyInfo } from "@barpath/core";
 import { useCallback, useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { listLlmKeys, LlmCallError, removeLlmKey, testLlmKey } from "../lib/llm";
 import { fonts } from "../theme/fonts";
 import { useTheme } from "../theme/useTheme";
 import { Button } from "./Button";
+import { ClaudeCost } from "./ClaudeCost";
 import { LlmKeyForm } from "./LlmKeyForm";
 import { Body, Label } from "./Type";
 
@@ -73,7 +74,7 @@ export function LlmKeys({ onLoaded }: { onLoaded?: (keys: LlmKeyInfo[]) => void 
         <View key={k.provider} style={[s.key, { borderColor: colors.edge }]}>
           <Text style={[s.name, { color: colors.fg }]}>{llmProviderLabel(k.provider)}</Text>
           <Label>
-            {k.model} · key ending {k.key_last4}
+            {k.provider === CLAUDE_PROVIDER ? CLAUDE_MODELS_LINE : k.model} · key ending {k.key_last4}
           </Label>
           {notes[k.provider] && (
             <Text style={[s.note, notes[k.provider]!.good ? { borderLeftColor: brights.green, color: colors.fg } : { color: brights.red }]} accessibilityRole="alert">
@@ -88,6 +89,7 @@ export function LlmKeys({ onLoaded }: { onLoaded?: (keys: LlmKeyInfo[]) => void 
               <Button label="Remove" disabled={busy === k.provider} onPress={() => void remove(k.provider)} />
             </View>
           </View>
+          {k.provider === CLAUDE_PROVIDER && <ClaudeCost />}
         </View>
       ))}
 

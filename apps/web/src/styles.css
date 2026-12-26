@@ -1750,6 +1750,56 @@ td.hot {
   color: var(--muted);
 }
 
+.llm-models {
+  margin: 0;
+}
+
+.llm-cost {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1.5px solid var(--line);
+}
+
+.llm-cost.row {
+  flex-direction: row;
+}
+
+.llm-cost .alert,
+.llm-cost .log-pr-error {
+  margin: 0;
+}
+
+.llm-bar {
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--line);
+}
+
+.llm-bar span {
+  display: block;
+  height: 100%;
+  background: var(--orange);
+}
+
+.llm-bar.full span {
+  background: var(--red);
+}
+
+.llm-limit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.llm-limit .text-input {
+  width: 110px;
+}
+
 /* One-time reveal sits straight on the panel between two rules, not in a card. */
 .mcp-reveal {
   display: flex;

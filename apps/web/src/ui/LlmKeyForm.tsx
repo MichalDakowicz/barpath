@@ -1,4 +1,4 @@
-import { checkLlmForm, DEFAULT_LLM_PROVIDER, llmErrorMessage, llmProvider, LLM_PROVIDERS, type LlmKeyInfo } from "@barpath/core";
+import { checkLlmForm, CLAUDE_MODELS_LINE, CLAUDE_PROVIDER, DEFAULT_LLM_PROVIDER, llmErrorMessage, llmProvider, LLM_PROVIDERS, type LlmKeyInfo } from "@barpath/core";
 import { useState } from "react";
 import { LlmCallError, saveLlmKey } from "../lib/llm";
 import { Pills } from "./Pills";
@@ -14,13 +14,14 @@ export function LlmKeyForm({ saved, onSaved }: { saved: LlmKeyInfo[]; onSaved: (
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const preset = llmProvider(provider)!;
+  const claude = provider === CLAUDE_PROVIDER;
   const existing = saved.find((k) => k.provider === provider);
 
   function pick(id: string) {
     const next = llmProvider(id)!;
     const had = saved.find((k) => k.provider === id);
     setProvider(id);
-    setModel(had?.model ?? next.model);
+    setModel(id === CLAUDE_PROVIDER ? next.model : (had?.model ?? next.model));
     setBaseUrl(had?.base_url ?? "");
     setKey("");
     setError(null);
@@ -80,10 +81,14 @@ export function LlmKeyForm({ saved, onSaved }: { saved: LlmKeyInfo[]; onSaved: (
           <input className="text-input" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder="https://api.example.com/v1" autoComplete="off" spellCheck={false} />
         </label>
       )}
-      <label className="setting">
-        <span className="setting-label">Model</span>
-        <input className="text-input" value={model} onChange={(e) => setModel(e.target.value)} autoComplete="off" spellCheck={false} />
-      </label>
+      {claude ? (
+        <p className="llm-note llm-models">{CLAUDE_MODELS_LINE}</p>
+      ) : (
+        <label className="setting">
+          <span className="setting-label">Model</span>
+          <input className="text-input" value={model} onChange={(e) => setModel(e.target.value)} autoComplete="off" spellCheck={false} />
+        </label>
+      )}
       <label className="setting">
         <span className="setting-label">{existing ? "New key" : "API key"}</span>
         <input

@@ -1,6 +1,7 @@
-import { llmErrorMessage, llmProviderLabel, llmTestMessage, type LlmKeyInfo } from "@barpath/core";
+import { CLAUDE_MODELS_LINE, CLAUDE_PROVIDER, llmErrorMessage, llmProviderLabel, llmTestMessage, type LlmKeyInfo } from "@barpath/core";
 import { useCallback, useEffect, useState } from "react";
 import { listLlmKeys, LlmCallError, removeLlmKey, testLlmKey } from "../lib/llm";
+import { ClaudeCost } from "./ClaudeCost";
 import { LlmKeyForm } from "./LlmKeyForm";
 
 type Note = { text: string; good: boolean };
@@ -70,7 +71,7 @@ export function LlmKeys() {
           <div className="llm-key-head">
             <strong>{llmProviderLabel(k.provider)}</strong>
             <span>
-              {k.model} · key ending {k.key_last4}
+              {k.provider === CLAUDE_PROVIDER ? CLAUDE_MODELS_LINE : k.model} · key ending {k.key_last4}
             </span>
             <span className="row">
               <button className="btn" type="button" disabled={busy === k.provider} onClick={() => void test(k.provider)}>
@@ -86,6 +87,7 @@ export function LlmKeys() {
               {notes[k.provider]!.text}
             </p>
           )}
+          {k.provider === CLAUDE_PROVIDER && <ClaudeCost />}
         </div>
       ))}
 
