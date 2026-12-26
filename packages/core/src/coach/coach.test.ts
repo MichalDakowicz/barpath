@@ -36,6 +36,11 @@ describe("weeklyVolume", () => {
     const out = weeklyVolume([s("x1", "09"), s("x1", "09"), s("x1", "09", { kind: "warmup" }), s("x1", "09", { skipped: true }), s("x1", "01")], at("03"), at("11"), lookup);
     expect(out).toEqual([{ muscle: "biceps", sets: 2 }]);
   });
+  // Bug: the starter lifts have no muscles in code, so squat and bench were counted as "unknown".
+  it("counts the starter lifts under the library's muscle names", () => {
+    const out = weeklyVolume([s("squat", "09"), s("squat", "09"), s("bench", "09"), s("nope", "09")], at("03"), at("11"), lookup);
+    expect(out).toEqual([{ muscle: "quadriceps", sets: 2 }, { muscle: "chest", sets: 1 }, { muscle: "unknown", sets: 1 }]);
+  });
 });
 
 describe("runCalcTool", () => {
