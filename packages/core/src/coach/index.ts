@@ -4,6 +4,7 @@ export * from "./tools";
 export * from "./change";
 export * from "./diff";
 export * from "./client";
+export * from "./planChange";
 export * from "./generate";
 export * from "./bubbles";
 export * from "./history";
