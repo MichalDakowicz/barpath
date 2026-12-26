@@ -31,7 +31,7 @@ const MAX_REPLY = 20000;
 const HISTORY = 30;
 const TURN_MS = 110_000;
 // Plan work takes minutes. The runtime's own limits must allow it: deploy/functions/remote.sh.
-const CLAUDE_TURN_MS = 300_000;
+const CLAUDE_TURN_MS = 330_000;
 // A comment line, which clients skip: without it a proxy drops a stream that is quiet for too long.
 const KEEP_ALIVE_MS = 15_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

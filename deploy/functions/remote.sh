@@ -24,17 +24,17 @@ if ! grep -q '^LLM_KEY_SECRET=.' .env; then
   exit 3
 fi
 
-# A turn on Claude can take 5 minutes. The runtime gives a worker new requests until half its time is
+# A turn on Claude can take 5.5 minutes. The runtime gives a worker new requests until half its time is
 # up, so it needs twice that and a margin, and by default it stops one after 2 seconds of CPU.
 router=volumes/functions/main/index.ts
 if ! grep -q 'cpuTimeHardLimitMs' "$router"; then
   cp "$router" "$router.before-claude"
   sed -i \
-    -e 's/^\( *const workerTimeoutMs = \)400_000$/\1660_000/' \
+    -e 's/^\( *const workerTimeoutMs = \)400_000$/\1720_000/' \
     -e 's/^\( *\)workerTimeoutMs,$/&\n\1cpuTimeSoftLimitMs: 10_000,\n\1cpuTimeHardLimitMs: 20_000,/' "$router"
 fi
-if ! grep -q 'const workerTimeoutMs = 660_000' "$router" || ! grep -q '^ *cpuTimeHardLimitMs: 20_000,$' "$router"; then
-  echo "Could not raise the worker limits in $router (it no longer looks as expected). Set workerTimeoutMs to 660_000,"
+if ! grep -q 'const workerTimeoutMs = 720_000' "$router" || ! grep -q '^ *cpuTimeHardLimitMs: 20_000,$' "$router"; then
+  echo "Could not raise the worker limits in $router (it no longer looks as expected). Set workerTimeoutMs to 720_000,"
   echo "add cpuTimeSoftLimitMs: 10_000 and cpuTimeHardLimitMs: 20_000 next to it in userWorkers.create, then deploy again."
   exit 4
 fi

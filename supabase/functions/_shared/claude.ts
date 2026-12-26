@@ -37,7 +37,7 @@ const PLANNER_STEPS = 12;
 const COACH_MAX_TOKENS = 16_000;
 const PLANNER_MAX_TOKENS = 32_000;
 /** The planner's own time, so the coach still has some left to say how it went. */
-const PLANNER_MS = 240_000;
+const PLANNER_MS = 270_000;
 const PLANNER_RUNS = 2;
 const PLANNER_CHAT = 6;
 /** Waiting longer than this for a rate limit is worse for the lifter than being told. */
