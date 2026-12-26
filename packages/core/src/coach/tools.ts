@@ -1,4 +1,5 @@
 import { calcE1rm, calcLoad, calcPlates, weeklyVolume } from "./calc";
+import { volumeGroups } from "../muscles";
 import type { ExerciseLookup } from "../exercises";
 import { HEALTH_NOTES } from "./healthNote";
 import { NOTE_TOPICS } from "./noteWords";
@@ -26,7 +27,7 @@ export const CALC_TOOLS: CoachToolSpec[] = [
     name: "calc_load",
     description: "Weight to lift for a number of reps at a reps-in-reserve, from an e1RM. Rounds to the lifter's plates when bar_kg is given.",
     parameters: obj(
-      { e1rm: num("Estimated 1RM in kg", { exclusiveMinimum: 0 }), reps: num("Target reps", { minimum: 1 }), rir: num("Target reps in reserve", { minimum: 0 }), bar_kg: num("Bar weight; set for barbell lifts") },
+      { e1rm: num("Estimated 1RM in kg; the e1rm_for_calc_load of get_prs when it gives one", { exclusiveMinimum: 0 }), reps: num("Target reps", { minimum: 1 }), rir: num("Target reps in reserve", { minimum: 0 }), bar_kg: num("Bar weight; set for barbell lifts") },
       ["e1rm", "reps"],
     ),
   },
@@ -37,7 +38,7 @@ export const CALC_TOOLS: CoachToolSpec[] = [
   },
   {
     name: "weekly_volume",
-    description: "Hard sets per primary muscle in the last N days (default 7). Warm-ups, cool-downs and skipped sets do not count.",
+    description: "Hard sets in the last N days (default 7), each under its exercise's first muscle, and the same added up in the groups the app shows. A group covers everything in \"covers\", also what has no row of its own: rows and pull-ups count as lats and train the whole back. Warm-ups, cool-downs and skipped sets do not count.",
     parameters: obj({ days: num("Window length in days", { minimum: 1, maximum: 90 }) }),
   },
 ];
@@ -176,7 +177,8 @@ export function runCalcTool(name: string, a: Args, ctx: CalcContext): unknown | 
       const days = a.days === undefined ? 7 : a.days;
       if (typeof days !== "number" || !Number.isFinite(days) || days < 1 || days > 90) throw new BadToolArgs("days must be between 1 and 90");
       const to = ctx.now.toISOString();
-      return { days, muscles: weeklyVolume(ctx.sets, new Date(ctx.now.getTime() - days * 86_400_000).toISOString(), to, ctx.lookup) };
+      const muscles = weeklyVolume(ctx.sets, new Date(ctx.now.getTime() - days * 86_400_000).toISOString(), to, ctx.lookup);
+      return { days, muscles, groups: volumeGroups(muscles) };
     }
     default:
       return null;

@@ -179,7 +179,7 @@ export function createCoachClient(backend: CoachBackend | null) {
         res = await db.fetch(`${db.url}/functions/v1/coach`, {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, apikey: db.anonKey },
-          body: JSON.stringify({ message, provider: opts.provider, replyTo: opts.replyTo, partial: opts.partial, blocks: opts.blocks, day: localDay(new Date()) }),
+          body: JSON.stringify({ message, provider: opts.provider, replyTo: opts.replyTo, partial: opts.partial, blocks: opts.blocks, day: localDay(new Date()), zone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
           signal: opts.signal,
         });
       } catch {

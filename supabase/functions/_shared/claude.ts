@@ -367,7 +367,7 @@ function planWork(c: Claude, run: ClaudeRun, chat: Turn, clock: Clock) {
       try {
         const out = await run.runTool(name, toolArgs);
         card = "saved";
-        reply = planReply(proposal.name, proposal.args, keeps ? toolArgs.reason : undefined);
+        reply = planReply(proposal.name, proposal.args, keeps ? toolArgs.reason : undefined, (out as { weeks?: unknown } | null)?.weeks);
         return out;
       } catch (e) {
         card = "";

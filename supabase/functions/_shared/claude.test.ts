@@ -199,6 +199,19 @@ test("missing words are sent back once, then the card goes out and says what it 
   assert.deepEqual((await all(mute.events)).at(-1), { type: "done", text: "The card is ready for you to look at." });
 });
 
+// Bugs: "in weeks 6 to 8, keep the volume bench at week 1 reps and weight", while the app prescribes other sets for those weeks;
+// or the planner insists, and the lifter gets it anyway, or loses the plan.
+test("what a later week asks for comes from code, never from the planner", async () => {
+  const cycle = { blocks: [{ kind: "accumulation", weeks: 4 }, { kind: "deload", weeks: 1 }], say_deload: "Easy weeks are planned." };
+  const wrong = { ...cycle, say_also: "Sleep enough. In weeks 6 to 8, keep volume bench at week 1 reps and weight." };
+  const weeks = "The app sets every exercise for each week by itself. Bench in A, weeks 1 to 2: 4×4 @ 85 kg.";
+  const t = fake([answer("tool_use", plan("p")), answer("tool_use", card("c1", wrong)), answer("tool_use", card("c2", wrong))], { runTool: async (name) => (name === "propose_plan" ? { weeks } : {}) });
+  const done = (await all(t.events)).at(-1)!;
+  assert.match(t.sent[2].body.messages.at(-1).content[0].content, /say_also names a week by its number/);
+  assert.equal(t.ran.filter(([name]) => name === "propose_plan").length, 1);
+  assert.equal(done.type === "done" && done.text, [words.say_idea, `${words.say_add_weight}\n${words.say_after_miss}\nEasy weeks are planned.`, weeks, `${words.say_assumed}\nSleep enough.`].join(BREAK));
+});
+
 // Bugs: the lifter is not told what stays outside the usual range; or keep_plan saves the version before the one that was sent last.
 test("a plan that is kept says why, and only the last version can be kept", async () => {
   const count = async (name: string) => {
