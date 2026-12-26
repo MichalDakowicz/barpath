@@ -5,7 +5,7 @@ const set = (id: string, extra: Partial<StoredSet> = {}): StoredSet => ({ id, ex
 
 describe("backup", () => {
   it("round-trips a full export", () => {
-    const b = buildBackup({ profile: { goal: "strength" }, sets: [set("a")], plans: [], workouts: [], gyms: [], prefs: [{ id: "bench", pref: "avoid", updatedAt: "x" }], notes: [], feedback: [], landmarks: [], metrics: [], checkins: [] }, new Date("2026-11-05T12:00:00Z"));
+    const b = buildBackup({ profile: { goal: "strength" }, sets: [set("a")], plans: [], workouts: [], gyms: [], prefs: [{ id: "bench", pref: "avoid", updatedAt: "x" }], notes: [], feedback: [], landmarks: [], metrics: [], checkins: [], coachNotes: [] }, new Date("2026-11-05T12:00:00Z"));
     const r = parseBackup(JSON.stringify(b));
     expect(r.ok && r.parts.sets).toEqual([set("a")]);
     expect(r.ok && r.parts.prefs[0]?.pref).toBe("avoid");
@@ -64,6 +64,16 @@ describe("backup", () => {
     expect(r.ok && r.parts.checkins).toEqual([c, { ...c, id: "c4", day: "2026-11-14" }]);
     const dup = parseBackup(JSON.stringify({ version: 2, checkins: [c, { ...c, id: "c5", stress: 4, updatedAt: "u" }, { ...c, day: "2026-02-31", id: "c6" }] }));
     expect(dup.ok && dup.parts.checkins.map((x) => x.id)).toEqual(["c5"]);
+  });
+
+  // Bug: a note without its time lands as new and clears or reopens a stop sign; one bad row fails the whole import.
+  it("reads files from before coach notes, and keeps only notes the server takes, with their time", () => {
+    const old = parseBackup(JSON.stringify({ version: 2, sets: [] }));
+    expect(old.ok && old.parts.coachNotes).toEqual([]);
+    const n = { id: "3f0c1a52-7d1e-4c55-9a57-0f6f8a1b2c3d", note: "Cleared (2026-11-20): doctor said yes", created_at: "2026-11-20T10:00:00.123456+00:00" };
+    const coachNotes = [{ ...n, user_id: "someone" }, { ...n, id: "x" }, { ...n, note: "" }, { ...n, note: "a".repeat(501) }, { ...n, created_at: "yesterday" }, { ...n, created_at: undefined }];
+    const r = parseBackup(JSON.stringify({ version: 2, coachNotes }));
+    expect(r.ok && r.parts.coachNotes).toEqual([n]);
   });
 
   it("rejects files that aren't exports", () => {

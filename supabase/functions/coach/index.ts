@@ -146,7 +146,8 @@ async function handle(req: Request): Promise<Response> {
   const usage = usageRecorder(admin, userId);
   const run: Pick<CoachRun, "history" | "runTool" | "signal"> = {
     history: [...modelHistory([...earlier, ...partialRows]), { role: "user", content: withQuote(message, quote) }],
-    runTool: coachTools(db, undefined, body.day, claude),
+    // Without the quote of a reply: that can be the coach's own words.
+    runTool: coachTools(db, undefined, body.day, claude, [message, ...earlier.filter((m) => m.role === "user").map((m) => m.content).reverse()]),
     // A turn on Claude keeps its own time and outlives the connection; see cancel below.
     signal: claude ? abort.signal : AbortSignal.any([abort.signal, req.signal, AbortSignal.timeout(TURN_MS)]),
   };

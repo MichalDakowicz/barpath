@@ -45,12 +45,48 @@ function sameQuestion(a: string, b: string): boolean {
   return shared > 0 && shared >= short.size * 0.8 && shared >= long.size / 2;
 }
 
-/** A turn that ends with a question to tap: what was said before it, without the same question asked in text. */
+// Sentences, lines and bubble marks with the space after them, so what stays keeps its line breaks.
+const sentences = (text: string) => text.split(/(?<=[.!?…]["')\]]*\s+|\n|\|{3,})/);
+const isQuestion = (sentence: string) => /\?["')\]\s|]*$/.test(sentence);
+
+/** The text up to the questions it closes with. */
+function beforeQuestions(parts: string[]): string {
+  const end = parts.findLastIndex((s) => /[^\s|]/.test(s) && !isQuestion(s));
+  return parts.slice(0, end + 1).join("");
+}
+
+/**
+ * A turn that ends with a question to tap: what was said before it. Questions that close that text go
+ * whatever their words, because the lifter can only answer the one to tap; an earlier one goes when it asks the same.
+ */
 export function askText(earlier: readonly string[], question: string): string {
-  const kept = earlier.flatMap((text): string[] => splitBubbles(text)).map((bubble) =>
-    // Sentences with the space after them, so what stays keeps its line breaks.
-    bubble.split(/(?<=[.!?…]["')\]]*\s+)/).filter((s) => !(/\?["')\]]*\s*$/.test(s) && sameQuestion(s, question))).join("").trim());
+  const kept = splitBubbles(beforeQuestions(sentences(earlier.join(BREAK)))).map((bubble: string) =>
+    sentences(bubble).filter((s) => !(isQuestion(s) && sameQuestion(s, question))).join("").trim());
   return [...kept.filter(Boolean), question].join(BREAK);
+}
+
+/** A turn's text on its way to the lifter, a sentence at a time: a question waits until more follows, because ask_user may ask it instead. */
+export function liveText() {
+  let held = "";
+  return {
+    /** Takes what was written and returns what can be shown. */
+    add(delta: string): string {
+      held += delta;
+      const out = beforeQuestions(sentences(held).slice(0, -1));
+      held = held.slice(out.length);
+      return out;
+    },
+    /** What is still held back. */
+    rest(): string {
+      const out = held;
+      held = "";
+      return out;
+    },
+  };
+}
+
+export function* say(delta: string): Generator<{ type: "text"; delta: string }> {
+  if (delta) yield { type: "text", delta };
 }
 
 const isAsk = (v: unknown): v is { ask: Ask } => !!v && typeof v === "object" && "ask" in v && typeof (v as { ask: Ask }).ask?.question === "string";
@@ -71,21 +107,23 @@ export async function callTool(run: Pick<CoachRun, "tools" | "runTool">, name: s
 export async function* runCoach(p: Provider, run: CoachRun, fetchImpl: typeof fetch = fetch): AsyncGenerator<CoachEvent> {
   const messages: Message[] = [{ role: "system", content: run.system }, ...run.history];
   const earlier: string[] = [];
+  const live = liveText();
 
   for (let step = 0; step < (run.maxSteps ?? 6); step++) {
     let result;
     for await (const ev of chatStream(p, { messages, tools: run.tools, signal: run.signal }, fetchImpl)) {
-      if (ev.type === "text") yield { type: "text", delta: ev.delta };
+      if (ev.type === "text") yield* say(live.add(ev.delta));
       else if (ev.type === "done") result = ev.result;
     }
     if (!result) break;
     if (!result.toolCalls.length) {
+      yield* say(live.rest());
       yield { type: "done", text: [...earlier, result.text].join(BREAK) };
       return;
     }
     if (result.text.trim()) {
       earlier.push(result.text.trim());
-      yield { type: "text", delta: BREAK };
+      yield* say(live.add(BREAK));
     }
     messages.push({
       role: "assistant",
@@ -106,6 +144,6 @@ export async function* runCoach(p: Provider, run: CoachRun, fetchImpl: typeof fe
       return;
     }
   }
-  yield { type: "text", delta: FALLBACK };
+  yield* say(live.rest() + FALLBACK);
   yield { type: "done", text: [...earlier, FALLBACK].join(BREAK) };
 }

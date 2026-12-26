@@ -10,7 +10,7 @@ export const isHealthNoteKind = (v: unknown): v is HealthNoteKind => typeof v ==
 export const healthNote = (kind: HealthNoteKind, day: string, text: string): string => `${HEALTH_NOTES[kind]} (${day}): ${text}`;
 
 /** The stop signs nobody has cleared yet. `notes` come newest first. */
-export function openStopSigns(notes: readonly string[]): string[] {
-  const cleared = notes.findIndex((n) => n.startsWith(`${HEALTH_NOTES.cleared} (`));
-  return (cleared < 0 ? notes : notes.slice(0, cleared)).filter((n) => n.startsWith(`${HEALTH_NOTES.stop_sign} (`));
+export function openStopSigns<T extends { note: string }>(notes: readonly T[]): T[] {
+  const cleared = notes.findIndex((n) => n.note.startsWith(`${HEALTH_NOTES.cleared} (`));
+  return (cleared < 0 ? notes : notes.slice(0, cleared)).filter((n) => n.note.startsWith(`${HEALTH_NOTES.stop_sign} (`));
 }
