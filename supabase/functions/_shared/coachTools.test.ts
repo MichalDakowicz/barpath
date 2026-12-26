@@ -343,6 +343,8 @@ test("dates and planned days carry their weekday by the lifter's clock", async (
   assert.equal(said.today, "Thu 24 Dec, today: today's session is done");
   assert.equal(said.next_time[0]!.day, "Mon 28 Dec, in 4 days (next week)");
   assert.deepEqual(said.sessions.map((s) => `${s.day}: ${s.session}`), ["Mon 28 Dec, in 4 days (next week): Lower", "Tue 29 Dec, in 5 days (next week): Full", "Thu 31 Dec, in 7 days (next week): Upper"]);
+  // Bug: a plan of one day is set beside seven days of sets, and the coach says they are short of it.
+  assert.equal(((await ny("weekly_volume", {})) as { groups: { plan_a_week: string }[] }).groups[0]!.plan_a_week, "3 a week, only since Thu 24 Dec, today");
   // The planner gets the plan as it is saved, and so does the coach that writes changes itself.
   for (const plan of [await ny("get_plan", {}, true), await ny("get_plan", { template: true })] as { trainingDays: string[]; coming: string[]; updatedAt: string; sessions: { id: string }[] }[]) {
     assert.deepEqual(plan.coming.slice(0, 2), ["Mon 28 Dec, in 4 days (next week): Lower", "Tue 29 Dec, in 5 days (next week): Full"]);

@@ -35,8 +35,13 @@ describe("the log as the coach reads it", () => {
     const round = [{ day: null, at: null, session: { id: "a", name: "A", exercises: [{ exerciseId: "row", sets: [{ reps: 5, kind: "warmup" as const }, { reps: 8 }, { reps: 8 }] }] } }];
     const planned = weekPlanned(round, [1, 3, 5], exerciseById);
     const marks = landmarksFor(null, []);
-    expect(weekFacts(input, planned).groups).toEqual([
+    const beside = (trained: string[], next: string | null = "2026-12-28", days = 7) => weekFacts({ ...input, days }, { sets: planned, trained, next, today: "2026-12-26" }).groups[0]!;
+    expect(beside(["2026-12-24", "2026-12-19"])).toEqual(
       { group: "back", covers: "lats, middle back, lower back", sets: 5, range_a_week: `${marks.back.mev} to ${marks.back.mrv}`, logged_is: "below the range", plan_a_week: 6 },
+    );
+    // Bug: "5 sets under what your plan calls for", for a plan that starts on Monday or had no full week yet.
+    expect([beside([]), beside([], null), beside(["2026-12-24", "2026-12-20"]), beside(["2026-12-19"], null, 3)].map((g) => g.plan_a_week)).toEqual([
+      "6 a week, starting 2026-12-28", "6 a week, not started yet", "6 a week, only since 2026-12-20", 6,
     ]);
     expect(weekSaid(planned, marks)).toContain(`back 6 (range ${marks.back.mev} to ${marks.back.mrv})`);
   });

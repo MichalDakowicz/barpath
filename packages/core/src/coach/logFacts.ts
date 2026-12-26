@@ -97,9 +97,27 @@ export function weekPlanned(coming: readonly Coming[], trainingDays: readonly nu
 export const weekSaid = (planned: Partial<Record<Muscle, number>>, marks: Record<Muscle, Landmarks>): string =>
   MUSCLES.map((m) => `${m} ${planned[m] ?? 0} (range ${marks[m].mev} to ${marks[m].mrv})`).join(", ");
 
-/** What weekly_volume tells the coach. `planned` is null without a plan. */
-export function weekFacts(a: WeekInput, planned: Partial<Record<Muscle, number>> | null) {
+/** The plan beside the log: its sets a week, the days it was trained so far and the day of its next session. */
+export interface PlanBeside {
+  sets: Partial<Record<Muscle, number>>;
+  trained: readonly string[];
+  next: string | null;
+  today: string;
+}
+
+/** What to say after the plan's sets a week while it was not trained for all of the last `days`; empty once it was. */
+function planSince(plan: PlanBeside, days: number): string {
+  const first = [...plan.trained].sort()[0];
+  if (!first) return plan.next ? `, starting ${plan.next}` : ", not started yet";
+  return Date.parse(plan.today) - Date.parse(first) >= Math.max(7, days) * DAY_MS ? "" : `, only since ${first}`;
+}
+
+/** What weekly_volume tells the coach. `plan` is null without one. */
+export function weekFacts(a: WeekInput, plan: PlanBeside | null) {
   const { days, muscles } = weekCounted(a);
+  const planned = plan?.sets;
+  // Sets from before the plan are not short of it.
+  const since = plan && planSince(plan, days);
   const shown = muscles.filter((m) => m.sets || planned?.[m.muscle]);
   const covers = (m: Muscle) => groupCovers(m).join(", ");
   return {
@@ -111,7 +129,7 @@ export function weekFacts(a: WeekInput, planned: Partial<Record<Muscle, number>>
       ...(days !== 7 && { a_week: m.a_week }),
       range_a_week: `${m.mev} to ${m.mrv}`,
       logged_is: m.a_week < m.mev ? "below the range" : m.a_week > m.mrv ? "above the range" : "in the range",
-      ...(planned && { plan_a_week: planned[m.muscle] ?? 0 }),
+      ...(planned && { plan_a_week: since ? `${planned[m.muscle] ?? 0} a week${since}` : (planned[m.muscle] ?? 0) }),
     })),
     no_sets: muscles.filter((m) => !shown.includes(m)).map((m) => m.muscle).join(", "),
   };
