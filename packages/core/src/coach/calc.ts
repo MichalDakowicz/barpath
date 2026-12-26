@@ -2,7 +2,8 @@ import { e1rm, loadFor } from "../e1rm";
 import { plateMath, STANDARD_PLATES, type PlateStock } from "../plates";
 import type { LoggedSet } from "../pr";
 import { isWorkSet } from "../setKind";
-import { exerciseById } from "../exercises";
+import type { ExerciseLookup } from "../exercises";
+import { primaryMuscles } from "../muscles";
 
 const round = (n: number, step: number) => Math.round(n / step) * step;
 const clean = (n: number) => Math.round(n * 100) / 100;
@@ -39,12 +40,12 @@ export interface MuscleVolume {
 }
 
 /** Hard sets per primary muscle between two ISO timestamps, most-trained first. */
-export function weeklyVolume(sets: readonly LoggedSet[], from: string, to: string): MuscleVolume[] {
+export function weeklyVolume(sets: readonly LoggedSet[], from: string, to: string, lookup: ExerciseLookup): MuscleVolume[] {
   const counts = new Map<string, number>();
   for (const s of sets) {
     if (s.at < from || s.at >= to || !isWorkSet(s)) continue;
-    const muscles = exerciseById(s.exerciseId)?.muscles;
-    for (const m of muscles?.length ? [muscles[0]!] : ["unknown"]) counts.set(m, (counts.get(m) ?? 0) + 1);
+    const muscle = primaryMuscles(s.exerciseId, lookup)[0] ?? "unknown";
+    counts.set(muscle, (counts.get(muscle) ?? 0) + 1);
   }
   return [...counts].map(([muscle, n]) => ({ muscle, sets: n })).sort((a, b) => b.sets - a.sets || a.muscle.localeCompare(b.muscle));
 }

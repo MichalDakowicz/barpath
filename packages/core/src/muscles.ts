@@ -1,4 +1,4 @@
-import { exerciseById } from "./exercises";
+import { exerciseById, type ExerciseLookup } from "./exercises";
 import type { LoggedSet } from "./pr";
 import { isWorkSet } from "./setKind";
 
@@ -49,21 +49,26 @@ const LIBRARY_GROUP: Record<string, Muscle> = {
   forearms: "forearms",
 };
 
-/** The starter lifts carry no muscles on the client (only the library rows do). */
-const STARTER_MUSCLES: Record<string, Muscle[]> = {
-  squat: ["quads"],
+/** The starter lifts carry no muscles on the client (only the library rows do). Same names as the library. */
+const STARTER_MUSCLES: Record<string, string[]> = {
+  squat: ["quadriceps"],
   bench: ["chest"],
   deadlift: ["hamstrings"],
   ohp: ["shoulders"],
-  row: ["back"],
-  pullup: ["back"],
+  row: ["lats"],
+  pullup: ["lats"],
 };
 
+/** An exercise's primary muscles by their library names; empty when unknown. */
+export function primaryMuscles(exerciseId: string, lookup: ExerciseLookup = exerciseById): readonly string[] {
+  const raw = lookup(exerciseId)?.muscles;
+  return raw?.length ? raw : (STARTER_MUSCLES[exerciseId] ?? []);
+}
+
 /** Muscle groups an exercise trains (its primary muscles), without repeats; empty when unknown. */
-export function musclesOf(exerciseId: string): Muscle[] {
-  const raw = exerciseById(exerciseId)?.muscles;
-  const groups = raw?.length ? raw.map((m) => LIBRARY_GROUP[m.toLowerCase()]) : STARTER_MUSCLES[exerciseId];
-  return [...new Set((groups ?? []).filter((m): m is Muscle => !!m))];
+export function musclesOf(exerciseId: string, lookup?: ExerciseLookup): Muscle[] {
+  const groups = primaryMuscles(exerciseId, lookup).map((m) => LIBRARY_GROUP[m.toLowerCase()]);
+  return [...new Set(groups.filter((m): m is Muscle => !!m))];
 }
 
 export const MAX_TRAINED = 4;

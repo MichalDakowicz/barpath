@@ -38,6 +38,14 @@ export function setLibrary(list: readonly Exercise[]) {
 
 export const exerciseById = (id: string): Exercise | undefined => EXERCISES.find((e) => e.id === id) ?? library.get(id);
 
+export type ExerciseLookup = (id: string) => Exercise | undefined;
+
+/** `exerciseById` over a list of its own. The Edge Functions serve many lifters at once, so they must never use `setLibrary`. */
+export function exerciseLookup(list: readonly Exercise[]): ExerciseLookup {
+  const own = new Map([...list, ...EXERCISES].map((e) => [e.id, e]));
+  return (id) => own.get(id);
+}
+
 /** Starters first, then the library by name. */
 export const allExercises = (): Exercise[] => [...EXERCISES, ...[...library.values()].sort((a, b) => a.name.localeCompare(b.name))];
 
