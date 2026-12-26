@@ -1,5 +1,5 @@
-import type { PlanSession } from "../plan";
 import { localDay } from "../prEntry";
+import { writePlanChange } from "./planChange";
 
 /** One message of the chat, as stored. */
 export interface ChatMessage {
@@ -117,9 +117,6 @@ const CHANGE_COLUMNS = "id, kind, status, summary, plan_id, before, after, creat
 
 const changeFrom = (r: ChangeRow): CoachChange => ({ id: r.id, kind: r.kind, status: r.status, summary: r.summary, planId: r.plan_id, before: r.before, after: r.after, at: r.created_at, updatedAt: r.updated_at });
 
-/** A plan change's `before` / `after` as sessions. */
-export const sessionsOf = (v: unknown): PlanSession[] => (Array.isArray(v) ? (v as PlanSession[]) : []);
-
 /** Talk to the coach and manage what it changed. Everything runs as the signed-in lifter. */
 export function createCoachClient(backend: CoachBackend | null) {
   const db = backend;
@@ -233,7 +230,17 @@ export function createCoachClient(backend: CoachBackend | null) {
       if (error) throw new Error("status");
     },
 
-    /** Puts a profile change back as it was. Plan changes are undone by the app's plan store. */
+    /**
+     * Accepts a proposed plan change or undoes an applied one, on the server's copy of the plan. False
+     * when the plan was edited since and so stays as it is; `changeRefusal` has the words for it.
+     */
+    async settlePlan(change: CoachChange): Promise<boolean> {
+      if (!db || !(await writePlanChange(db, change))) return false;
+      await this.setStatus(change.id, change.status === "proposed" ? "applied" : "undone");
+      return true;
+    },
+
+    /** Puts a profile change back as it was. */
     async undoProfile(change: CoachChange): Promise<void> {
       if (!db) return;
       const { error } = await db.from("profile").update(change.before).not("id", "is", null);

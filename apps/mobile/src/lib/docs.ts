@@ -27,7 +27,6 @@ interface DocStoreOptions<T, R> {
 export function createDocStore<T extends { id: string }, R>({ table, columns, fromRow, toRow, pushOrder, orphaned, onConflict, uniqueKey }: DocStoreOptions<T, R>) {
   let owner: string | null = null;
   let docs: T[] = [];
-  let busy = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const listeners = new Set<() => void>();
 
@@ -101,10 +100,14 @@ export function createDocStore<T extends { id: string }, R>({ table, columns, fr
         pushing = null;
       }));
 
-  async function sync() {
+  // One pass at a time; a caller during one gets that pass.
+  let syncing: Promise<boolean> | null = null;
+  const sync = () => (syncing ??= pass().finally(() => (syncing = null)));
+
+  /** Push, then pull. Resolves false when the server couldn't be reached. */
+  async function pass(): Promise<boolean> {
     const user = owner;
-    if (!user || busy) return;
-    busy = true;
+    if (!user) return false;
     let ok = false;
     try {
       ok = await pushOnce();
@@ -122,11 +125,10 @@ export function createDocStore<T extends { id: string }, R>({ table, columns, fr
       }
     } catch {
       ok = false;
-    } finally {
-      busy = false;
     }
     if (!ok) schedule(RETRY_MS);
     else if (owner === user && loadDirtyDocs(table, user).length) schedule(0);
+    return ok;
   }
 
   return {
@@ -147,6 +149,11 @@ export function createDocStore<T extends { id: string }, R>({ table, columns, fr
       const ok = await pushOnce();
       // Joined a push that began before the caller's save: send what it missed.
       return ok && owner && loadDirtyDocs(table, owner).length ? pushOnce() : ok;
+    },
+    /** Pull again and wait for it, after a write that went straight to the server. A pull already under way may be too old, so it doesn't count. */
+    pull: async () => {
+      await syncing;
+      return sync();
     },
     /** Pull again now, for when the server changed docs as a side effect of another write. */
     refresh: () => schedule(0),
