@@ -2,15 +2,15 @@
 // answer as server-sent events and runs tools with the lifter's own JWT (so RLS applies).
 // Nothing here logs a key, a message or a tool result.
 
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { CLAUDE_TURN_MS, claudeClient, runClaude } from "../_shared/claude.ts";
 import { decryptKey, importSecret, rowId } from "../_shared/crypto.ts";
-import { type CoachRun, runCoach } from "../_shared/coachLoop.ts";
+import { type CoachRun, type Placed, runCoach } from "../_shared/coachLoop.ts";
 import { assertPublicUrl } from "../_shared/hosts.ts";
 import { LlmError } from "../_shared/llm.ts";
 import { mintUserJwt } from "../_shared/mcp.ts";
 import { usageRecorder } from "../_shared/usage.ts";
-import { CLAUDE_PROVIDER, coachSystemPrompt, modelHistory, splitBubbles, withQuote } from "../_shared/core.js";
+import { blocksUnder, CLAUDE_PROVIDER, coachSystemPrompt, MAX_BLOCK_JSON, MAX_BLOCKS, modelHistory, readPlaced, splitBubbles, withQuote } from "../_shared/core.js";
 import { coachTools, stopSigns, tools, validDay } from "./tools.ts";
 
 const url = Deno.env.get("SUPABASE_URL")!;
@@ -25,7 +25,7 @@ const reply = (status: number, body: Record<string, unknown>) => Response.json(b
 
 const privateOrigins = (Deno.env.get("LLM_PRIVATE_ORIGINS") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 const LIMIT = { bucket: "coach", max: 20, seconds: 60 };
-const MAX_BODY = 16 * 1024;
+const MAX_BODY = 16 * 1024 + MAX_BLOCKS * MAX_BLOCK_JSON;
 const MAX_MESSAGE = 2000;
 const MAX_REPLY = 20000;
 const HISTORY = 30;
@@ -36,7 +36,17 @@ const KEEP_ALIVE_MS = 2_000;
 const LEFT_CHECK_MS = 3_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-type Row = { id: string; role: "user" | "assistant"; content: string; interrupted: boolean; reply_to: string | null; created_at: string };
+type Row = { id: string; role: "user" | "assistant"; content: string; interrupted: boolean; reply_to: string | null; created_at: string; blocks?: unknown };
+
+/** Adds messages. When the database will not take the pictures under them, the words are saved without. */
+async function addMessages<T extends { blocks: unknown }>(db: SupabaseClient, rows: T[]) {
+  const add = (list: object[]) => db.from("chat_message").insert(list).select("id, role");
+  const plain = () => add(rows.map(({ blocks: _blocks, ...row }) => row));
+  if (!rows.some((r) => r.blocks)) return await plain();
+  const saved = await add(rows);
+  // A code comes from the database itself: it refused, so nothing is in it yet.
+  return saved.error?.code ? await plain() : saved;
+}
 
 async function handle(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
@@ -111,7 +121,7 @@ async function handle(req: Request): Promise<Response> {
   const [signs, profile, past, quoted] = await Promise.all([
     stopSigns(db),
     db.from("profile").select("tone").maybeSingle(),
-    db.from("chat_message").select("id, role, content, interrupted, reply_to, created_at").order("created_at", { ascending: false }).limit(HISTORY),
+    db.from("chat_message").select("*").order("created_at", { ascending: false }).limit(HISTORY),
     quoteId ? db.from("chat_message").select("id, role, content").eq("id", quoteId).maybeSingle() : Promise.resolve({ data: null }),
   ]);
   const earlier = ((past.data ?? []) as Row[]).reverse();
@@ -125,18 +135,18 @@ async function handle(req: Request): Promise<Response> {
   // Created-at values only ever go up, so the chat keeps its order whatever the clocks say.
   let lastAt = latest ? Date.parse(latest.created_at) : 0;
   const next = () => new Date((lastAt = Math.max(Date.now(), lastAt + 1))).toISOString();
+  const seen: Placed[] = readPlaced(body.blocks);
+  const under = (blocks: unknown[]) => (blocks.length ? blocks : null);
   const partialRows = partial.map((content, i) => ({
     role: "assistant" as const,
     content,
     interrupted: i === partial.length - 1,
     reply_to: i === 0 && latest?.reply_to ? latest.id : null,
+    blocks: under(blocksUnder(seen, i)),
     created_at: next(),
   }));
-  const saved = await db
-    .from("chat_message")
-    // Every row names every column: a multi-row insert sends a missing key as null, not the default.
-    .insert([...partialRows, { role: "user", content: message, interrupted: false, reply_to: quote?.id ?? null, created_at: next() }])
-    .select("id, role");
+  // Every row names every column: a multi-row insert sends a missing key as null, not the default.
+  const saved = await addMessages(db, [...partialRows, { role: "user", content: message, interrupted: false, reply_to: quote?.id ?? null, blocks: null, created_at: next() }]);
   const messageId = (saved.data as { id: string; role: string }[] | null)?.find((r) => r.role === "user")?.id;
   if (saved.error || !messageId) return reply(500, { error: "server_error" });
 
@@ -159,21 +169,25 @@ async function handle(req: Request): Promise<Response> {
   const newest = () => db.from("chat_message").select("id").order("created_at", { ascending: false }).limit(1).maybeSingle();
 
   // The coach's reply is saved as one row per bubble, the question's options on the last one, the
-  // first quoting the lifter's message when that one quoted something. If the lifter's message is no
-  // longer the newest row, they interrupted and the next request has taken over: save nothing.
+  // first quoting the lifter's message when that one quoted something, each with the pictures shown under
+  // it. If the lifter's message is no longer the newest row, they interrupted and the next request has taken over: save nothing.
   // Returns false when the save failed.
-  const saveReply = async (text: string, ask: unknown): Promise<boolean> => {
+  const saveReply = async (text: string, ask: unknown, shown: Placed[]): Promise<boolean> => {
     const bubbles = splitBubbles(text.slice(0, MAX_REPLY));
     if (!bubbles.length) return true;
     const last = await newest();
     if (last.error) return false;
     if (last.data?.id !== messageId) return true;
-    const { error } = await db.from("chat_message").insert(
+    // The question comes last, with its answers right below it: a picture stands under the text before.
+    const end = Math.max(0, bubbles.length - (ask ? 2 : 1));
+    const { error } = await addMessages(
+      db,
       bubbles.map((content, i) => ({
         role: "assistant",
         content,
         ask: i === bubbles.length - 1 ? (ask ?? null) : null,
         reply_to: i === 0 && quote ? messageId : null,
+        blocks: i > end ? null : under(blocksUnder(shown, i, i === end)),
         created_at: next(),
       })),
     );
@@ -213,12 +227,14 @@ async function handle(req: Request): Promise<Response> {
     const send = (o: Record<string, unknown>) => {
       if (!cancelled) controller.enqueue(enc.encode(`data: ${JSON.stringify(o)}\n\n`));
     };
+    const shown: Placed[] = [];
     const alive = claude ? setInterval(() => !cancelled && controller.enqueue(enc.encode(": keep-alive\n\n")), KEEP_ALIVE_MS) : undefined;
     try {
       for await (const ev of start((name) => send({ type: "tool", name }))) {
         if (cancelled && !claude) break;
+        if (ev.type === "block") shown.push({ at: ev.at, block: ev.block });
         if (ev.type === "done") {
-          send((await saveReply(ev.text, ev.ask)) ? { type: "done" } : { type: "error", status: 500, detail: "server_error" });
+          send((await saveReply(ev.text, ev.ask, shown)) ? { type: "done" } : { type: "error", status: 500, detail: "server_error" });
         } else send(ev);
       }
     } catch (e) {

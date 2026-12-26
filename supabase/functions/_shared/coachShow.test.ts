@@ -1,0 +1,95 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { coachTools } from "../coach/tools.ts";
+import { CLAUDE_PLANNER_TOOLS, drawnBlock } from "./core.js";
+import { mcpTools } from "../mcp/specs.ts";
+
+type Row = Record<string, unknown>;
+const now = () => new Date("2026-11-25T12:00:00Z");
+const ago = (days: number) => new Date(now().getTime() - days * 86_400_000).toISOString();
+
+const session = { id: "push", name: "Push", exercises: [{ exerciseId: "bench", sets: [{ reps: 5, weight: 92.5 }, { reps: 5, weight: 92.5 }] }] };
+const library = [
+  { id: "bench", name: "Bench press", short_name: "bench", accent: "blue", equipment: "barbell", primary_muscles: ["chest"], movement_pattern: null, is_compound: true },
+];
+
+/** The tables as the lifter's own rights show them, and what was asked of each. */
+function lifter(over: Record<string, Row[]> = {}, said: string[] | undefined = ["how is my bench?"]) {
+  const tables: Record<string, Row[]> = {
+    exercise: library,
+    workout_set: [60, 30, 2].map((d, i) => ({ id: `s${d}`, exercise_id: "bench", weight: 80 + i * 5, reps: 5, rpe: null, performed_at: ago(d) })),
+    plan: [{ id: "plan-1", name: "Base", active: true, training_days: [1, 3], sessions: [session], blocks: null, cycle_start: null }],
+    profile: [{ birth_year: 1990, experience: null }],
+    ...over,
+  };
+  const db = {
+    from(table: string) {
+      let data = tables[table] ?? [];
+      const query: Row = {
+        eq: (key: string, value: unknown) => ((data = data.filter((r) => !(key in r) || r[key] === value)), query),
+        in: (key: string, ids: unknown[]) => ((data = data.filter((r) => ids.includes(r[key]))), query),
+        gte: (key: string, value: string) => ((data = data.filter((r) => String(r[key]) >= value)), query),
+        then: (resolve: (r: unknown) => void) => resolve({ data, error: null }),
+        maybeSingle: () => ({ then: (resolve: (r: unknown) => void) => resolve({ data: data[0] ?? null, error: null }), overrideTypes() { return this; } }),
+      };
+      for (const step of ["select", "order", "limit", "range", "not"]) query[step] = () => query;
+      return query;
+    },
+  };
+  const run = coachTools(db as unknown as Parameters<typeof coachTools>[0], now, undefined, false, said);
+  return (args: Row) => run("show", args) as Promise<{ block: Row & { text: string } }>;
+}
+
+// Bug: the picture holds numbers the model sent along, not those of the lifter.
+test("a picture is drawn from the lifter's data, whatever else the model sends", async () => {
+  const show = lifter();
+  const { block: trend } = await show({ component: "lift_trend", exercise_id: "bench", now: 200, points: [{ day: "2026-01-01", value: 200 }], name: "Lie" });
+  assert.equal(trend.text, "Bench press: estimated max 105 kg, up 11.5 kg in 8 weeks.");
+  const { block: day } = await show({ component: "session", exercises: [{ name: "Lie", sets: "9×9" }] });
+  assert.equal(day.text, "Push: Bench press 2×5 @ 92.5 kg.");
+  for (const b of [trend, day]) assert.ok(drawnBlock(b), "the app can draw it");
+});
+
+// Bug: a mistyped id ends the turn or draws an empty box instead of telling the model what there is.
+test("an unknown component, exercise or session is refused in words the model can act on", async () => {
+  const show = lifter();
+  await assert.rejects(show({ component: "pie" }), /component must be lift_trend, bar_load, session or volume/);
+  await assert.rejects(show({ component: "lift_trend", exercise_id: "bnech" }), /unknown exercise id bnech; find ids with search_exercises/);
+  // Another lifter's session is in no plan these rights can read, so it is as unknown as a mistyped one.
+  await assert.rejects(show({ component: "session", session_id: "someone-elses" }), /no such session in their active plan; it has Push \(push\)/);
+  await assert.rejects(lifter({ plan: [] })({ component: "session" }), /no active plan/);
+});
+
+// Bugs: a made-up load is drawn; or one from the plan or a set is refused, and the picture never comes.
+test("a loaded bar takes a weight of theirs only", async () => {
+  await assert.rejects(lifter()({ component: "bar_load", exercise_id: "bench", weight: 120, reps: 5 }), /backs up 120 kg.*plan this week: 92.5 kg/);
+  for (const weight of [92.5, 85]) assert.equal((await lifter()({ component: "bar_load", exercise_id: "bench", weight, reps: 5 })).block.weight, weight);
+  const skipped = { workout_set: [{ id: "x", exercise_id: "bench", weight: 130, reps: 5, rpe: null, skipped: true, performed_at: ago(3) }] };
+  await assert.rejects(lifter(skipped)({ component: "bar_load", exercise_id: "bench", weight: 130, reps: 5 }), /backs up 130/);
+});
+
+// Bugs: three calls side by side all get through because each looks before the others are done; or a call that was
+// refused uses up one of the two.
+test("two pictures a turn, also when the calls run side by side", async () => {
+  const show = lifter();
+  await assert.rejects(show({ component: "pie" }));
+  const trend = () => show({ component: "lift_trend", exercise_id: "bench" });
+  const done = await Promise.allSettled([trend(), trend(), trend()]);
+  assert.deepEqual(done.map((d) => d.status), ["fulfilled", "fulfilled", "rejected"]);
+  await assert.rejects(trend(), /2 pictures a turn at most/);
+});
+
+// Bug: a lifter with chest pain is told to see a doctor above a picture of a loaded bar.
+test("no loads while a stop sign is open, and no max for someone who can be under 18", async () => {
+  const ill = lifter({ coach_note: [{ note: "Stop sign (2026-11-20): chest pain", created_at: ago(5) }] });
+  for (const args of [{ component: "bar_load", exercise_id: "bench", weight: 85, reps: 5 }, { component: "session" }]) await assert.rejects(ill(args), /stop sign is not cleared.*chest pain/);
+  await ill({ component: "lift_trend", exercise_id: "bench" });
+  await assert.rejects(lifter({ profile: [{ birth_year: 2009 }] })({ component: "bar_load", exercise_id: "bench", weight: 90, reps: 1 }), /under 18/);
+});
+
+// Bug: the planner or an agent outside the app gets a tool whose picture nobody sees, and says it showed something.
+test("only the coach in the app can show", async () => {
+  for (const tools of [CLAUDE_PLANNER_TOOLS, mcpTools]) assert.ok(!tools.some((t: { name: string }) => t.name === "show"));
+  const outside = coachTools({ from: () => assert.fail("nothing to read") } as unknown as Parameters<typeof coachTools>[0], now);
+  await assert.rejects(outside("show", { component: "volume" }), /unknown tool show/);
+});

@@ -131,7 +131,7 @@ test("the planner's fixed prompt holds the guide and names no tool it does not h
   const cited = prompt.match(/section "([^"]+)"/)?.[1];
   for (const part of [`\n## ${cited}\n`, "\n## Defaults for an ordinary plan\n", "\n## Checklist before showing a plan\n", "**Who gets which blocks.**", "\n## Fix the draft\n"]) assert.ok(prompt.includes(part), part);
   const own = new Set(tools.map((tool: { name: string }) => tool.name));
-  const others = [...COACH_TOOLS, ...CLAUDE_COACH_TOOLS, ...mcpTools].map((tool) => tool.name).filter((name) => !own.has(name));
+  const others = [...COACH_TOOLS, ...CLAUDE_COACH_TOOLS, ...mcpTools].map((tool) => tool.name).filter((name) => !own.has(name) && name !== "show"); // an ordinary word in the prompt
   assert.ok(others.includes("save_plan") && others.includes("ask_user"));
   assert.deepEqual([...others, "activate", "allow_avoided", "cycle_start"].filter((name) => new RegExp(`\\b${name}\\b`).test(prompt)), []);
 });
@@ -324,6 +324,25 @@ test("plan work waits until a refused note of the same step is put right", async
   await all(t.events);
   assert.deepEqual(t.sent.map((r) => r.body.model), ["claude-haiku-5-5", "claude-haiku-5-5", "claude-sonnet-5-6"]);
   assert.match(t.sent[1].body.messages.at(-1).content[0].content, /not started/);
+});
+
+// Bugs: after a picture the model has nothing to add, and the lifter reads "I could not finish that"; or a picture that
+// was refused in the same step holds the plan back.
+test("a picture can end the turn, and a refused one does not stop the plan", async () => {
+  const show = { tool: "show", id: "s", json: '{"component":"volume"}' };
+  const block = { id: "b", text: "Hard sets." };
+  const t = fake([answer("tool_use", { text: "Here are your sets." }, show), answer("end_turn")], { runTool: async () => ({ block }) });
+  const events = await all(t.events);
+  assert.deepEqual(events.filter((e) => e.type === "block" || e.type === "done"), [{ type: "block", at: 1, block }, { type: "done", text: `Here are your sets.${BREAK}` }]);
+
+  const refused = fake([answer("tool_use", show, plan("p")), answer("tool_use", card("c"))], {
+    runTool: async (name) => {
+      if (name === "show") throw new Error("no hard sets");
+      return {};
+    },
+  });
+  await all(refused.events);
+  assert.deepEqual(refused.sent.map((r) => r.body.model), ["claude-haiku-5-5", "claude-sonnet-5-6"]);
 });
 
 // Bug: a blank text block between thinking and a tool call goes back, and the API refuses the rest of the turn.
