@@ -94,7 +94,7 @@ export const exerciseFromRow = (r: ExerciseRow): Exercise => ({
   pattern: r.movement_pattern,
 });
 
-const MAIN_LIFTS = ["squat", "bench", "deadlift", "ohp"];
+export const MAIN_LIFTS = ["squat", "bench", "deadlift", "ohp"];
 
 /** Main lift trained longest ago (or never) is the one to nudge the user toward. */
 export function nextLift(sets: LoggedSet[]): { ex: Exercise; last: LoggedSet | null } {

@@ -1,4 +1,4 @@
-import { daysAgo, e1rmSeries, exerciseById, PR_LABEL, prTimeline, summarize, when, type PlateStock, type Profile } from "@barpath/core";
+import { daysAgo, e1rmSeries, exerciseById, MAIN_LIFTS, PR_LABEL, prTimeline, summarize, when, type PlateStock, type Profile } from "@barpath/core";
 import { StyleSheet, View } from "react-native";
 import { usePlans } from "../lib/plans";
 import { useSets } from "../lib/sets";
@@ -27,7 +27,8 @@ export function Today({ profile, bar, plates, onLift, onTrain, onPlans, onCoach 
   const sets = useSets();
   const plans = usePlans();
   const workouts = useWorkouts();
-  const lifts = summarize(sets);
+  const all = summarize(sets);
+  const lifts = MAIN_LIFTS.flatMap((id) => all.find((l) => l.exerciseId === id) ?? []);
   const recent = prTimeline(sets).filter((p) => daysAgo(p.set.at) <= 7);
 
   return (
@@ -40,7 +41,7 @@ export function Today({ profile, bar, plates, onLift, onTrain, onPlans, onCoach 
         {lifts.length === 0 ? (
           <Empty>
             <H2>Nothing here yet.</H2>
-            <Body>Log a few sets and your maxes land here.</Body>
+            <Body>Log a few sets of squat, bench, deadlift or overhead press and your maxes land here.</Body>
           </Empty>
         ) : (
           <View style={s.wall}>
