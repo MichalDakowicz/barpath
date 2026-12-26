@@ -237,7 +237,7 @@ describe("who answers", () => {
     expect(calls.map((c) => c.opts.provider)).toEqual(["gemini", "anthropic"]);
   });
 
-  it("retries with the same provider and says who else could answer", async () => {
+  it("retries with the provider that is on now, after saying who else could answer", async () => {
     const { client, calls } = fake();
     const { pick, providers } = picker();
     const chat = chatWith(client, providers);
@@ -246,10 +246,10 @@ describe("who answers", () => {
     calls[0]!.emit({ type: "error", status: 402, detail: "monthly_limit" });
     calls[0]!.end();
     await flush();
-    expect(chat.getState().error).toContain("Claude can answer too");
+    expect(chat.getState().error).toContain("Claude can answer too: switch below and press Retry.");
     pick.now = "anthropic";
     chat.retry(chat.getState().items.at(-1)!.id);
     await flush();
-    expect(calls[1]!.opts.provider).toBe("gemini");
+    expect(calls[1]!.opts.provider).toBe("anthropic");
   });
 });

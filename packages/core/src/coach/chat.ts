@@ -47,10 +47,10 @@ export interface CoachChatOptions {
 type Reply = { replyTo?: string; partial?: string; provider?: string };
 
 /** An error's words, naming who else could answer when the fault is the provider's. */
-function errorText(e: Extract<CoachEvent, { type: "error" }>, others: string[]): string {
+function errorText(e: Extract<CoachEvent, { type: "error" }>, others: string[], retry: boolean): string {
   const message = coachEventMessage(e);
   if (!others.length || !anotherMayAnswer(e)) return message;
-  return `${message} ${others.join(" or ")} can answer too: switch below and send again.`;
+  return `${message} ${others.join(" or ")} can answer too: switch below and ${retry ? "press Retry" : "send again"}.`;
 }
 
 /**
@@ -122,7 +122,7 @@ export function createCoachChat({ client, loadErrorText, revealMs = 700, lateRel
         } else if (e.type === "tool") set({ tool: e.name });
         else if (e.type === "error") {
           failed = true;
-          set({ error: errorText(e, providers?.others(provider) ?? []) });
+          set({ error: errorText(e, providers?.others(provider) ?? [], !accepted) });
         }
       },
       {
@@ -253,7 +253,8 @@ export function createCoachChat({ client, loadErrorText, revealMs = 700, lateRel
       const m = state.items.find((x) => x.id === id);
       if (!m?.unsent || state.live) return;
       set((s) => ({ items: s.items.filter((x) => x.id !== id) }));
-      void start(m.content, m.unsent);
+      // A retry is a new press: it goes to whoever is on now.
+      void start(m.content, { ...m.unsent, provider: providers?.current() });
     },
 
     startReply: (m: ChatItem) => set({ replying: m }),
