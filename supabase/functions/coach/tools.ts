@@ -231,6 +231,10 @@ export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(
         const newId = () => crypto.randomUUID();
         const plan = parsePlanArgs({ ...args, blocks: Array.isArray(args.blocks) ? args.blocks.map((b) => ({ id: newId(), ...b })) : args.blocks }, newId);
         if (!plan.sessions.some((s) => s.exercises.length)) throw new BadToolArgs("the plan has no exercises");
+        if (plan.blocks?.some((b) => b.kind === "test" || b.kind === "realization")) {
+          const born = (await profile()).birth_year;
+          if (born !== null && now().getUTCFullYear() - born < 18) throw new BadToolArgs("the lifter is under 18: no test or realization block, and no max attempt");
+        }
         const names = await allowedExercises(exerciseIdsIn(plan.sessions));
         return { ...(await proposeNewPlan({ ...plan, blocks: plan.blocks ?? [] }, names)), note: CARD_NOTE };
       }
