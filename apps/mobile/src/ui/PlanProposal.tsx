@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { fonts } from "../theme/fonts";
 import { useTheme } from "../theme/useTheme";
+import { SessionLines } from "./SessionLines";
 import { Body } from "./Type";
 
 const BLOCK_COLOR: Record<BlockKind, string> = { accumulation: brights.blue, intensification: brights.orange, realization: brights.red, test: brights.yellow, deload: brights.green };
@@ -55,13 +56,7 @@ export function PlanProposal({ draft }: { draft: NewPlanDraft }) {
       </View>
       <View style={[s.day, { minHeight: tallest }]} onLayout={(e) => setTallest(Math.max(tallest, e.nativeEvent.layout.height))}>
         <Text style={[s.name, { color: colors.fg }]}>{day.name}</Text>
-        {day.exercises.map((e, i) => (
-          <View key={i} accessible style={[s.exercise, i > 0 && { borderTopWidth: 1, borderColor: colors.line }]}>
-            <Body style={s.lift}>{e.name}</Body>
-            <Body style={{ color: colors.muted, fontVariant: ["tabular-nums"] }}>{e.sets}</Body>
-          </View>
-        ))}
-        {day.weightNote && <Text style={[s.note, { color: colors.muted }]}>{day.weightNote}</Text>}
+        <SessionLines exercises={day.exercises} note={day.weightNote} />
       </View>
     </>
   );
@@ -81,7 +76,4 @@ const s = StyleSheet.create({
   tabText: { fontFamily: fonts.display, fontSize: 18, textTransform: "uppercase" },
   day: { paddingHorizontal: 16, paddingTop: 14 },
   name: { fontFamily: fonts.display, fontSize: 20, lineHeight: 23, textTransform: "uppercase", marginBottom: 6 },
-  exercise: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", columnGap: 16, paddingVertical: 7 },
-  note: { fontFamily: fonts.body, fontSize: 13.5, lineHeight: 20, marginTop: 6 },
-  lift: { fontFamily: fonts.bodyBold },
 });

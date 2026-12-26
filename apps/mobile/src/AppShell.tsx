@@ -74,8 +74,8 @@ export function AppShell({ user }: { user: User }) {
   }, [page, planRoute, setup.open]);
 
   const meta = user.user_metadata as { full_name?: string; avatar_url?: string };
-  const openPlan = (id: string) => {
-    setPlanRoute({ planId: id });
+  const openPlan = (id: string, sessionId?: string) => {
+    setPlanRoute({ planId: id, sessionId });
     setPage("plan");
   };
   const openLift = (id: string) => {
@@ -150,7 +150,7 @@ export function AppShell({ user }: { user: User }) {
         ) : page === "gym" && gymId ? (
           <GymScreen id={gymId} onGone={() => setPage("gyms")} />
         ) : page === "coach" ? (
-          <Coach userId={user.id} />
+          <Coach userId={user.id} onLift={openLift} onSession={openPlan} />
         ) : page === "profile" ? (
           <Profile email={user.email} profile={profile} error={error} onUpdate={(p) => void update(p)} onPlans={() => setPage("plans")} onGyms={() => setPage("gyms")} onSetup={setup.runAgain} />
         ) : (

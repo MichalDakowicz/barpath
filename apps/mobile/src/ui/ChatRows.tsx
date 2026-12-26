@@ -5,6 +5,7 @@ import { fonts } from "../theme/fonts";
 import { useTheme } from "../theme/useTheme";
 import { Button } from "./Button";
 import { ChangeCard } from "./ChangeCard";
+import { ChatBlock } from "./ChatBlock";
 import { ChatBubble } from "./ChatBubble";
 import { ChatChips } from "./ChatChips";
 import { CoachRow } from "./CoachRow";
@@ -21,10 +22,12 @@ interface Props {
   onDecided: () => void;
   /** Where a change's card lies in the thread. */
   onPlace: (id: string, e: LayoutChangeEvent) => void;
+  onLift: (id: string) => void;
+  onSession: (planId: string, sessionId: string) => void;
 }
 
 /** The thread, row by row. */
-export function ChatRows({ rows, onPick, onReply, onRetry, onRecover, onDecided, onPlace }: Props) {
+export function ChatRows({ rows, onPick, onReply, onRetry, onRecover, onDecided, onPlace, onLift, onSession }: Props) {
   const { colors } = useTheme();
   return rows.map((r) => {
     switch (r.kind) {
@@ -53,6 +56,12 @@ export function ChatRows({ rows, onPick, onReply, onRetry, onRecover, onDecided,
           <CoachRow key={r.key} lead={r.lead}>
             <Body style={s.question}>{r.item.content}</Body>
             <ChatChips label="Answers" texts={r.item.options ?? []} strong onPick={onPick} />
+          </CoachRow>
+        );
+      case "block":
+        return (
+          <CoachRow key={r.key} lead={false} enter={r.enter}>
+            <ChatBlock block={r.block} onLift={onLift} onSession={onSession} />
           </CoachRow>
         );
       case "change":
