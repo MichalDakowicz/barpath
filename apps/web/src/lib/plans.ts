@@ -145,11 +145,41 @@ async function upload(changed: Plan[], activation = false, retry = true): Promis
   emit();
 }
 
+/** Settles once every save sent so far has finished. */
+let saves: Promise<unknown> = Promise.resolve();
+
 async function saveRows(changed: Plan[], activation = false) {
   const ids = changed.map((plan) => plan.id);
   markUploading(ids, 1);
-  try { await upload(changed, activation); }
+  const save = upload(changed, activation);
+  saves = Promise.allSettled([saves, save]);
+  try { await save; }
   finally { markUploading(ids, -1); }
+}
+
+/** Sends the edits that still wait. False when one didn't reach the server. */
+async function flushPlans(): Promise<boolean> {
+  await saves;
+  const unsent = plans.filter((p) => pending.has(p.id) || failed.has(p.id));
+  for (const p of unsent) {
+    clearTimeout(pending.get(p.id));
+    pending.delete(p.id);
+  }
+  if (unsent.length) await saveRows(unsent);
+  return !failed.size;
+}
+
+/**
+ * Runs a write that goes straight to the server's plans: edits made here are sent first, so it sees
+ * them, and the result is loaded after. Throws when either can't be done.
+ */
+export async function onServerPlans(write: () => Promise<unknown>) {
+  if (!userId || !(await flushPlans())) throw new Error("unsent");
+  try {
+    await write();
+  } finally {
+    if (!userId || !(await refreshPlans(userId))) throw new Error("refresh");
+  }
 }
 
 /** Show the edit now; save it once typing pauses. */

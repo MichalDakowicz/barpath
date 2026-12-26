@@ -1,5 +1,5 @@
 import { exerciseById } from "../exercises";
-import type { Plan, PlanExercise, PlanSession, PlanSet } from "../plan";
+import type { PlanExercise, PlanSession, PlanSet } from "../plan";
 
 const kg = (n: number) => `${Math.round(n * 100) / 100}`;
 
@@ -16,7 +16,10 @@ export function setsText(sets: readonly PlanSet[]): string {
 }
 
 const nameOf = (e: PlanExercise) => exerciseById(e.exerciseId)?.name ?? e.exerciseId;
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/** Text of a JSON value that ignores what a round trip through a jsonb column changes: key order and undefined fields. */
+const canonical = (v: unknown) => JSON.stringify(v, (_, x: unknown) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x));
+export const sameJson = (a: unknown, b: unknown) => canonical(a) === canonical(b);
 
 export interface DiffLine {
   kind: "added" | "removed" | "changed";
@@ -41,7 +44,7 @@ export function diffSessions(before: readonly PlanSession[], after: readonly Pla
     for (const e of s.exercises) {
       const was = prevEx.get(e.exerciseId);
       if (!was) lines.push({ kind: "added", session: s.name, text: `${nameOf(e)}: ${setsText(e.sets)}` });
-      else if (!same(was.sets, e.sets) || was.rest !== e.rest) {
+      else if (!sameJson(was.sets, e.sets) || was.rest !== e.rest) {
         const rest = was.rest !== e.rest ? ` (rest ${e.rest ?? "default"} s)` : "";
         lines.push({ kind: "changed", session: s.name, text: `${nameOf(e)}: ${setsText(was.sets)} → ${setsText(e.sets)}${rest}` });
       }
@@ -52,9 +55,3 @@ export function diffSessions(before: readonly PlanSession[], after: readonly Pla
   for (const s of old.values()) lines.push({ kind: "removed", session: s.name, text: "Session removed" });
   return lines;
 }
-
-/** The plan with the sessions of a coach change swapped in (accept: `after`, undo: `before`). */
-export const withSessions = (plan: Plan, sessions: readonly PlanSession[], now: string): Plan => ({ ...plan, sessions: [...sessions], updatedAt: now });
-
-/** The plan was edited after the coach proposed this, so the diff no longer matches it. */
-export const isStale = (before: readonly PlanSession[], plan: Plan): boolean => !same(before, plan.sessions);

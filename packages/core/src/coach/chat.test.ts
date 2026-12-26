@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { chatView, createCoachChat, type ChatClient } from "./chat";
-import type { ChatMessage, CoachEvent } from "./client";
+import type { ChatMessage, CoachChange, CoachEvent } from "./client";
 
 interface Call {
   message: string;
@@ -185,6 +185,19 @@ describe("opening the chat", () => {
     chat.resume();
     await vi.advanceTimersByTimeAsync(5000);
     expect(spy).toHaveBeenCalledTimes(2);
+  });
+
+  // Bug: a change accepted on Today still shows as open on Coach until the app restarts.
+  it("looks at the changes again each time", async () => {
+    const { client } = fake();
+    const chat = make(client);
+    chat.resume();
+    await flush();
+    const change = { id: "c" } as CoachChange;
+    client.changes = async () => [change];
+    chat.resume();
+    await flush();
+    expect(chat.getState().changes).toEqual([change]);
   });
 
   it("keeps a turn going with no subscriber and stops everything on dispose", async () => {

@@ -49,6 +49,9 @@ export function parseSessions(input: unknown): { sessions: PlanSession[] } | { e
   return { sessions };
 }
 
+/** A plan change's `before` / `after` as sessions. */
+export const sessionsOf = (v: unknown): PlanSession[] => (Array.isArray(v) ? (v as PlanSession[]) : []);
+
 /** A whole new plan the coach proposed (a plan change with no `planId`; its `before` is `{ activePlanId }`, the plan to bring back on undo): its name, days and sessions. */
 export interface NewPlanDraft {
   name: string;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createCoachClient, coachErrorMessage, sseEvents, type CoachBackend, type CoachEvent } from "./client";
-import { diffSessions, isStale, setsText, withSessions } from "./diff";
-import type { Plan, PlanSession } from "../plan";
+import { diffSessions, setsText } from "./diff";
+import type { PlanSession } from "../plan";
 
 const bytes = (...parts: string[]) =>
   (async function* () {
@@ -89,15 +89,6 @@ describe("diffSessions", () => {
   });
   it("is empty when nothing changed", () => expect(diffSessions([session("a", "A", [bench(3)])], [session("a", "A", [bench(3)])])).toEqual([]));
   it("groups identical sets", () => expect(setsText([{ reps: 8, kind: "warmup" }, { reps: 5, weight: 100, rir: 2 }, { reps: 5, weight: 100, rir: 2 }])).toBe("1×8 (warmup), 2×5 @ 100 kg RIR 2"));
-});
-
-describe("plan swaps", () => {
-  const plan: Plan = { id: "p", name: "P", trainingDays: [], active: true, sessions: [session("a", "A", [bench(3)])], updatedAt: "t0" };
-  it("detects an edited plan and swaps sessions", () => {
-    expect(isStale(plan.sessions, plan)).toBe(false);
-    expect(isStale([], plan)).toBe(true);
-    expect(withSessions(plan, [], "t1")).toMatchObject({ sessions: [], updatedAt: "t1", id: "p" });
-  });
 });
 
 import { coachEventMessage } from "./client";

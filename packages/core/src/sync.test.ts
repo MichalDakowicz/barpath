@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fromRow, mergeServer, queueOp, splitBatch, toRow, judgeWrite, settleBatch, writeOutcome, type SetOp, type StoredSet } from "./index";
+import { fromRow, mergeServer, queueOp, splitBatch, toRow, judgeWrite, settleBatch, withoutLostPlan, writeOutcome, type SetOp, type StoredSet } from "./index";
 
 const set = (id: string, at: string, weight = 100): StoredSet => ({ id, exerciseId: "squat", weight, reps: 5, at });
 
@@ -101,6 +101,23 @@ describe("judgeWrite", () => {
   it("parks real sets refused for any other reason", () => {
     expect(judgeWrite(real, { code: "23514" }, false)).toBe("park");
     expect(judgeWrite(set("a", "1"), { code: "23503" }, false)).toBe("park");
+  });
+});
+
+describe("withoutLostPlan", () => {
+  const workout = { id: "w", planId: "p", sessionId: "s", name: "Push", startedAt: "t", exercises: [] };
+  const refused = { code: "23503", message: 'insert or update on table "workout" violates foreign key constraint "workout_plan_id_fkey"' };
+
+  // Bug: a workout whose plan was undone is refused on every try, and blocks all workouts and sets behind it.
+  it("sends the workout without a plan that is gone", () => {
+    expect(withoutLostPlan(workout, refused, false)).toEqual({ id: "w", sessionId: "s", name: "Push", startedAt: "t", exercises: [] });
+  });
+
+  // Bug: a workout sent before its new plan, or refused for another reason, loses its plan for good.
+  it("keeps the plan in every other case", () => {
+    expect(withoutLostPlan(workout, refused, true)).toBeNull();
+    expect(withoutLostPlan(workout, { code: "23503", message: 'violates foreign key constraint "workout_user_id_fkey"' }, false)).toBeNull();
+    expect(withoutLostPlan(workout, { code: "", message: "Network request failed" }, false)).toBeNull();
   });
 });
 

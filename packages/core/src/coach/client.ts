@@ -1,5 +1,5 @@
-import type { PlanSession } from "../plan";
 import { localDay } from "../prEntry";
+import { alreadyWritten, writePlanChange } from "./planChange";
 
 /** One message of the chat, as stored. */
 export interface ChatMessage {
@@ -119,12 +119,16 @@ const CHANGE_COLUMNS = "id, kind, status, summary, plan_id, before, after, creat
 
 const changeFrom = (r: ChangeRow): CoachChange => ({ id: r.id, kind: r.kind, status: r.status, summary: r.summary, planId: r.plan_id, before: r.before, after: r.after, at: r.created_at, updatedAt: r.updated_at });
 
-/** A plan change's `before` / `after` as sessions. */
-export const sessionsOf = (v: unknown): PlanSession[] => (Array.isArray(v) ? (v as PlanSession[]) : []);
-
 /** Talk to the coach and manage what it changed. Everything runs as the signed-in lifter. */
 export function createCoachClient(backend: CoachBackend | null) {
   const db = backend;
+
+  /** A change as the server has it now: a card can be older, after it was settled on another screen or device. */
+  async function latest(b: CoachBackend, id: string): Promise<CoachChange> {
+    const { data, error } = await b.from("change_log").select(CHANGE_COLUMNS).eq("id", id).single();
+    if (error || !data) throw new Error("change");
+    return changeFrom(data as ChangeRow);
+  }
 
   return {
     /**
@@ -235,7 +239,40 @@ export function createCoachClient(backend: CoachBackend | null) {
       if (error) throw new Error("status");
     },
 
-    /** Puts a profile change back as it was. Plan changes are undone by the app's plan store. */
+    /**
+     * Accepts a proposed plan change or undoes an applied one, on the server's copy of the plan. False
+     * when the plan was edited since and so stays as it is; `changeRefusal` has the words for it.
+     */
+    async settlePlan(change: CoachChange): Promise<boolean> {
+      if (!db) return false;
+      const accept = change.status === "proposed";
+      const now = await latest(db, change.id);
+      if (accept === (now.status === "applied")) return true; // settled elsewhere
+      if (!(await writePlanChange(db, { ...now, status: change.status }))) return false;
+      await this.setStatus(change.id, accept ? "applied" : "undone");
+      return true;
+    },
+
+    /**
+     * Rejects a proposed plan change. One that is in the plan already (accepted on another screen, or an
+     * accept that was cut off) is taken out again; false when that was refused and it stays, as applied.
+     */
+    async rejectPlan(change: CoachChange): Promise<boolean> {
+      if (!db) return false;
+      const now = await latest(db, change.id);
+      if (now.status === "proposed") {
+        if (!(await alreadyWritten(db, now))) {
+          const { data, error } = await db.from("change_log").update({ status: "rejected", updated_at: new Date().toISOString() }).eq("id", now.id).eq("status", "proposed").select("id");
+          if (error || !data.length) throw new Error("status");
+          return true;
+        }
+        // Finish the accept, so it is undone like any other.
+        if (!(await this.settlePlan(now))) return false;
+      }
+      return this.settlePlan({ ...now, status: "applied" });
+    },
+
+    /** Puts a profile change back as it was. */
     async undoProfile(change: CoachChange): Promise<void> {
       if (!db) return;
       const { error } = await db.from("profile").update(change.before).not("id", "is", null);
