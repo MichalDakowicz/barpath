@@ -1,12 +1,18 @@
-import { useEffect, useRef } from "react";
-import { coachToolLabel, snippet, type ChatItem } from "@barpath/core";
+import { changeName, changeRefusal, chatOpeners, openChanges } from "@barpath/core";
+import { useCallback, useRef } from "react";
+import { usePlans } from "../lib/plans";
+import { useSets } from "../lib/store";
 import { useCoachChat } from "../lib/useCoachChat";
-import { ChangeCard } from "../ui/ChangeCard";
-import { ChatBubble, TypingBubble, WorkingBubble } from "../ui/ChatBubble";
-import { Pills } from "../ui/Pills";
+import { useFollow } from "../lib/useFollow";
+import { useKeyboardInset } from "../lib/useKeyboardInset";
+import { useOutOfView } from "../lib/useOutOfView";
+import { changeCardId } from "../ui/ChangeCard";
+import { ChatChips } from "../ui/ChatChips";
+import { ChatRows } from "../ui/ChatRows";
+import { Composer } from "../ui/Composer";
 import "./coach.css";
 
-/** Chat with the coach. Replies stream in as separate bubbles; plan changes arrive as cards you accept or reject. */
+/** Chat with the coach. Replies stream in; a plan the coach puts forward is a card in the turn that brought it. */
 export function Coach({ signedIn }: { signedIn: boolean }) {
   if (!signedIn) {
     return (
@@ -20,33 +26,45 @@ export function Coach({ signedIn }: { signedIn: boolean }) {
 
 function CoachChat() {
   const chat = useCoachChat();
-  const { items: messages, bubbles, pending: queued, replying } = chat;
-  const end = useRef<HTMLDivElement>(null);
+  const { chat: control, rows, items, submit } = chat;
+  const plans = usePlans();
+  const sets = useSets();
+  const box = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
+  const empty = items.length === 0 && !chat.busy && !chat.pending;
 
-  useEffect(() => {
-    end.current?.scrollIntoView({ block: "end" });
-  }, [messages, bubbles, chat.typing, chat.tool, chat.changes, queued]);
+  const last = rows.at(-1);
+  const { unseen, toEnd } = useFollow(box, `${rows.length} ${last?.key} ${chat.live?.raw.length ?? 0}`);
+  useKeyboardInset(box);
 
-  const reply = (m: ChatItem) => {
-    chat.chat.startReply(m);
-    input.current?.focus();
-  };
-  const quoteOf = (replyTo?: string) => (replyTo ? messages.find((m) => m.id === replyTo)?.content : undefined);
-  const quotedByQueue = quoteOf(queued?.replyTo);
+  const open = openChanges(rows).filter((c) => changeRefusal(c, plans) === null);
+  const away = useOutOfView(open.map((c) => changeCardId(c.id)));
+  const waiting = open.find((c) => changeCardId(c.id) === away?.id);
+
+  const send = useCallback(
+    (text?: string) => {
+      submit(text);
+      toEnd();
+    },
+    [submit, toEnd],
+  );
+  const reply = useCallback(
+    (id: string) => {
+      const item = control.getState().items.find((m) => m.id === id);
+      if (item) control.startReply(item);
+      input.current?.focus();
+    },
+    [control],
+  );
+  const decided = useCallback(() => void control.refreshChanges(), [control]);
 
   return (
-    <div className="coach">
-      <header className="page-head">
-        <div>
-          <p className="eyebrow">
-            <span>Coach</span>
-          </p>
-          <h1 className="title">Ask your coach</h1>
-        </div>
-        {messages.length > 0 && (
-          <button className="btn" onClick={() => void chat.chat.clear()} disabled={chat.busy}>
-            Clear chat
+    <div className="coach" ref={box}>
+      <header className="coach-head">
+        <h1>Coach</h1>
+        {items.length > 0 && (
+          <button className="text-btn" type="button" disabled={chat.busy} onClick={() => window.confirm("Clear this chat? Your plans, sets and records stay.") && void control.clear()}>
+            Clear
           </button>
         )}
       </header>
@@ -55,84 +73,47 @@ function CoachChat() {
         {chat.said}
       </p>
       <div className="chat">
-        {messages.length === 0 && !chat.busy && (
-          <p className="muted chat-empty">
-            Ask about your next session, a load for today, or how to move your bench. The coach reads your history, records and plan, and never changes a plan without your OK.
-          </p>
-        )}
-        {messages.map((m, i) =>
-          m.options && i === messages.length - 1 && !chat.busy ? (
-            <div key={m.id} className="ask">
-              <p className="ask-question">{m.content}</p>
-              <div className="tiles">
-                {m.options.map((o) => (
-                  <button key={o} className="tile" onClick={() => chat.submit(o)}>
-                    {o}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <ChatBubble key={m.id} message={m} quote={quoteOf(m.replyTo)} onReply={m.id.startsWith("local-") ? undefined : () => reply(m)} onRetry={m.unsent && !chat.busy ? () => chat.chat.retry(m.id) : undefined} />
-          ),
-        )}
-        {bubbles.map((b, i) => (
-          <ChatBubble key={`live-${i}`} message={{ role: "assistant", content: b }} />
-        ))}
-        {chat.typing && (chat.tool ? <WorkingBubble label={coachToolLabel(chat.tool)} /> : <TypingBubble />)}
-        {queued && <ChatBubble message={{ role: "user", content: queued.text }} quote={quotedByQueue} />}
-        {chat.changes.map((c) => (
-          <ChangeCard key={c.id} change={c} onDone={() => void chat.chat.load()} />
-        ))}
-        <div ref={end} />
-      </div>
-
-      {chat.error && (
-        <p className="alert" role="alert">
-          {chat.error}
-        </p>
-      )}
-
-      <div className="chat-compose">
-        {replying && (
-          <p className="reply-chip">
-            <span className="reply-text">Replying to: {snippet(replying.content)}</span>
-            <button type="button" className="reply-close" aria-label="Cancel reply" onClick={() => chat.chat.cancelReply()}>
-              ×
-            </button>
-          </p>
-        )}
-        {chat.who.options.length > 1 && (
-          <div className="chat-who">
-            <Pills label="Who answers" options={chat.who.options} value={chat.who.active ?? ""} onChange={chat.choose} />
+        <ChatRows rows={rows} onPick={send} onReply={reply} onRetry={control.retry} onRecover={control.recover} onDecided={decided} />
+        {empty && (
+          <div className="chat-empty">
+            <h2>What are we working on?</h2>
+            <p>The coach reads your sets, records and plan, and changes nothing in your plan without your OK.</p>
+            <ChatChips label="Ways to start" texts={chatOpeners({ plan: plans.find((p) => p.active), sets })} strong onPick={send} />
           </div>
         )}
-        <form
-          className="chat-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            chat.submit();
-          }}
-        >
-          <textarea
-            ref={input}
-            value={chat.draft}
-            rows={2}
-            maxLength={2000}
-            placeholder="Message your coach"
-            aria-label="Message your coach"
-            onChange={(e) => chat.setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                chat.submit();
-              }
-            }}
-          />
-          <button className="btn primary" type="submit" disabled={!chat.draft.trim() || queued !== null}>
-            Send
+      </div>
+
+      <div className="coach-foot">
+        {unseen && (
+          <button className="new-below" type="button" onClick={toEnd}>
+            New message ↓
           </button>
-        </form>
+        )}
+        {waiting && away && (
+          <button
+            className="plan-waits"
+            type="button"
+            onClick={() => {
+              const card = document.getElementById(away.id);
+              card?.scrollIntoView({ block: "center" });
+              card?.focus({ preventScroll: true });
+            }}
+          >
+            <span>{changeName(waiting)} waits for your answer</span>
+            <span aria-hidden="true">{away.up ? "↑" : "↓"}</span>
+          </button>
+        )}
+        <Composer
+          input={input}
+          draft={chat.draft}
+          onDraft={chat.setDraft}
+          onSend={send}
+          blocked={chat.pending !== null}
+          replying={chat.replying}
+          onCancelReply={control.cancelReply}
+          who={chat.who}
+          onWho={chat.choose}
+        />
       </div>
     </div>
   );

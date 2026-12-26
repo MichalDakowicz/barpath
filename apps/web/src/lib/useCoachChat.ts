@@ -1,5 +1,5 @@
-import { chatView, createCoachChat, createProviderChoice, type CoachChat, type ProviderChoice } from "@barpath/core";
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { chatRows, chatView, createCoachChat, createProviderChoice, type CoachChat, type ProviderChoice } from "@barpath/core";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { coach } from "./coach";
 import { listLlmKeys } from "./llm";
 import { supabase } from "./supabase";
@@ -28,7 +28,15 @@ export function useCoachChat() {
   const [draft, setDraft] = useState("");
   const providers = sessionProviders();
   const who = useSyncExternalStore(providers.subscribe, providers.getState);
-  useEffect(() => chat.resume(), [chat]);
+  useEffect(() => {
+    const look = () => (document.visibilityState === "visible" ? chat.resume() : chat.pause());
+    look();
+    document.addEventListener("visibilitychange", look);
+    return () => {
+      document.removeEventListener("visibilitychange", look);
+      chat.pause();
+    };
+  }, [chat]);
   useEffect(() => void providers.refresh(), [providers]);
   const submit = useCallback(
     (answer?: string) => {
@@ -36,5 +44,6 @@ export function useCoachChat() {
     },
     [chat, draft],
   );
-  return { ...state, ...chatView(state), draft, setDraft, submit, chat, who, choose: providers.choose };
+  const rows = useMemo(() => chatRows(state), [state]);
+  return { ...state, ...chatView(state), rows, draft, setDraft, submit, chat, who, choose: providers.choose };
 }
