@@ -3,9 +3,12 @@
 // Nothing in this file logs a key, a request body or an upstream response body.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { claudeClient, testClaude } from "../_shared/claude.ts";
+import { CLAUDE_BASE_URL, CLAUDE_COACH_MODEL, CLAUDE_PROVIDER } from "../_shared/core.js";
 import { decryptKey, encryptKey, importSecret, rowId } from "../_shared/crypto.ts";
 import { assertPublicUrl, UnsafeUrl } from "../_shared/hosts.ts";
 import { chat, LlmError } from "../_shared/llm.ts";
+import { usageRecorder } from "../_shared/usage.ts";
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { persistSession: false },
@@ -66,13 +69,15 @@ async function handle(req: Request): Promise<Response> {
 }
 
 async function save(userId: string, provider: string, body: Record<string, unknown>, secret: CryptoKey): Promise<Response> {
-  const { key, model } = body;
+  const { key } = body;
+  // A Claude key only ever goes to Anthropic, for the models the coach uses, whatever was sent.
+  const { model, base_url } = provider === CLAUDE_PROVIDER ? { model: CLAUDE_COACH_MODEL, base_url: CLAUDE_BASE_URL } : body;
   if (typeof key !== "string" || !/^\S{8,512}$/.test(key)) return reply(400, { error: "bad_key" });
   if (typeof model !== "string" || model.length < 1 || model.length > 100) return reply(400, { error: "bad_model" });
-  if (typeof body.base_url !== "string") return reply(400, { error: "bad_base_url" });
+  if (typeof base_url !== "string") return reply(400, { error: "bad_base_url" });
   let baseUrl: string;
   try {
-    baseUrl = await checkUrl(body.base_url);
+    baseUrl = await checkUrl(base_url);
   } catch (e) {
     if (e instanceof UnsafeUrl) return reply(400, { error: "bad_base_url", reason: e.message });
     return reply(502, { error: "dns_failed" });
@@ -97,6 +102,19 @@ async function test(userId: string, provider: string, secret: CryptoKey): Promis
   } catch {
     return reply(500, { error: "cannot_decrypt" });
   }
+
+  const signal = AbortSignal.timeout(60_000);
+  if (provider === CLAUDE_PROVIDER) {
+    const usage = usageRecorder(admin, userId);
+    try {
+      return reply(200, { ok: true, status: 200, reply: await testClaude({ client: await claudeClient(key), key, onUsage: usage.onUsage }, signal) });
+    } catch (e) {
+      return refused(e);
+    } finally {
+      await usage.stored();
+    }
+  }
+
   let baseUrl: string;
   try {
     baseUrl = await checkUrl(data.base_url);
@@ -105,14 +123,15 @@ async function test(userId: string, provider: string, secret: CryptoKey): Promis
   }
 
   try {
-    const out = await chat({ baseUrl, key, model: data.model }, { messages: [{ role: "user", content: "Reply with the single word: ok" }], maxTokens: 256, signal: AbortSignal.timeout(60_000) });
+    const out = await chat({ baseUrl, key, model: data.model }, { messages: [{ role: "user", content: "Reply with the single word: ok" }], maxTokens: 256, signal });
     return reply(200, { ok: true, status: 200, reply: (out.text || out.reasoning).trim().slice(0, 80) });
   } catch (e) {
-    // Only the provider's status and its short, key-free message go back; never the body.
-    if (e instanceof LlmError) return reply(200, { ok: false, status: e.status, detail: e.detail });
-    return reply(200, { ok: false, status: 0 });
+    return refused(e);
   }
 }
+
+/** Only the provider's status and its short, key-free message go back; never the body. */
+const refused = (e: unknown) => reply(200, e instanceof LlmError && e.status ? { ok: false, status: e.status, detail: e.detail } : { ok: false, status: 0 });
 
 Deno.serve(async (req) => {
   try {

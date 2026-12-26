@@ -64,6 +64,8 @@ export function coachErrorMessage(code: string | number | undefined): string {
       return "The coach hit a problem on our side. Try again in a moment.";
     case "cannot_use_key":
       return "The coach couldn't use your saved key. Check it on Profile → Coach.";
+    case "monthly_limit":
+      return "You've reached this month's AI limit. Raise it on Profile → Coach, or wait for the new month.";
     case "bad_message":
       return "That message is empty or too long (up to 2000 characters).";
     default:
@@ -73,7 +75,7 @@ export function coachErrorMessage(code: string | number | undefined): string {
 
 /** The message for an error event: the function's own code when it sent one, else what the provider's status says. */
 export function coachEventMessage(e: Extract<CoachEvent, { type: "error" }>): string {
-  const codes = ["no_key", "rate_limited", "not_signed_in", "not_configured", "bad_message", "server_error", "cannot_use_key"];
+  const codes = ["no_key", "rate_limited", "not_signed_in", "not_configured", "bad_message", "server_error", "cannot_use_key", "monthly_limit"];
   if (e.detail && codes.includes(e.detail)) return coachErrorMessage(e.detail);
   if (e.status === 0) return "Couldn't reach the coach. Check your connection and try again.";
   if (e.status === 503 || e.status === 429 || e.status === 529) return "The AI provider is busy right now. Try again in a moment.";

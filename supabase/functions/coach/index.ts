@@ -3,12 +3,15 @@
 // Nothing here logs a key, a message or a tool result.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { CLAUDE_TURN_MS, claudeClient, runClaude } from "../_shared/claude.ts";
 import { decryptKey, importSecret, rowId } from "../_shared/crypto.ts";
-import { runCoach } from "../_shared/coachLoop.ts";
+import { type CoachRun, runCoach } from "../_shared/coachLoop.ts";
 import { assertPublicUrl } from "../_shared/hosts.ts";
 import { LlmError } from "../_shared/llm.ts";
-import { coachSystemPrompt, modelHistory, splitBubbles, withQuote } from "../_shared/core.js";
-import { coachTools, tools } from "./tools.ts";
+import { mintUserJwt } from "../_shared/mcp.ts";
+import { usageRecorder } from "../_shared/usage.ts";
+import { CLAUDE_PROVIDER, coachSystemPrompt, modelHistory, splitBubbles, withQuote } from "../_shared/core.js";
+import { coachTools, tools, validDay } from "./tools.ts";
 
 const url = Deno.env.get("SUPABASE_URL")!;
 const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -26,6 +29,11 @@ const MAX_BODY = 16 * 1024;
 const MAX_MESSAGE = 2000;
 const MAX_REPLY = 20000;
 const HISTORY = 30;
+const TURN_MS = 110_000;
+// A comment line, which clients skip. Without it a proxy drops a stream that is quiet for too long, and
+// the runtime only notices on a write that the lifter is gone.
+const KEEP_ALIVE_MS = 2_000;
+const LEFT_CHECK_MS = 3_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type Row = { id: string; role: "user" | "assistant"; content: string; interrupted: boolean; reply_to: string | null; created_at: string };
@@ -62,25 +70,40 @@ async function handle(req: Request): Promise<Response> {
     return reply(503, { error: "not_configured" });
   }
 
-  // The lifter's own client: every query below runs as them.
-  const db = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, {
-    auth: { persistSession: false },
-    global: { headers: { Authorization: `Bearer ${token}` } },
-  });
-
   let cred = admin.from("llm_credential").select("provider, base_url, model, key_cipher").eq("user_id", userId);
   if (typeof body.provider === "string") cred = cred.eq("provider", body.provider);
   const found = await cred.order("updated_at", { ascending: false }).limit(1).maybeSingle();
   if (found.error) return reply(500, { error: "server_error" });
   if (!found.data) return reply(409, { error: "no_key" });
 
+  // For Claude the stored address and model do not count: the key only ever goes to Anthropic.
+  const { provider, model } = found.data;
+  const claude = provider === CLAUDE_PROVIDER;
   let key: string;
-  let baseUrl: string;
+  let baseUrl = "";
   try {
-    key = await decryptKey(secret, rowId(userId, found.data.provider), found.data.key_cipher);
-    baseUrl = await assertPublicUrl(found.data.base_url, undefined, privateOrigins);
+    key = await decryptKey(secret, rowId(userId, provider), found.data.key_cipher);
+    if (!claude) baseUrl = await assertPublicUrl(found.data.base_url, undefined, privateOrigins);
   } catch {
     return reply(500, { error: "cannot_use_key" });
+  }
+
+  // The lifter's own client: every query below runs as them. Their token can run out during a Claude
+  // turn, and with it the answer, so that turn gets a token of its own.
+  const jwtSecret = Deno.env.get("JWT_SECRET");
+  const jwt = claude && jwtSecret ? await mintUserJwt(userId, jwtSecret, Date.now(), CLAUDE_TURN_MS / 1000 + 100) : token;
+  const db = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, {
+    auth: { persistSession: false },
+    global: { headers: { Authorization: `Bearer ${jwt}` } },
+  });
+
+  let client: Awaited<ReturnType<typeof claudeClient>> | undefined;
+  if (claude) {
+    // shortcut: turns started at the same moment all see the same total and can pass the limit together; reserve the cost up front if that ever matters
+    const month = await db.rpc("my_llm_usage");
+    if (month.error || !month.data) return reply(500, { error: "server_error" });
+    if (month.data.cost_micros >= month.data.limit_micros) return reply(402, { error: "monthly_limit" });
+    client = await claudeClient(key);
   }
 
   // The message the lifter replied to, loaded as them so only their own rows count.
@@ -118,16 +141,19 @@ async function handle(req: Request): Promise<Response> {
 
   const tone = profile.data?.tone === "professional" ? "professional" : "buddy";
   const abort = new AbortController();
-  const turn = runCoach(
-    { baseUrl, key, model: found.data.model },
-    {
-      system: coachSystemPrompt(tone),
-      history: [...modelHistory([...earlier, ...partialRows]), { role: "user", content: withQuote(message, quote) }],
-      tools,
-      runTool: coachTools(db, undefined, body.day),
-      signal: AbortSignal.any([abort.signal, req.signal, AbortSignal.timeout(110_000)]),
-    },
-  );
+  const usage = usageRecorder(admin, userId);
+  const run: Pick<CoachRun, "history" | "runTool" | "signal"> = {
+    history: [...modelHistory([...earlier, ...partialRows]), { role: "user", content: withQuote(message, quote) }],
+    runTool: coachTools(db, undefined, body.day),
+    // A turn on Claude keeps its own time and outlives the connection; see cancel below.
+    signal: claude ? abort.signal : AbortSignal.any([abort.signal, req.signal, AbortSignal.timeout(TURN_MS)]),
+  };
+  const start = (onPlannerTool: (name: string) => void) =>
+    client
+      ? runClaude({ client, key, onUsage: usage.onUsage }, { ...run, tone, day: validDay(body.day) ? body.day : new Date().toISOString().slice(0, 10), onPlannerTool })
+      : runCoach({ baseUrl, key, model }, { ...run, system: coachSystemPrompt(tone), tools });
+
+  const newest = () => db.from("chat_message").select("id").order("created_at", { ascending: false }).limit(1).maybeSingle();
 
   // The coach's reply is saved as one row per bubble, the question's options on the last one, the
   // first quoting the lifter's message when that one quoted something. If the lifter's message is no
@@ -136,9 +162,9 @@ async function handle(req: Request): Promise<Response> {
   const saveReply = async (text: string, ask: unknown): Promise<boolean> => {
     const bubbles = splitBubbles(text.slice(0, MAX_REPLY));
     if (!bubbles.length) return true;
-    const newest = await db.from("chat_message").select("id").order("created_at", { ascending: false }).limit(1).maybeSingle();
-    if (newest.error) return false;
-    if (newest.data?.id !== messageId) return true;
+    const last = await newest();
+    if (last.error) return false;
+    if (last.data?.id !== messageId) return true;
     const { error } = await db.from("chat_message").insert(
       bubbles.map((content, i) => ({
         role: "assistant",
@@ -153,31 +179,54 @@ async function handle(req: Request): Promise<Response> {
 
   const enc = new TextEncoder();
   let cancelled = false;
+  let finished = false;
   const stream = new ReadableStream({
-    async start(controller) {
-      const send = (o: Record<string, unknown>) => {
-        if (!cancelled) controller.enqueue(enc.encode(`data: ${JSON.stringify(o)}\n\n`));
-      };
-      try {
-        for await (const ev of turn) {
-          if (cancelled) break;
-          if (ev.type === "done") {
-            send((await saveReply(ev.text, ev.ask)) ? { type: "done" } : { type: "error", status: 500, detail: "server_error" });
-          } else send(ev);
-        }
-      } catch (e) {
-        // Only the provider's status and its short, key-free message go back.
-        send({ type: "error", status: e instanceof LlmError ? e.status : 0, detail: e instanceof LlmError ? e.detail : undefined });
-      }
-      if (!cancelled) controller.close();
+    start(controller) {
+      const work = answer(controller);
+      // Keeps the worker for a turn whose connection is gone.
+      if (claude) (globalThis as { EdgeRuntime?: { waitUntil(work: Promise<unknown>): void } }).EdgeRuntime?.waitUntil(work);
+      return work;
     },
-    // The lifter interrupted: stop asking the model. Nothing is saved here; the next request carries
-    // the part they saw.
     cancel() {
       cancelled = true;
-      abort.abort();
+      if (claude) void untilReplaced();
+      // The lifter interrupted: stop asking the model. Nothing is saved here; the next request carries
+      // the part they saw.
+      else abort.abort();
     },
   });
+
+  // A lifter who leaves a turn on Claude may have locked their phone or lost the network: the answer is
+  // finished and saved for when they are back. Only a newer message (or a cleared chat) stops it.
+  async function untilReplaced() {
+    while (!finished) {
+      const last = await newest();
+      if (!last.error && last.data?.id !== messageId) return abort.abort();
+      await new Promise((resolve) => setTimeout(resolve, LEFT_CHECK_MS));
+    }
+  }
+
+  async function answer(controller: ReadableStreamDefaultController) {
+    const send = (o: Record<string, unknown>) => {
+      if (!cancelled) controller.enqueue(enc.encode(`data: ${JSON.stringify(o)}\n\n`));
+    };
+    const alive = claude ? setInterval(() => !cancelled && controller.enqueue(enc.encode(": keep-alive\n\n")), KEEP_ALIVE_MS) : undefined;
+    try {
+      for await (const ev of start((name) => send({ type: "tool", name }))) {
+        if (cancelled && !claude) break;
+        if (ev.type === "done") {
+          send((await saveReply(ev.text, ev.ask)) ? { type: "done" } : { type: "error", status: 500, detail: "server_error" });
+        } else send(ev);
+      }
+    } catch (e) {
+      // Only the provider's status and its short, key-free message go back.
+      send({ type: "error", status: e instanceof LlmError ? e.status : 0, detail: e instanceof LlmError ? e.detail : undefined });
+    }
+    finished = true;
+    clearInterval(alive);
+    await usage.stored();
+    if (!cancelled) controller.close();
+  }
   return new Response(stream, { headers: { ...cors, "Content-Type": "text/event-stream", "Cache-Control": "no-store" } });
 }
 

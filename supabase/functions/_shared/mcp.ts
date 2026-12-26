@@ -93,10 +93,10 @@ export async function hashMcpToken(token: string): Promise<string> {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-export async function mintUserJwt(userId: string, secret: string, now = Date.now()): Promise<string> {
+export async function mintUserJwt(userId: string, secret: string, now = Date.now(), seconds = 300): Promise<string> {
   const iat = Math.floor(now / 1000);
   const header = { alg: "HS256", typ: "JWT" };
-  const claims = { sub: userId, role: "authenticated", aud: "authenticated", iat, exp: iat + 300 };
+  const claims = { sub: userId, role: "authenticated", aud: "authenticated", iat, exp: iat + seconds };
   const signingInput = [header, claims].map((value) => base64url(utf8.encode(JSON.stringify(value)))).join(".");
   const key = await crypto.subtle.importKey("raw", utf8.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const signature = await crypto.subtle.sign("HMAC", key, utf8.encode(signingInput));

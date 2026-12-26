@@ -12,6 +12,7 @@
     "test:functions": "node supabase/scripts/build-core.mjs && node --test \"supabase/functions/_shared/*.test.ts\""
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "1.25.0",
     "esbuild": "^0.28.2",
     "turbo": "^2.11.10",
     "typescript": "^7.0.2"

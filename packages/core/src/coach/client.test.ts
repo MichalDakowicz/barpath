@@ -103,6 +103,7 @@ describe("coachEventMessage", () => {
     expect(coachEventMessage(err(500, "server_error"))).toMatch(/our side/);
     expect(coachEventMessage(err(500))).not.toMatch(/key/);
     expect(coachEventMessage(err(500, "cannot_use_key"))).toMatch(/saved key/);
+    expect(coachEventMessage(err(402, "monthly_limit"))).toMatch(/limit/);
     expect(coachEventMessage(err(400, "Request contains an invalid argument"))).toMatch(/couldn't answer/);
   });
 });

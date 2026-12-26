@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { planFromRow, type PlanRow, type PlanSession } from "../plan";
 import { createCoachClient, type CoachBackend, type CoachChange } from "./client";
+import { parsePlanArgs } from "./planArgs";
 import { changeRefusal } from "./planChange";
 
 /** Stores a value the way a jsonb column does: undefined fields gone, keys in its own order. */
@@ -202,6 +203,23 @@ describe("a change that made a new plan", () => {
     s.edit("old", { sessions: bench(5) });
     expect(await s.client.settlePlan(applied)).toBe(true);
     expect([s.plan("new"), s.plan("old")!.active, setCount(s.plan("old")), s.status()]).toEqual([undefined, true, 5, "undone"]);
+  });
+
+  // Bug: a plan the model wrote is stored in a form that accepting tidies up, so its undo always says "changed after this".
+  it("accepts and undoes a plan the coach wrote itself", async () => {
+    let id = 0;
+    const sets = [{ reps: 5, kind: "warmup", weight: 40 }, { reps: 5, weight: 82.54, rir: 1.5, note: "slow" }];
+    const { name, trainingDays, sessions, blocks } = parsePlanArgs(
+      { name: "  Meet prep ", training_days: [5, 1], sessions: [{ name: " Day 1 ", exercises: [{ exerciseId: "bench", rest: 95.5, sets }, { exerciseId: "row", sets: [{ reps: 10 }] }] }, { name: "Day 2", exercises: [] }], blocks: [{ id: "x", kind: "deload", weeks: 1 }] },
+      () => `s${++id}`,
+    );
+    const own = { ...proposed, after: jsonb({ name, trainingDays, sessions, blocks }) };
+    const s = server([row("old", bench(3))], own);
+    expect(await s.client.settlePlan(own)).toBe(true);
+    expect(s.plan("new")).toMatchObject({ name: "Meet prep", active: true, training_days: [1, 5] });
+    expect(changeRefusal({ ...own, status: "applied", updatedAt: applied.updatedAt }, s.plans())).toBeNull();
+    expect(await s.client.settlePlan({ ...own, status: "applied", updatedAt: applied.updatedAt })).toBe(true);
+    expect([s.shown(), s.status()]).toEqual(["old*", "undone"]);
   });
 
   // Bug: undo brings back the plan that was active when the coach proposed, not the one the accept switched off.
