@@ -1,3 +1,5 @@
+import { plainText } from "./plainText";
+
 /** The coach puts `|||` between chat bubbles. */
 export const BUBBLE_MARKER = "|||";
 
@@ -7,11 +9,11 @@ const TAGS = /\s*\[(?:interrupted by the lifter|shown: [^\]\n]*)\]/g;
 /** Text with a stray tag (added for the model only) taken out. */
 export const withoutTag = (text: string): string => text.replace(TAGS, "");
 
-/** The bubbles of a finished text: split on the marker (inline or on its own line), trimmed, empty ones dropped. */
+/** The bubbles of a finished text: split on the marker (inline or on its own line), trimmed and in plain words, empty ones dropped. */
 export function splitBubbles(text: string): string[] {
   return withoutTag(text)
     .split(MARKER)
-    .map((b) => b.trim())
+    .map((b) => plainText(b.trim()))
     .filter(Boolean);
 }
 

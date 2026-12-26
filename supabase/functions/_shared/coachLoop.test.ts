@@ -135,6 +135,19 @@ test("text is shown a sentence at a time, a question only once more follows", ()
   }
 });
 
+// Bugs: the marks of Markdown show while the answer is written, when they come in two pieces or their text ends a sentence
+// in between; or a # in the middle of a line goes as if it were a heading, and the saved text differs from the one on screen.
+test("Markdown marks never reach the screen, wherever the stream is cut", () => {
+  const text = "**Squat 102.5 kg. Three sets.** Go. # 3 of them\n## Then\n* bench 3*5\n|||\n# Rest **two days**.";
+  const clean = "Squat 102.5 kg. Three sets. Go. # 3 of them\nThen\n* bench 3*5\n|||\nRest two days.";
+  for (let size = 1; size <= text.length; size++) {
+    const live = liveText();
+    let seen = "";
+    for (let i = 0; i < text.length; i += size) seen += live.add(text.slice(i, i + size));
+    assert.equal(seen + live.rest(), clean, `pieces of ${size}`);
+  }
+});
+
 // Bug: ask_user is refused, the model goes on in text, and the question it wrote is never shown.
 test("a question that was held back is shown when ask_user was refused", async () => {
   const replies = [

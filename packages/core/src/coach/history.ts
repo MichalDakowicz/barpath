@@ -1,5 +1,6 @@
 import { BUBBLE_MARKER } from "./bubbles";
 import { blockAbout, readBlocks } from "./chatBlocks";
+import { plainText } from "./plainText";
 
 /** A saved chat row, as far as the model's history is concerned. */
 export interface HistoryRow {
@@ -13,10 +14,11 @@ export interface HistoryRow {
 /** Appended, for the model only, to a coach message the lifter cut off. */
 export const INTERRUPTED_TAG = "[interrupted by the lifter]";
 
-/** A coach message with a few words on what was shown under it. */
+/** A coach message with a few words on what was shown under it. Without the marks of an older one, or the model copies them. */
 function withShown(r: HistoryRow): string {
   const about = readBlocks(r.blocks).map((b) => blockAbout(b).replace(/[\]\n]/g, " "));
-  return about.length ? `${r.content}\n[shown: ${about.join(", ")}]` : r.content;
+  const text = plainText(r.content);
+  return about.length ? `${text}\n[shown: ${about.join(", ")}]` : text;
 }
 
 /**

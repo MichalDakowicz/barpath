@@ -49,10 +49,13 @@ const LIBRARY_GROUP: Record<string, Muscle> = {
   forearms: "forearms",
 };
 
+/** The library muscles a group stands for. */
+export const groupCovers = (group: Muscle): string[] => Object.keys(LIBRARY_GROUP).filter((m) => LIBRARY_GROUP[m] === group);
+
 /** Sets per library muscle added up in the app's groups, each with every library muscle it stands for. */
 export function volumeGroups(rows: readonly { muscle: string; sets: number }[]): { group: string; covers: string; sets: number }[] {
   return MUSCLES.flatMap((group) => {
-    const covers = Object.keys(LIBRARY_GROUP).filter((m) => LIBRARY_GROUP[m] === group);
+    const covers = groupCovers(group);
     const sets = rows.filter((r) => covers.includes(r.muscle.toLowerCase())).reduce((sum, r) => sum + r.sets, 0);
     return sets ? [{ group, covers: covers.join(", "), sets }] : [];
   });

@@ -2,6 +2,7 @@ import { CLAUDE_PROVIDER } from "../claude";
 import { keyRefused, llmProviderSays, modelNotServed, outOfMoney, outOfMoneyMessage } from "../llm";
 import { localDay } from "../prEntry";
 import { readBlocks, withBlocks, type ChatBlock, type PlacedBlock } from "./chatBlocks";
+import { plainText } from "./plainText";
 import { alreadyWritten, writePlanChange } from "./planChange";
 
 /** One message of the chat, as stored. */
@@ -218,7 +219,7 @@ export function createCoachClient(backend: CoachBackend | null) {
       // All columns: naming one the database does not have (yet, or any more) would keep the whole chat from loading.
       const { data, error } = await db.from("chat_message").select("*").order("created_at", { ascending: false }).limit(limit);
       if (error) throw new Error("history");
-      return (data as Row[]).reverse().map((r) => ({ id: r.id, role: r.role, content: r.content, at: r.created_at, ...optionsOf(r.ask), ...(r.reply_to ? { replyTo: r.reply_to } : {}), ...(r.interrupted ? { interrupted: true } : {}), ...withBlocks(readBlocks(r.blocks)) }));
+      return (data as Row[]).reverse().map((r) => ({ id: r.id, role: r.role, content: r.role === "assistant" ? plainText(r.content) : r.content, at: r.created_at, ...optionsOf(r.ask), ...(r.reply_to ? { replyTo: r.reply_to } : {}), ...(r.interrupted ? { interrupted: true } : {}), ...withBlocks(readBlocks(r.blocks)) }));
     },
 
     async clear(): Promise<void> {

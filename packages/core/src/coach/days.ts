@@ -4,6 +4,7 @@ import { nextSession, type Plan, type PlanSession, type Workout } from "../plan"
 // clock has them. The server's clock is UTC: a set logged late in the evening can be on another day there.
 
 const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const DAY_MS = 864e5;
 /** Further away than this, only the weekday and the date. */
 const NEAR_DAYS = 7;
@@ -40,13 +41,21 @@ const weekday = (day: string) => new Date(utc(day)).getUTCDay() || 7;
 /** "1 Monday": the number is what a plan is saved with. */
 export const weekdayText = (n: number): string => `${n} ${WEEKDAYS[n - 1] ?? "?"}`;
 
-/** "Thursday 2026-12-24, 2 days ago". Both are YYYY-MM-DD. */
+/** "Saturday 26 December 2026" for a YYYY-MM-DD. */
+export const longDay = (day: string): string => `${WEEKDAYS[weekday(day) - 1]} ${Number(day.slice(8))} ${MONTHS[Number(day.slice(5, 7)) - 1]} ${day.slice(0, 4)}`;
+
+/** Days since the Monday of the first week, so days of one week give the same number. */
+const week = (day: string) => utc(day) / DAY_MS - weekday(day);
+
+/** "Thu 24 Dec, 2 days ago" or "Mon 28 Dec, in 2 days (next week)", to be said as it is. Both are YYYY-MM-DD. */
 function dayText(day: string, today: string): string {
-  const name = `${WEEKDAYS[weekday(day) - 1]} ${day}`;
   const off = Math.round((utc(day) - utc(today)) / DAY_MS);
-  if (Math.abs(off) > NEAR_DAYS) return name;
+  const [name, date, month, year] = longDay(day).split(" ") as [string, string, string, string];
+  const short = `${name.slice(0, 3)} ${date} ${month.slice(0, 3)}`;
+  if (Math.abs(off) > NEAR_DAYS) return year === today.slice(0, 4) ? short : `${short} ${year}`;
   const near = off === 0 ? "today" : off === -1 ? "yesterday" : off === 1 ? "tomorrow" : off < 0 ? `${-off} days ago` : `in ${off} days`;
-  return `${name}, ${near}`;
+  const other = Math.sign(week(day) - week(today));
+  return `${short}, ${near}${other ? (other > 0 ? " (next week)" : " (last week)") : ""}`;
 }
 
 const DATES = /(?<![\w-])\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}(?::?\d{2})?))?(?![\w-])/g;
