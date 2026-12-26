@@ -6,7 +6,7 @@ Every load, set count and time below is calculated with the rules in this skill.
 
 **Lifter:** man, 27, 78 kg, 6 months of irregular training, full gym, healthy, Mon/Wed/Fri. Logged: squat 60 x 8, bench 45 x 8, overhead press 30 x 8, all at 2 RIR; deadlift 80 x 5 at 3 RIR.
 
-**Choices:** full body because 3 days. Size range under 1 year is 8-12 per muscle. Compounds rest 2 min, enough for a new lifter, so 16-18 sets fit well inside 60 minutes. Leg press instead of a second squat day keeps the skill work small. Pec deck instead of a third press keeps pressing equal to pulling. Assumed: no priority muscle, calves and abs at the minimum of 4.
+**Choices:** the 3-day template for new lifters, unchanged. Squat and bench come twice at the same reps, so the weight can go up every session. Compounds rest 2 min, enough for a new lifter. Assumed: no priority muscle beyond chest, back, quads and hamstrings; calves and abs at the minimum of 4.
 
 **Loads:** squat e1RM 60 x (1 + 10/30) = 80; 6 reps at 3 RIR = 80 / 1.3 = 61.5, so 60. Bench e1RM 60, load 46.2, so 45. Press e1RM 40, load 30.8, so 30. Deadlift stays at the logged 80 x 5 at 3 RIR.
 
@@ -26,8 +26,9 @@ Every load, set count and time below is calculated with the rules in this skill.
 | Exercise | Sets x reps | RIR | Load | Rest |
 |---|---|---|---|---|
 | Deadlift | 3 x 5 | 3 | 80 kg | 2 min |
-| Overhead press | 3 x 6 | 3 | 30 kg | 2 min |
+| Overhead press | 2 x 6 | 3 | 30 kg | 2 min |
 | Lat pulldown | 3 x 8-12 | 2 | find in week 1 | 2 min |
+| Leg extension | 2 x 10-15 | 2 | find in week 1 | 90 s |
 | Pec deck | 2 x 10-15 | 2 | find in week 1 | 90 s |
 | Standing calf raise | 4 x 10-15 | 2 | find in week 1 | 90 s |
 | Dumbbell curl | 2 x 10-15 | 2 | find in week 1 | 90 s |
@@ -36,20 +37,20 @@ Every load, set count and time below is calculated with the rules in this skill.
 
 | Exercise | Sets x reps | RIR | Load | Rest |
 |---|---|---|---|---|
-| Leg press | 4 x 8-12 | 2 | find in week 1 | 2 min |
-| Dumbbell bench press | 3 x 8-12 | 2 | find in week 1 | 2 min |
-| Chest-supported row | 3 x 8-12 | 2 | find in week 1 | 2 min |
-| Seated leg curl | 2 x 10-15 | 2 | find in week 1 | 90 s |
+| Squat | 3 x 6 | 3 | 60 kg | 2 min |
+| Bench press | 3 x 6 | 3 | 45 kg | 2 min |
+| Chest-supported row | 4 x 8-12 | 2 | find in week 1 | 2 min |
+| Romanian deadlift | 2 x 8-12 | 3 | find in week 1 | 2 min |
 | Dumbbell lateral raise | 2 x 12-20 | 2 | find in week 1 | 90 s |
 | Overhead triceps extension | 2 x 10-15 | 2 | find in week 1 | 90 s |
 
 | Chest | Back | Quads | Hamstrings | Glutes | Front delts | Side/rear delts | Biceps | Triceps | Calves | Abs |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 8 | 10.5 | 8.5 | 8 | 6.5 | 6 | 8.5 | 6.5 | 6.5 | 4 | 4 |
+| 8 | 11.5 | 9.5 | 8 | 8 | 5 | 8.5 | 7 | 6 | 4 | 4 |
 
-**Time:** Day A 18 sets, 53 min; Day B 17 sets, 50 min; Day C 16 sets, 49 min. **Pull and press sets:** 9 and 9.
+**Time:** Day A 18 sets, 53 min; Day B 18 sets, 52 min; Day C 16 sets, 50 min. **Pull and press sets:** 10 and 10.
 
-**Progression:** squat and deadlift +2.5 kg, bench and press +1.25-2.5 kg each time all sets are done at 1+ RIR. Miss: same load next time; two more misses: drop 10%. Ranges: double progression. **Deload:** when two triggers show, not on a date. **Come back** after 6 weeks or when two lifts stall.
+**Progression:** the loads are for the first session of each lift. Squat and deadlift +2.5 kg, bench and press +1.25-2.5 kg each time all sets are done at 2+ RIR. Miss: same load next time; two more misses: drop 10%. Ranges: double progression. **Deload:** when two triggers show, not on a date. **Come back** after 6 weeks or when two lifts stall.
 
 ## 2. Intermediate, 4 days, strength with a peak, 90 minutes
 
@@ -103,24 +104,24 @@ Every load, set count and time below is calculated with the rules in this skill.
 |---|---|---|---|---|---|---|---|---|---|---|
 | 9 | 14.5 | 11.5 | 9 | 9.5 | 7.5 | 11 | 9.5 | 9 | 6 | 6 |
 
-**Time:** Day 1 16 sets, 51 min; Day 2 20 sets, 63 min; Day 3 15 sets, 48 min; Day 4 17 sets, 51 min. **Pull and press sets:** 13 and 12.
+**Time:** Day 1 16 sets, 52 min; Day 2 20 sets, 64 min; Day 3 15 sets, 48 min; Day 4 17 sets, 52 min. **Pull and press sets:** 13 and 12.
 
 ### The 10 weeks
 
-The heavy day of each main lift. Loads from the tested maxes, rounded down to 2.5 kg.
+Loads from the tested maxes, rounded down to 2.5 kg.
 
-| Week | Block | Sets x reps at RIR | Squat | Bench | Deadlift | Other exercises |
-|---|---|---|---|---|---|---|
-| 1-2 | Accumulation | 4 x 4 at 3 (deadlift 3 x 4) | 112.5 | 80 | 137.5 | as written |
-| 3-4 | Accumulation | 4 x 4 at 2 (deadlift 3 x 4) | 115 | 82.5 | 140 | as written |
-| 5 | Deload | 2 x 4 | 102.5 | 72.5 | 125 | compounds 2 sets, isolations 1 |
-| 6 | Intensification | 3 x 3 at 3 (deadlift 2 x 3) | 115 | 82.5 | 140 | one set fewer |
-| 7-8 | Intensification | 3 x 3 at 2 (deadlift 2 x 3) | 120 | 85 | 145 | one set fewer |
-| 9 | Realization | 2 x 2 at 1 | 125 | 90 | 152.5 | half the sets, rounded down |
-| 10 | Test | singles | Mon | Wed | Sat | none |
+| Week | Block | Heavy day, sets x reps at RIR | Squat | Bench | Deadlift | Lighter day: squat, bench | Other exercises |
+|---|---|---|---|---|---|---|---|
+| 1-2 | Accumulation | 4 x 4 at 3 (deadlift 3 x 4) | 112.5 | 80 | 137.5 | 3 x 6 at 105, 3 x 8 at 72.5 | as written |
+| 3-4 | Accumulation | 4 x 4 at 2 (deadlift 3 x 4) | 115 | 82.5 | 140 | same | as written |
+| 5 | Deload | 2 x 4 | 102.5 | 72.5 | 125 | 2 x 6 at 92.5, 2 x 8 at 65 | compounds 2 sets, isolations 1 |
+| 6 | Intensification | 3 x 3 at 3 (deadlift 2 x 3) | 115 | 82.5 | 140 | 2 x 6 at 105, 2 x 8 at 72.5 | one set fewer |
+| 7-8 | Intensification | 3 x 3 at 2 (deadlift 2 x 3) | 120 | 85 | 145 | same | one set fewer |
+| 9 | Realization | 2 x 2 at 1 | 125 | 90 | 152.5 | 1 x 6 at 105, 1 x 8 at 72.5 | half the sets, rounded down |
+| 10 | Test | singles | Mon | Wed | Sat | none | none |
 
-- **Taper:** weekly hard sets go 68 (weeks 1-4), 46 (weeks 6-8), 25 (week 9): 46% fewer than the weeks before, inside the 30-70% taper range, with the load at 89-90%.
-- **Days before the test:** last heavy squat Mon of week 9 (7 days), deadlift Thu of week 9 (9 days), light bench on Fri of week 9 stays (5 days). Skip the light squat on Thu of week 9.
+- **Taper:** weekly hard sets go 68 (weeks 1-4), 46 (weeks 6-8), 26 (week 9): 43% fewer than the weeks before, inside the 30-70% taper range, with the load at 89-90%.
+- **Days before the test:** last heavy squat Mon of week 9 (7 days), deadlift Thu of week 9 (9 days), last bench, the light set, Fri of week 9 (5 days).
 - **Attempts from the old maxes:** squat 125, 132.5, then 142.5. Bench 90, 95, then 102.5. Deadlift 152.5, 162.5, then 172.5. Recalculate them if weeks 7-8 were clearly easier or harder than 2 RIR.
 - **If a week feels off:** change the load 2% per 0.5 RPE. Missed reps in two sessions: calculate a new, lower max from the best set and redo the remaining loads.
 - **After the test:** one easy week as week 5, new maxes, next cycle.
@@ -138,7 +139,7 @@ The heavy day of each main lift. Loads from the tested maxes, rounded down to 2.
 | Exercise | Sets x reps | RIR | Load | Rest |
 |---|---|---|---|---|
 | Dumbbell bench press | 3 x 8-10 | 2 | 20 kg per hand | 2 min |
-| Chest-supported row | 3 x 8-12 | 2 | find in week 1 | 2 min |
+| Chest-supported row | 4 x 8-12 | 2 | find in week 1 | 2 min |
 | Lat pulldown | 3 x 8-12 | 2 | find in week 1 | 2 min |
 | Cable fly | 3 x 12-15 | 1 | find in week 1 | pair A |
 | Dumbbell lateral raise | 3 x 12-20 | 1 | find in week 1 | pair A |
@@ -170,7 +171,7 @@ The heavy day of each main lift. Loads from the tested maxes, rounded down to 2.
 
 | Exercise | Sets x reps | RIR | Load | Rest |
 |---|---|---|---|---|
-| Lat pulldown | 3 x 8-12 | 2 | find in week 1 | 2 min |
+| Lat pulldown | 4 x 8-12 | 2 | find in week 1 | 2 min |
 | Seated cable row | 4 x 8-12 | 2 | find in week 1 | 2 min |
 | Reverse pec deck | 3 x 12-20 | 1 | find in week 1 | pair A |
 | Incline dumbbell curl | 3 x 10-15 | 1 | find in week 1 | pair A |
@@ -188,22 +189,26 @@ The heavy day of each main lift. Loads from the tested maxes, rounded down to 2.
 
 | Chest | Back | Quads | Hamstrings | Glutes | Front delts | Side/rear delts | Biceps | Triceps | Calves | Abs |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 12 | 13 | 12 | 12 | 10 | 7.5 | 14 | 12.5 | 12 | 8 | 7 |
+| 12 | 15 | 12 | 12 | 10 | 7.5 | 14.5 | 13.5 | 12 | 8 | 7 |
 
-**Time:** Day 1 21 sets, 51 min; Day 2 22 sets, 50 min; Day 3 15 sets, 42 min; Day 4 13 sets, 37 min; Day 5 20 sets, 46 min. **Pull and press sets:** 13 and 12.
+**Time:** Day 1 22 sets, 54 min; Day 2 22 sets, 51 min; Day 3 15 sets, 42 min; Day 4 14 sets, 40 min; Day 5 20 sets, 46 min. **Pull and press sets:** 15 and 15.
 
-**Progression:** double progression on every exercise. Weeks 1-2 one RIR easier than written, weeks 3-5 as written; week 6 deload: compounds 2 sets, isolations 1, same loads (91 to 40 sets). **Next block:** muscle not growing and recovering well: +1-2 sets for it. **Come back** after week 6.
+**Progression:** double progression on every exercise. Weeks 1-2 one RIR easier than written, weeks 3-5 as written; week 6 deload: compounds 2 sets, isolations 1, same loads (93 to 40 sets). A miss: same load next time; two more misses: drop 10%. **Next block:** muscle not growing and recovering well: +1-2 sets for it. **Come back** after week 6.
 
 ## What the checklist said
 
 | Item | Plan 1 | Plan 2 | Plan 3 |
 |---|---|---|---|
-| Priority muscles in range | chest 8, back 10.5, quads 8.5, hamstrings 8, side/rear delts 8.5 (range 8-12) | chest 9, back 14.5, quads 11.5, hamstrings 9 (range 5-16, strength: 5 up to the size range) | chest 12, back 13, quads 12, hamstrings 12, side/rear delts 14 (range 12-20) |
-| Small muscles at least 4 | yes | yes | yes |
-| Most sets for one muscle in a session (limit 11) | 4.5 | 7 | 8 |
-| Longest session, minutes | 53 of 60 | 63 of 90 | 51 of 60 |
-| Pull at least press | 9 to 9 | 13 to 12 | 13 to 12 |
-| Heavy hinge days | Wed only | Mon and Thu | Tue only |
-| Leg curl, hinge, row, vertical pull, side delts | yes | yes | yes |
-| Compounds at 0 RIR | none | none | none |
-| Loads from a logged set or max | yes | yes | yes |
+| 1. Priority muscles in range; the rest at least 4 | chest 8, back 11.5, quads 9.5, hamstrings 8 (8-12); lowest other 4 | chest 9, back 14.5, quads 11.5, hamstrings 9 (at least 5, strength); lowest other 6 | chest 12, back 15, quads 12, hamstrings 12 (12-20); lowest other 7 |
+| 2. Most sets for one muscle in a session, limit 11 | 4.5 | 7 | 8 |
+| 3. Main lifts: weekly sets, days, place | squat 6, bench 6, deadlift 4 with Romanian deadlifts at half (3-6); 2 days each; first or second | squat 7, bench 7, deadlift 4.5 with Romanian deadlifts at half (4-8); 2 days each; first or second | size only |
+| 4. Longest session, minutes | 53 of 60 | 64 of 90 | 54 of 60 |
+| 5. Pull at least press, flys included | 10 to 10 | 13 to 12 | 15 to 15 |
+| 6. Hinge days, none in a row | Wed and Fri | Mon and Thu | Tue only |
+| 7. One of each pattern | yes | yes | yes |
+| 8. Nothing avoided or missing | yes | yes | yes, no barbell squat |
+| 9. Sets, reps, RIR and rest everywhere | yes | yes | yes |
+| 10. Loads from a named set or max | yes, the rest open | yes, the rest open | yes, the rest open |
+| 11. Lowest RIR on compounds | 2 | 2 | 1 |
+| 12. Rule to add, rule for a miss, deload | each session; same load, then 10% off; two triggers | block table; new max after two misses; week 5 | double progression; same load, then 10% off; week 6 |
+| 13. Assumptions, pain, age, conditions | listed; healthy adult | none needed; healthy adult | none needed; healthy adult |

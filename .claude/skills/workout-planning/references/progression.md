@@ -6,6 +6,7 @@
 |---|---|
 | Under 1 year | linear: add weight each session |
 | 1+ years, size | double progression, deload every 4-6 weeks |
+| 1+ years, both | the same; main lifts 3-5 reps at 2 RIR on the heavy day, 6-8 on the lighter day. Wants a test: the strength cycle with the size sets |
 | 1+ years, strength | blocks with a heavy and a lighter day per lift, then a test |
 | Good at judging effort, or unstable sleep and work | the same, with load set by RIR each day |
 
@@ -32,7 +33,7 @@
 |---|---|
 | When | after 4-6 hard weeks, or earlier with two of: performance down in two sessions, lasting soreness, aching joints, bad sleep |
 | How | sets down 40-60%, load the same or up to 10% lower, same exercises, 1 week. Simple version: 2 sets per compound, 1 per isolation |
-| New lifters | only when a trigger shows |
+| Under 1 year | no planned week, only when two triggers show |
 | Skip it? | if they missed a week anyway, that was the deload |
 
 Lifters in a survey deload every 5.6 weeks for 6.4 days on average. Proof that it helps is thin, and a full week **off** cost some strength gain in one trial (**weak**). Never claim that a deload builds muscle.
@@ -41,14 +42,14 @@ Lifters in a survey deload every 5.6 weeks for 6.4 days on average. Proof that i
 
 The order is **convention**; the taper numbers are **moderate to weak**. Loads come from the e1RM at the start ([intensity-effort.md](intensity-effort.md)).
 
-| Block | Weeks | Main lift | Everything else |
-|---|---|---|---|
-| Accumulation | 3-5 | 4-6 reps, RIR 3 then 2 | full sets |
-| Deload | 1 | 2 sets, 90% of last week's load | 2 sets per compound, 1 per isolation |
-| Intensification | 3 | 2-3 reps, one set fewer, RIR 3 then 2 | one set fewer |
-| Realization (taper) | 1 | 2 sets of 2 at 1 RIR (about 90%) | half the sets, rounded down, same reps |
-| Test | 1 | the max test | nothing, or one light session |
-| Easy week, new e1RM, next cycle | 1 | as deload | as deload |
+| Block | Weeks | Heavy day of a main lift | Its lighter day | Everything else |
+|---|---|---|---|---|
+| Accumulation | 3-5 | 4 reps at 3 RIR, then 2 (81-83%) | 3 sets of 6-8 at 3-4 RIR | full sets |
+| Deload | 1 | 2 sets, 90% of last week's load | 2 sets, 90% | 2 sets per compound, 1 per isolation |
+| Intensification | 3 | 3 reps, one set fewer, 3 RIR, then 2 (83-86%) | 2 sets, same reps and load | one set fewer |
+| Realization (taper) | 1 | 2 sets of 2 at 1 RIR (about 90%) | 1 set, same reps and load | half the sets, rounded down, same reps |
+| Test | 1 | the max test | none | nothing, or one light session |
+| Easy week, new e1RM, next cycle | 1 | as deload | as deload | as deload |
 
 - **Taper:** 1-2 weeks, sets down 30-70%, load at 85% or more.
 - **Last heavy session** before the test: 2-7 days for squat and bench; deadlift often 7-14 days.
@@ -81,6 +82,7 @@ The order is **convention**.
 3. **Recovery:** sleep, food, stress. In a calorie deficit size stalls first; strength can still rise.
 4. **Tired** (aches, falling reps): deload, then continue.
 5. **Fresh:** add 1-2 weekly sets for that lift, or a second day if it is trained once.
+   **Not during intensification, realization or test weeks:** there keep the sets, calculate a new e1RM from the best recent set and redo the remaining loads. Misses in two sessions in a row: take the deload now and move the test.
 6. **Then** change the rep range or use a close variant for a block.
 
 ## If they ask for a known program

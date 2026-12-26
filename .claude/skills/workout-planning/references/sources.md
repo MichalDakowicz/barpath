@@ -79,6 +79,7 @@ Collected December 2026. **How read:** F = full text, A = abstract, P = web page
 
 | Source | One line | Read |
 |---|---|---|
+| NHS: [chest pain](https://www.nhs.uk/conditions/chest-pain/), [fainting](https://www.nhs.uk/conditions/fainting/), [palpitations](https://www.nhs.uk/conditions/heart-palpitations/), [breathlessness](https://www.nhs.uk/conditions/shortness-of-breath/), [dizziness](https://www.nhs.uk/conditions/dizziness/), [angina](https://www.nhs.uk/conditions/angina/) | warning symptoms. Same-day advice for symptoms that have passed, and for dizziness, is stricter than the NHS, which sends some of them to a routine appointment | P |
 | NHS: [back](https://www.nhs.uk/conditions/back-pain/), [shoulder](https://www.nhs.uk/conditions/shoulder-pain/), [knee](https://www.nhs.uk/conditions/knee-pain/), [elbow](https://www.nhs.uk/conditions/elbow-and-arm-pain/), [wrist](https://www.nhs.uk/conditions/hand-pain/wrist-pain/), [pregnancy](https://www.nhs.uk/pregnancy/keeping-well/exercise/) | red flags, waiting times, pregnancy advice | P |
 | [Silbernagel 2007, Am J Sports Med](https://pubmed.ncbi.nlm.nih.gov/17307888/), [Prehab Guys](https://theprehabguys.com/blog/is-no-pain-no-gain-true/) | training with watched pain worked for the Achilles; the 5 of 10 limit is second-hand | A, P |
 | [Fragala 2019, NSCA](https://pubmed.ncbi.nlm.nih.gov/31343601/), [summary](https://www.unm.edu/~lkravitz/Article%20folder/NSCApositionstand.html) | older adults | A, S |
@@ -95,10 +96,11 @@ Collected December 2026. **How read:** F = full text, A = abstract, P = web page
 Common practice, or a rule made for this skill. No study tested it in this form.
 
 - Weekly set ranges by years of training; "at least 4" for small muscles; which muscle an exercise counts for; a hard set as 0-4 RIR.
-- Rep bands, 3 min and 2 min rests, failure only on isolations, 5-10 reps for new lifters.
+- Rep bands, 3 min and 2 min rests, failure only on isolations, 5-12 reps for new lifters.
 - Pulling sets at least equal to pressing sets; no two hinge days in a row.
 - Session time: 9 min plus sets x (rest + 40 s), 1.5 min per superset set; the warm-up ramp.
 - Weight steps, double progression steps, the 10% reset, top set and back-offs.
 - Deload timing and size, the triggers, "2 sets per compound, 1 per isolation"; the block order and lengths; attempt percentages.
 - The stall order; swap lists and gentler options; keeping an exercise 4-8 weeks.
-- Sets and loads after a layoff, one set less in bad sleep, 3 of 10 pain limit for teenagers and unexamined pain, no training with fever, no plan for children under 13, clearance after recent surgery.
+- Sets and loads after a layoff, one set less in bad sleep, 3 of 10 pain limit for teenagers and unexamined pain, no training with fever, no plan for children under 13, clearance after recent surgery and with high blood pressure; no max test after illness.
+- Reps + RIR at most 7 on heavy days; squat, bench and deadlift as the default main lifts; chest, back, quads and hamstrings as the default priorities; the stand-ins for training at home.

@@ -4,14 +4,15 @@
 
 | Set is for | Reps | RIR | Rest |
 |---|---|---|---|
-| Strength, main lift | 3-5 (1-6 across a cycle) | 2-4 | 3 min (2-5) |
+| Strength, main lift, heavy day | 3-5 (1-3 near a test) | 2-4, reps + RIR at most 7 | 3 min (2-5) |
+| Strength, main lift, lighter day | 6-8 | 3-4 | 2 min |
 | Strength, other compounds | 6-8 | 2-3 | 2 min |
 | Size, compounds | 6-12 | 1-3 | 2 min (1.5-3) |
 | Size, isolations and machines | 10-20 (up to 30) | 0-2 | 90 s, never under 60 s |
-| New lifter, any compound | 5-10 | 2-3 | 2 min |
+| New lifter, any compound | 5-12, the main lifts 5-8 | 2-3 | 2 min |
 
-- **Load:** for a stronger 1RM, train the lift at 80% of 1RM or more (**strong**). For size, about 30% to 100% works the same if the set is hard (**strong**); the rep bands are **convention** because they are practical.
-- New lifters gain strength without heavy loads. Start at 5-10 reps.
+- **Load:** for a stronger 1RM, train the lift at 80% of 1RM or more (**strong**). Reps + RIR of 7 or less gives that (81%). The lighter day is below it on purpose: practice and volume. For size, about 30% to 100% works the same if the set is hard (**strong**); the rep bands are **convention** because they are practical.
+- New lifters gain strength without heavy loads.
 
 ## Effort
 

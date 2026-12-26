@@ -8,8 +8,8 @@ The plan tools (`save_plan`, `list_plans`, `generate_plan_draft`...) belong to t
 
 1. `get_profile`: goal, experience, birth year, days, minutes, priority lifts, effort scale, saved notes. Do not ask again for what is there.
 2. `get_gym` (bars, plates, dumbbells, equipment), `get_plan` (active plan and, with blocks, the current week), `get_prs`, `get_history` (default 30 days; at most 365 days and 150 sets), `get_feedback` (soreness, workload, sets against MEV and MRV), `get_readiness` when it is about today.
-3. Ask only for what is still missing: pain, equipment not listed, wishes.
-4. `generate_plan_draft`: useful for valid ids and structure. It uses goal, gym, preferences and e1RMs. It **ignores** minutes, experience, age, priority lifts and notes, so run the checklist on it and edit. See "Fix the draft".
+3. Ask what the profile has no field for: pain, medical conditions, pregnancy, recent surgery, any warning symptom in SKILL.md, equipment not listed, wishes. Then only what is still empty.
+4. `generate_plan_draft`: useful for valid ids and structure. It uses goal, gym, preferences and e1RMs. It **ignores** minutes, experience, age, health, priority lifts and notes, so run the checklist on it and edit. See "Fix the draft".
 5. `search_exercises` for every id you add. Never guess ids. Never use one marked `avoid` unless the lifter asks for it now; then `allow_avoided: true`.
 6. `calc_e1rm` from a recent set, then `calc_load` (e1RM, reps, RIR, and `bar_kg` for barbell lifts). `get_prs` holds all-time bests: check the date in `get_history` before you load from one.
 7. Show the plan as a table, say what the app will change week by week, **get a yes**, then `save_plan`.
@@ -84,12 +84,21 @@ With blocks, the sessions are the **template of week 1**. The app calculates eac
 
 Default cycle: accumulation 4, deload 1, intensification 3, realization 1, test 1, deload 1 = 11 weeks. Sets are cut from the end. Failure and drop sets stay as written, except in deload and test weeks, where they are removed.
 
-**A template that works with this:**
-- Main lift **first**, 4 sets of 4-5 at **3 RIR** with a weight. That gives RIR 3, 3, 2, 2, then 3 sets of 2-3 at 3, 2, 2, then 3 x 2 at 1. Starting at 2 RIR puts weeks 3-4 at 1 RIR, harder than this skill advises.
+**Who gets which blocks.** The draft gives everyone except size lifters the default cycle with max attempts, also beginners and minors. Change it before saving:
+
+| Lifter | `blocks` |
+|---|---|
+| Under 1 year, under 18, pain, pregnant or a medical condition, size goal | `[]` |
+| 1+ years, healthy, no wish to test | accumulation 4, deload 1, intensification 3, deload 1 |
+| 1+ years, adult, healthy, wants a max | the default cycle |
+
+**Without blocks** the same sessions come every week. Blank weights get a suggestion from the last effort, written ones stay. The phone proposes a deload only from weekly feedback, so tell the lifter your deload rule (a new lifter: the two triggers).
+
+**A template that works with the cycle:**
+- Main lift **first**, 4 sets of 4 at **3 RIR** with a weight. That gives RIR 3, 3, 2, 2, then 3 sets of 2 at 3, 2, 2, then 3 x 2 at 1. Starting at 2 RIR puts weeks 3-4 at 1 RIR, harder than this skill advises.
 - Top set first, back-off sets after it.
 - **Test week makes a max attempt of one lift in every session:** the first exercise with a planned weight or with a logged e1RM in the last 90 days. So start each session with a different lift that is safe to max, and put a repeated lift second. Otherwise tell them which attempts to skip.
-- **Realization cuts accessories to 2 reps too**, with heavier loads (lateral raise 15 x 10 kg becomes 2 x 15 kg). Tell the lifter: in that week do isolations at the usual reps and weight, half the sets, or skip them.
-- Size goal: no blocks.
+- **Realization cuts everything to 2 reps**, with heavier loads (lateral raise 15 x 10 kg becomes 2 x 15 kg), and intensification takes 2 reps off. Tell the lifter: keep the lighter day and the accessories at the week-1 reps and weight, in realization with half the sets.
 
 **After the cycle:** the template does not learn. Recalculate the loads from the new e1RM and save, or the next cycle repeats the old weights.
 
@@ -100,6 +109,7 @@ Default cycle: accumulation 4, deload 1, intensification 3, realization 1, test 
 | Main lift in a plan with blocks | write it, from `calc_load` at the template's reps and RIR |
 | Any lift in a plan **without** blocks that has history | leave it out. The app fills in the last weight and suggests the next one. A written weight stays the same forever and gets no suggestion |
 | Accessory with history | leave it out |
+| The same lift twice a week at different reps, no blocks | another exercise for the lighter day (front squat, incline press), or write the weight on **both** days and say when to raise it. A blank one starts from the last session whatever its reps: after bench 85 x 5 at 2 RIR the app suggests 87.5 kg for 3 x 8 too, the formula gives 78.6 |
 | No history | leave it out and give the starting weight in chat, or "find it in week 1" |
 
 **The app's suggestion for a blank weight**, from the RPE of the heaviest set last time: up to 6.5: +5%; up to 7.5: +2.5%; up to 8: +2.5%; up to 9: hold; above 9: -5%. It needs logged effort. What follows:
@@ -123,7 +133,7 @@ Each work set counts 1 for the exercise's **primary** muscles only. Helpers coun
 
 So the app shows **lower** numbers. Judge the plan with this skill's count, and use the app's count only against its own MEV and MRV.
 
-`get_feedback` has the app's count in `weekly_sets`. `weekly_volume` uses finer muscle names, counts the first one only, and puts the six lifts under "unknown": do not judge volume with it.
+`get_feedback` has the app's count in `weekly_sets`. `weekly_volume` uses finer names and only an exercise's first muscle: squat is quadriceps, bench chest, deadlift hamstrings, overhead press shoulders, row and pull-up lats, but cable rows are middle back. Add lats and middle back for the back, or use `get_feedback`.
 
 **MEV-MRV per week** (hard sets in the app's count, **convention**; `get_feedback` shows the lifter's own values):
 
@@ -166,7 +176,11 @@ The phone proposes them after a week with feedback; the lifter accepts. Do not b
 
 | The draft | Change |
 |---|---|
-| Same volume and RIR 2 at every experience level | compare with the volume range; main lifts to 3 RIR and a new load |
+| Same volume at every experience level, max attempts for all but size | compare with the volume range; set `blocks` by the table above |
+| Main lifts at 2 RIR (4 or 5 reps) | with blocks: 4 reps at 3 RIR and a new load |
+| Accessories of a size plan at 1 RIR | 2 RIR, or the suggested weight never goes up |
+| Loads from all-time bests | check the date in `get_history`; older than 3 months: leave the weight out |
+| Plank as 3 x 10 reps | a crunch or leg raise, or see holds below |
 | Not cut to the minutes | calculate the time, trim |
 | 2-3 days: about 3 sets a week for arms, calves and abs, 3-6 for chest | add sets to the priorities |
 | Hams from a hinge only, no leg curl when a barbell is there | add a leg curl |
@@ -181,6 +195,7 @@ Put the nearest thing in the plan and **tell the lifter the rest in chat**.
 |---|---|---|
 | Rep range 8-12 | one number, the middle (10) | "8 to 12 is fine" |
 | Superset | the exercises one after the other, `rest` 45-60 on the first | which ones to pair |
+| Hold in seconds (plank) | a crunch or leg raise instead; or the plank with any reps | the seconds |
 | Tempo, pause, grip, range | a variation from the library if there is one | the cue |
 | AMRAP | last set `kind: "failure"` only if failure is meant, otherwise a normal set | "as many as you can with 1 left" |
 | % of 1RM | the weight from `calc_load` | the percentage if they ask |

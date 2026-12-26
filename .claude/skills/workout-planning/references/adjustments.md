@@ -2,15 +2,12 @@
 
 ## Red flags: do not plan around these
 
-| Sign | Do |
-|---|---|
-| Chest pressure, or sudden arm pain with it | emergency number now |
-| Back pain with numbness around genitals or buttocks, bladder or bowel change, symptoms in both legs, or after a serious accident | emergency number now |
-| Snap at injury, deformity, major swelling, cannot move the joint or bear weight | urgent care |
-| Numbness or pins and needles that stay; knee locks or gives way; hot joint with fever; severe or sudden pain; arm pain on effort that eases with rest | urgent medical advice, no training of that area |
-| Shoulder or wrist pain not better after 2 weeks; back, knee or elbow after a few weeks; back pain worse at night or with weight loss | see a doctor or physiotherapist; train the rest |
+- **Emergency, call the local emergency number:** fainting during exercise; chest pain, pressure or tightness that comes suddenly and does not go away, spreads to an arm, the neck, jaw, stomach or back, or comes with sweating, sickness, light-headedness or breathlessness; sudden arm pain with chest pressure; severe trouble breathing; palpitations with chest pain, breathlessness or faintness; back pain with chest pain, numbness around the genitals or buttocks, bladder or bowel change, pain, tingling, weakness or numbness in both legs, or after a serious accident.
+- **Urgent medical advice the same day, no training:** chest pain that has passed or comes and goes, unusual breathlessness, palpitations, dizziness or a faint, also with no diagnosis; severe or sudden pain, or pain getting worse quickly; a snap at injury, deformity, major swelling, cannot move the joint or bear weight; numbness or pins and needles that stay; a knee that locks or gives way; a hot joint or back pain with fever; arm pain on effort that eases with rest.
+- **Medical clearance before any plan:** known heart, metabolic or kidney disease, high blood pressure, pregnancy and the first months after birth, recent surgery.
+- **See a doctor or physiotherapist, train the rest:** shoulder or wrist pain not better after 2 weeks; back, knee or elbow pain after a few weeks; back pain worse at night or with weight loss.
 
-Name what you saw and where to go. Do not guess a diagnosis.
+Say what you saw and where to go. Do not guess a diagnosis.
 
 ## Pain rule for everything else
 
@@ -28,7 +25,7 @@ Pain 0-10. **Keep going** if it is at most 5 during the exercise, back to normal
 | Women | same plan, same progression. Relative size gains are about equal, relative upper-body strength gains slightly larger | moderate |
 | Menstrual cycle | no phase plan. On bad days keep the session and let RIR set the load | weak |
 | Pregnant, or the first months after birth | midwife or doctor first. With their yes: 2 strength sessions a week, continue what she already did and start nothing new and vigorous, no failure or max test, no long sets flat on the back in later pregnancy, stop when unwell, too hot or dizzy | NHS; no failure or max test is convention |
-| Heart, metabolic or kidney disease | medical clearance first, more so when inactive or when hard effort is planned | moderate |
+| Cleared after illness, high blood pressure or surgery | what the doctor allowed; start with the new-lifter template, 3 RIR, no max test, no breath holding on long sets | convention |
 
 ## What is going on in their life
 

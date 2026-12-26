@@ -13,17 +13,17 @@ One method everywhere. A **hard set** is a working set at 0-4 RIR. Warm-ups and 
 | Lateral raise, rear fly, reverse pec deck, face pull | side/rear delts | |
 | Any row | back | biceps, side/rear delts |
 | Pull-up, pulldown | back | biceps |
-| Squat, front squat, hack squat, leg press, split squat, lunge | quads | glutes |
+| Squat, front squat, goblet squat, hack squat, leg press, split squat, lunge, step-up | quads | glutes |
 | Deadlift, trap bar deadlift | hamstrings, glutes | quads, back |
 | Romanian deadlift, good morning | hamstrings, glutes | |
 | Hip thrust, glute bridge, kickback, abduction | glutes | |
-| Leg extension / leg curl | quads / hamstrings | |
+| Leg extension, reverse Nordic, sissy squat / leg curl | quads / hamstrings | |
 | Curl / triceps extension, pushdown | biceps / triceps | |
 | Calf raise / loaded ab work | calves / abs | |
 
 - The 1 and 0.5 fitted the data best but the 0.5 is an assumption (**moderate**, Pelland 2026). Which muscle an exercise falls under is **convention**.
 - Traps and forearms are not counted: rows, hinges and holding the bar cover them unless they are a priority.
-- Glutes from squats are counted low on purpose. Full squats and hip thrusts grew them about equally (**moderate**, Kubo 2019, Plotkin 2023), so do not add glute work only because the count looks small.
+- Glutes from squats are counted low on purpose. Full squats grew them, about as much as hip thrusts (**weak to moderate**, two small studies: Kubo 2019, Plotkin 2023), so do not add glute work only because the count looks small.
 - **Main lifts for strength** are counted per lift: the lift itself is 1, a close variant (paused, close-grip, front squat, RDL for the deadlift) is 0.5.
 
 ## Starting volume, hard sets a week
@@ -36,8 +36,9 @@ One method everywhere. A **hard set** is a working set at 0-4 RIR. Warm-ups and 
 
 - These rows are **convention**. The evidence below does not split by experience.
 - **Both goals:** strength column for the main lifts, size column for the muscles.
-- **Strength only:** each worked muscle at least 5, no need to go past the size column.
-- **Small or low-priority muscles** (calves, abs, biceps, triceps, glutes, front delts): at least 4, or leave out on purpose.
+- **Priority muscles** are chest, back, quads and hamstrings unless the lifter names others. They must be inside the size column.
+- **Strength only:** the muscles that move the main lifts (chest, back, quads, hamstrings, glutes, triceps) at least 5 each, no need to go past the size column.
+- **All other muscles** (delts, biceps, calves, abs, and for size also glutes and triceps): at least 4, or leave out on purpose and say so.
 - Start at the low end. Someone already doing more and progressing keeps their number.
 
 ## What the evidence says

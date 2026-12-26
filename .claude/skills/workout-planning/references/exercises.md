@@ -37,7 +37,7 @@ Rep ranges are practical bands (**convention**).
 | Side and rear delts | | lateral raise, rear fly | lateral raise, face pull | reverse pec deck, lateral raise | | 10-20 |
 | Biceps | curl, EZ-bar curl | incline or hammer curl | curl | preacher curl | chin-up | 6-15 |
 | Triceps | close-grip bench, lying extension | overhead extension | overhead extension, pushdown | dip machine | dip | 6-15 |
-| Quads | squat, front squat | split squat, goblet squat, lunge | | leg press, hack squat, leg extension | step-up, split squat | 5-20 |
+| Quads | squat, front squat | split squat, goblet squat, lunge | | leg press, hack squat, leg extension | step-up, split squat, reverse Nordic | 5-20 |
 | Hamstrings | Romanian deadlift | Romanian deadlift | leg curl | seated or lying curl | Nordic curl, sliding curl | 5-15 |
 | Glutes | hip thrust, squat | split squat, Romanian deadlift | kickback | leg press, abduction | single-leg bridge | 6-15 |
 | Calves | standing raise | single-leg raise | | standing, leg-press or seated raise | step raise | 6-20 |
@@ -65,7 +65,18 @@ Keep the slot, reps and RIR. Do **not** carry the load over. Best match first (*
 | Row | cable, machine or dumbbell row, inverted row |
 | Pull-up | pulldown, assisted or band pull-up, inverted row |
 
-Loads too light at home: more reps up to about 30, one limb at a time, slower lowering, shorter rest but not under 60 s. Growth holds with light loads when the set is hard; maximal strength does not.
+## Training at home
+
+Loads too light: more reps up to about 30, one limb at a time, slower lowering, a pause at the bottom, the isolation before the compound. Growth holds with light loads when the set is hard; maximal strength does not. The choices below are **convention**.
+
+| Missing | Use |
+|---|---|
+| Heavy squat, only light dumbbells | split squat with the back foot raised, step-up, goblet squat with raised heels and a slow lowering |
+| Leg extension | reverse Nordic (kneel, hips straight, lean back) or sissy squat with a hand on support; start with a short range |
+| Leg curl | sliding curl on a towel, Nordic curl with the feet held |
+| Pulldown, and no pull-up yet | step up on a chair and lower slowly; or pull-ups with the feet on the chair. Count each as a normal set, stop at the RIR where control is lost. Add inverted rows |
+| No bar at all | rows in several angles; say that the vertical pull is missing |
+| Cable fly, pushdown | dumbbell fly, overhead dumbbell extension |
 
 ## Gentler options by complaint
 
