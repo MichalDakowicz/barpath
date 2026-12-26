@@ -30,6 +30,7 @@ export * from "./importCsv";
 export * from "./llm";
 export * from "./llmClient";
 export * from "./claude";
+export * from "./claudeUsage";
 export * from "./coach";
 export * from "./progression";
 export * from "./hints";

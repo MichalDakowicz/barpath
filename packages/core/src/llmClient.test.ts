@@ -24,6 +24,12 @@ describe("llm client", () => {
     expect(b.rpc).toHaveBeenCalledWith("delete_llm_key", { p_provider: "groq" });
   });
 
+  it("hides the cost when the server has no usage function, but reports any other failure", async () => {
+    const failing = (code: string) => createLlmClient(backend({ rpc: async () => ({ data: null, error: { code } }) }).backend);
+    expect(await failing("PGRST202").usage()).toBeNull();
+    await expect(failing("57014").usage()).rejects.toBeInstanceOf(LlmCallError);
+  });
+
   it("returns the test result as is", async () => {
     const b = backend({ invoke: async () => ({ data: { ok: false, status: 401 }, error: null }) });
     expect(await createLlmClient(b.backend).test("groq")).toEqual({ ok: false, status: 401 });

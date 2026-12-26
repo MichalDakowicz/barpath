@@ -1,3 +1,4 @@
+import { parseClaudeUsage, type ClaudeUsage } from "./claudeUsage";
 import type { LlmKeyInfo, LlmTestResult } from "./llm";
 
 /** The slice of a Supabase client these calls use, so core does not depend on the library. */
@@ -48,6 +49,22 @@ export function createLlmClient(backend: LlmBackend | null) {
 
     async save(f: { provider: string; baseUrl: string; model: string; key: string }): Promise<void> {
       await invoke({ action: "save", provider: f.provider, base_url: f.baseUrl, model: f.model.trim(), key: f.key.trim() });
+    },
+
+    /** This month's Claude cost and limit. Null when there is nothing to show: the server has no usage function yet. */
+    async usage(): Promise<ClaudeUsage | null> {
+      if (!backend) return null;
+      const { data, error } = await backend.rpc("my_llm_usage");
+      // PostgREST's code for a function it does not know.
+      if ((error as { code?: unknown } | null)?.code === "PGRST202") return null;
+      if (error) throw new LlmCallError();
+      return parseClaudeUsage(data);
+    },
+
+    async setLimit(usd: number): Promise<void> {
+      if (!backend) throw new LlmCallError("not_signed_in");
+      const { error } = await backend.rpc("set_llm_limit", { p_monthly_usd: usd });
+      if (error) throw new LlmCallError();
     },
 
     test: (provider: string) => invoke<LlmTestResult>({ action: "test", provider }),

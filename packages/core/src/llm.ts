@@ -1,4 +1,6 @@
-/** AI providers a user can connect with their own key (all OpenAI-compatible). Local ones (Ollama, LM Studio) stay on the device and are not listed here. */
+import { CLAUDE_BASE_URL, CLAUDE_COACH_MODEL, CLAUDE_PROVIDER } from "./claude";
+
+/** AI providers a user can connect with their own key: Claude, and OpenAI-compatible ones. Local ones (Ollama, LM Studio) stay on the device and are not listed here. */
 export interface LlmProvider {
   /** Stored as `provider` in `llm_credential`: lowercase letters, digits, - and _. */
   id: string;
@@ -27,6 +29,20 @@ export const LLM_PROVIDERS: LlmProvider[] = [
     warning: GEMINI_FREE_TIER_WARNING,
   },
   {
+    id: CLAUDE_PROVIDER,
+    label: "Claude",
+    // Fixed: the server ignores any other address or model for Claude.
+    baseUrl: CLAUDE_BASE_URL,
+    model: CLAUDE_COACH_MODEL,
+    keyUrl: "https://platform.claude.com/keys/api-keys",
+    steps: [
+      "Sign in to the Claude Console and choose Create key. For its scope pick a workspace, not Organization, then copy the key.",
+      "The coach uses API credit, bought in the Console. A Claude Pro subscription does not pay for it; Max includes a monthly API credit once you link it to the Console.",
+      "Under Spend limits in the Console, set a monthly limit. It is the only hard stop.",
+      "Paste the key below and save, then press Test.",
+    ],
+  },
+  {
     id: "openrouter",
     label: "OpenRouter",
     baseUrl: "https://openrouter.ai/api/v1",
@@ -53,6 +69,9 @@ export const LLM_PROVIDERS: LlmProvider[] = [
 ];
 
 export const DEFAULT_LLM_PROVIDER = "gemini";
+
+/** Shown instead of a model: Claude's models are fixed. */
+export const CLAUDE_MODELS_LINE = "Haiku answers in chat, Sonnet works on your plans";
 
 export const llmProvider = (id: string) => LLM_PROVIDERS.find((p) => p.id === id);
 export const llmProviderLabel = (id: string) => llmProvider(id)?.label ?? id;
