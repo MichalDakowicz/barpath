@@ -178,7 +178,7 @@ const reasoningOf = (m: { reasoning?: string; reasoning_content?: string } | und
 function addDetail(details: ReasoningDetail[], piece: ReasoningDetail) {
   const last = details.at(-1);
   const field = piece.type === "reasoning.text" ? "text" : piece.type === "reasoning.summary" ? "summary" : null;
-  if (!field || last?.type !== piece.type || last.signature) return void details.push({ ...piece });
+  if (!field || !last || last.type !== piece.type || last.signature) return void details.push({ ...piece });
   const joined = `${last[field] ?? ""}${piece[field] ?? ""}`;
   for (const [k, v] of Object.entries(piece)) last[k] ??= v;
   last[field] = joined;
