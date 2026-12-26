@@ -68,7 +68,15 @@ export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(
     return [...rows.values()].map(fromRow);
   }
 
-  async function calcContext() {
+  let calc: ReturnType<typeof readCalc> | undefined;
+  /** Read once, also for tools that run side by side; a failed read is tried again. */
+  const calcContext = () =>
+    (calc ??= readCalc().catch((e) => {
+      calc = undefined;
+      throw e;
+    }));
+
+  async function readCalc() {
     const p = withGym(await profile(), await activeGym());
     const recent = await sets({ sinceIso: new Date(now().getTime() - 90 * DAY_MS).toISOString(), limit: 5000 });
     const ids = [...new Set(recent.map((s: { exerciseId: string }) => s.exerciseId))];
