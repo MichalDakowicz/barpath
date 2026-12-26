@@ -47,7 +47,7 @@ export function useFollow(box: RefObject<HTMLElement | null>, news: string) {
   useEffect(() => {
     const el = box.current;
     if (!el) return;
-    let tapped = 0;
+    let tapped = -Infinity;
     const onTap = () => (tapped = performance.now());
     const size = new ResizeObserver(() => {
       if (performance.now() - tapped < 400) near.current = distance() < NEAR;
