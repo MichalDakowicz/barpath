@@ -117,3 +117,26 @@ test("a plan of the coach's own is checked and stored as a new-plan proposal", a
   assert.deepEqual([after.name, after.trainingDays, after.blocks[0].kind], ["Base", [1, 3], "accumulation"]);
   assert.ok(after.sessions[0].id && after.blocks[0].id);
 });
+
+// Bugs: every calculation reads the same 90 days of sets again, a dozen times in one planner run; or one failed read breaks all later ones.
+test("calculations of one turn share one read, and a failed read is tried again", async () => {
+  const reads: string[] = [];
+  let down = true;
+  const db = {
+    from(table: string) {
+      reads.push(table);
+      const result = () => (down ? { data: null, error: {} } : { data: [], error: null });
+      const query: Record<string, unknown> = { then: (resolve: (r: unknown) => void) => resolve(result()) };
+      for (const step of ["select", "eq", "gte", "order", "range", "overrideTypes"]) query[step] = () => query;
+      query.maybeSingle = () => ({ ...query, then: (resolve: (r: unknown) => void) => resolve({ ...result(), data: null }) });
+      return query;
+    },
+  };
+  const run = coachTools(db as unknown as Parameters<typeof coachTools>[0], now);
+  await assert.rejects(run("weekly_volume", {}));
+  down = false;
+  reads.length = 0;
+  await Promise.all([run("weekly_volume", {}), run("weekly_volume", { days: 14 })]);
+  await run("weekly_volume", {});
+  assert.deepEqual(reads.sort(), ["gym", "profile", "workout_set"]);
+});
