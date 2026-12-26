@@ -115,7 +115,8 @@ export function LlmModelPicker({ saved, busy, onPick, onClose }: LlmModelPickerP
       )}
 
       {options.length > 0 && (
-        <ul className="lift-hits" id={listId} role="listbox" aria-label="Models">
+        // A new search is a new list: kept, it would stay scrolled past the best hits.
+        <ul key={query} className="lift-hits" id={listId} role="listbox" aria-label="Models">
           {hits.map((m, i) => (
             <li key={m.id} {...option(m.id, i)}>
               <strong>{m.id}</strong>

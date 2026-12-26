@@ -1,5 +1,5 @@
 import { CLAUDE_MODELS_LINE, CLAUDE_PROVIDER, llmErrorMessage, llmProviderLabel, llmTestMessage, type LlmKeyInfo } from "@barpath/core";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { tellProviders } from "../lib/useCoachChat";
 import { listLlmKeys, LlmCallError, removeLlmKey, setLlmModel, testLlmKey } from "../lib/llm";
 import { ClaudeCost } from "./ClaudeCost";
@@ -15,21 +15,42 @@ export function LlmKeys() {
   const [busy, setBusy] = useState<string | null>(null);
   const [picking, setPicking] = useState<string | null>(null);
   const [loadError, setLoadError] = useState(false);
+  // Only the newest load counts: a slow one must not bring back the list from before a save.
+  const latest = useRef(0);
 
   const load = useCallback(async () => {
+    const mine = ++latest.current;
     try {
       const list = await listLlmKeys();
+      if (mine !== latest.current) return;
       setKeys(list);
       tellProviders(list);
       setLoadError(false);
     } catch {
-      setLoadError(true);
+      if (mine === latest.current) setLoadError(true);
     }
   }, []);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  // A failed load is tried again when the connection or the tab comes back.
+  useEffect(() => {
+    if (!loadError) return;
+    const again = () => document.visibilityState === "visible" && void load();
+    window.addEventListener("online", again);
+    document.addEventListener("visibilitychange", again);
+    return () => {
+      window.removeEventListener("online", again);
+      document.removeEventListener("visibilitychange", again);
+    };
+  }, [loadError, load]);
+
+  function retry() {
+    setLoadError(false);
+    void load();
+  }
 
   const note = (provider: string, n: Note | undefined) => setNotes((prev) => ({ ...prev, [provider]: n }));
 
@@ -82,9 +103,14 @@ export function LlmKeys() {
       </p>
 
       {loadError && (
-        <p className="log-pr-error" role="alert">
-          Couldn't load your saved keys.
-        </p>
+        <div className="row">
+          <span className="log-pr-error" role="alert">
+            Couldn't load your saved keys. Check your connection and try again.
+          </span>
+          <button className="btn" type="button" onClick={retry}>
+            Retry
+          </button>
+        </div>
       )}
 
       {keys?.map((k) => (

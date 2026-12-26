@@ -1,8 +1,9 @@
 import { CLAUDE_MODELS_LINE, CLAUDE_PROVIDER, brights, llmErrorMessage, llmProviderLabel, llmTestMessage, type LlmKeyInfo } from "@barpath/core";
-import { useCallback, useEffect, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AppState, StyleSheet, Text, View } from "react-native";
 import { tellProviders } from "../lib/useCoachChat";
 import { listLlmKeys, LlmCallError, removeLlmKey, setLlmModel, testLlmKey } from "../lib/llm";
+import { RETRY_MS } from "../lib/sync";
 import { fonts } from "../theme/fonts";
 import { useTheme } from "../theme/useTheme";
 import { Button } from "./Button";
@@ -20,23 +21,44 @@ export function LlmKeys({ onLoaded }: { onLoaded?: (keys: LlmKeyInfo[]) => void 
   const [notes, setNotes] = useState<Record<string, Note | undefined>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [picking, setPicking] = useState<string | null>(null);
-  const [loadError, setLoadError] = useState(false);
+  /** Failed loads in a row; 0 when the keys are there. */
+  const [failures, setFailures] = useState(0);
+  // Only the newest load counts: a slow one must not bring back the list from before a save.
+  const latest = useRef(0);
 
   const load = useCallback(async () => {
+    const mine = ++latest.current;
     try {
       const list = await listLlmKeys();
+      if (mine !== latest.current) return;
       setKeys(list);
       tellProviders(list);
       onLoaded?.(list);
-      setLoadError(false);
+      setFailures(0);
     } catch {
-      setLoadError(true);
+      if (mine === latest.current) setFailures((n) => n + 1);
     }
   }, [onLoaded]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  // A failed load is tried again while the app is open, and right away when it comes back to the foreground.
+  useEffect(() => {
+    if (!failures) return;
+    const timer = setTimeout(() => AppState.currentState === "active" && void load(), RETRY_MS);
+    const sub = AppState.addEventListener("change", (s) => s === "active" && void load());
+    return () => {
+      clearTimeout(timer);
+      sub.remove();
+    };
+  }, [failures, load]);
+
+  function retry() {
+    setFailures(0);
+    void load();
+  }
 
   const note = (provider: string, n: Note | undefined) => setNotes((prev) => ({ ...prev, [provider]: n }));
 
@@ -93,7 +115,14 @@ export function LlmKeys({ onLoaded }: { onLoaded?: (keys: LlmKeyInfo[]) => void 
         <Text style={s.bold}>Connect your own AI key to switch the coach on.</Text> Without one, Barpath works as a tracker with its algorithms.
       </Body>
 
-      {loadError && <Text style={s.error}>Couldn't load your saved keys.</Text>}
+      {failures > 0 && (
+        <>
+          <Text style={s.error} accessibilityRole="alert">
+            Couldn't load your saved keys. Check your connection and try again.
+          </Text>
+          <Button label="Retry" onPress={retry} />
+        </>
+      )}
 
       {keys?.map((k) => (
         <View key={k.provider} style={[s.key, { borderColor: colors.edge }]}>
