@@ -3,7 +3,7 @@ import { e1rm } from "../e1rm";
 import { exerciseLookup } from "../exercises";
 import type { LoggedSet } from "../pr";
 import { calcE1rm, calcLoad, calcPlates, weeklyVolume } from "./calc";
-import { openStopSigns } from "./healthNote";
+import { clearanceIn, openStopSigns } from "./healthNote";
 import { COACH_PROMPT_VERSION, coachSystemPrompt } from "./prompt";
 import { BadToolArgs, CALC_TOOLS, runCalcTool } from "./tools";
 
@@ -80,10 +80,14 @@ describe("coachSystemPrompt", () => {
     expect(openStopSigns(notes)).toEqual([notes[0]]);
     expect(openStopSigns([{ note: "Cleared (2026-12-26): doctor said yes" }, ...notes])).toEqual([]);
     expect(coachSystemPrompt("buddy", day, openStopSigns(notes).map((n) => n.note))).toContain("tight chest on stairs");
+    // Bug: "only train if your doctor is fine with it", days after the lifter said that the doctor is.
+    const cleared = { note: "Cleared (2026-12-26): doctor said yes" };
+    expect([clearanceIn(notes), clearanceIn([cleared, ...notes]), clearanceIn([])]).toEqual([undefined, cleared, undefined]);
+    expect(coachSystemPrompt("buddy", day, [], cleared.note)).toContain("doctor said yes\nThat settled every stop sign before it.");
   });
   it("teaches bubbles, interruptions and replies", () => {
     const p = coachSystemPrompt("buddy", day);
-    expect(COACH_PROMPT_VERSION).toBe(10);
+    expect(COACH_PROMPT_VERSION).toBe(11);
     expect(p).toContain("only ||| between bubbles");
     expect(p).toContain("[interrupted by the lifter]");
     expect(p).toContain("(replying to your earlier message");

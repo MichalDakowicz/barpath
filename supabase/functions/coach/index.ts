@@ -12,7 +12,7 @@ import { mintUserJwt } from "../_shared/mcp.ts";
 import { usageRecorder } from "../_shared/usage.ts";
 import { blocksUnder, CLAUDE_PROVIDER, coachSystemPrompt, MAX_BLOCK_JSON, MAX_BLOCKS, modelHistory, readPlaced, splitBubbles, withQuote } from "../_shared/core.js";
 import type { Block } from "./show.ts";
-import { coachTools, stopSigns, tools, validDay } from "./tools.ts";
+import { coachTools, healthOf, tools, validDay } from "./tools.ts";
 
 const url = Deno.env.get("SUPABASE_URL")!;
 const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -121,8 +121,8 @@ async function handle(req: Request): Promise<Response> {
 
   // The message the lifter replied to, loaded as them so only their own rows count.
   const quoteId = typeof body.replyTo === "string" && UUID.test(body.replyTo) ? body.replyTo : null;
-  const [signs, profile, past, quoted] = await Promise.all([
-    stopSigns(db),
+  const [health, profile, past, quoted] = await Promise.all([
+    healthOf(db),
     db.from("profile").select("tone").maybeSingle(),
     db.from("chat_message").select("*").order("created_at", { ascending: false }).limit(HISTORY),
     quoteId ? db.from("chat_message").select("id, role, content").eq("id", quoteId).maybeSingle() : Promise.resolve({ data: null }),
@@ -167,8 +167,8 @@ async function handle(req: Request): Promise<Response> {
   };
   const start = (onPlannerTool: (name: string) => void) =>
     client
-      ? runClaude({ client, key, onUsage: usage.onUsage }, { ...run, tone, day, stopSigns: signs, onPlannerTool })
-      : runCoach({ baseUrl, key, model }, { ...run, system: coachSystemPrompt(tone, day, signs), tools });
+      ? runClaude({ client, key, onUsage: usage.onUsage }, { ...run, tone, day, stopSigns: health.signs, cleared: health.cleared, planRead: (name, args) => runTool(name, args, true), onPlannerTool })
+      : runCoach({ baseUrl, key, model }, { ...run, system: coachSystemPrompt(tone, day, health.signs, health.cleared), tools });
 
   const newest = () => db.from("chat_message").select("id").order("created_at", { ascending: false }).limit(1).maybeSingle();
 
@@ -243,10 +243,13 @@ async function handle(req: Request): Promise<Response> {
         if (ev.type === "block") shown.push({ at: ev.at, block: ev.block });
         if (ev.type === "done") {
           // Under the end of the answer, which is on screen by now: further up it would push the text down.
-          if (!shown.length && !planning && !("failed" in ev)) {
+          if (!planning && !("failed" in ev)) {
             const late = new Promise<Block[]>((resolve) => setTimeout(resolve, MATCH_MS, []));
-            for (const block of await Promise.race([runTool.matching(ev.text), late])) shown.push({ at: lastWithBlock(splitBubbles(ev.text), ev.ask), block });
-            for (const b of shown) send({ type: "block", ...b });
+            for (const block of await Promise.race([runTool.matching(ev.text), late])) {
+              const added = { at: lastWithBlock(splitBubbles(ev.text), ev.ask), block };
+              shown.push(added);
+              send({ type: "block", ...added });
+            }
           }
           send((await saveReply(ev.text, ev.ask, shown)) ? { type: "done" } : { type: "error", status: 500, detail: "server_error" });
         } else send(ev);

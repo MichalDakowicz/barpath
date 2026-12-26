@@ -2,7 +2,7 @@ import type { Tone } from "../profile";
 import { planFields } from "./planArgs";
 import { withPlanWords } from "./planWords";
 import { coachRules, RULES, today, TONE } from "./prompt";
-import { CALC_TOOLS, READ_TOOLS, SHOW_TOOL, WRITE_TOOLS, type CoachToolSpec } from "./tools";
+import { CALC_TOOLS, READ_TOOLS, READY_TOOLS, SHOW_TOOL, WRITE_TOOLS, type CoachToolSpec } from "./tools";
 
 // The coach on Claude is two agents. The coach (Haiku) talks to the lifter and has no tool that writes a
 // plan; for that it hands over to the planner (Sonnet), which works out of sight and reports back.
@@ -50,7 +50,7 @@ const GENERATE_DRAFT: CoachToolSpec = {
     "Draft a standard plan for 2 to 6 training days with code (split, exercises from the lifter's gym and preferences, loads from their e1RMs). Returns sessions, blocks, notes and what is off by the guide's count, and saves nothing: adapt it, then send it with propose_plan.",
 };
 
-export const CLAUDE_COACH_TOOLS: CoachToolSpec[] = [...READ_TOOLS, ...CALC_TOOLS, PLAN_WORK, write("ask_user"), write("update_profile"), write("save_note"), SHOW_TOOL];
+export const CLAUDE_COACH_TOOLS: CoachToolSpec[] = [...READY_TOOLS, PLAN_WORK, write("ask_user"), write("update_profile"), write("save_note"), SHOW_TOOL];
 export const CLAUDE_PLANNER_TOOLS: CoachToolSpec[] = [...READ_TOOLS, ...CALC_TOOLS, GENERATE_DRAFT, withPlanWords(write("propose_plan_change")), PROPOSE_PLAN, KEEP_PLAN];
 
 /** The planner's tools that put a card in front of the lifter: one card for each piece of work. */
