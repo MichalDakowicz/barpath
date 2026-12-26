@@ -7,7 +7,9 @@
 - Profile → Coach has "Claude" as a provider. They paste an API key; Test says whether it works.
 - Everyday chat is answered by Haiku 5.5. Anything that builds, reviews or changes a plan, or needs real analysis (a plateau, a comeback, a meet), is worked out by Sonnet 5.6 and comes back as the same card and bubbles as today.
 - They see what the coach cost this month and can set a monthly limit.
-- Gemini, OpenRouter, Groq and "Other" work exactly as before.
+- With two or more keys saved, they choose in the chat which one answers (asked for on 2026-12-26: a free Gemini question now and then, Claude for the rest). One conversation, whoever answers.
+- For every provider but Claude they can change the model of a saved key, from the provider's own current list, without pasting the key again (asked for on 2026-12-26).
+- Otherwise Gemini, OpenRouter, Groq and "Other" work as before.
 
 ## How it works
 
@@ -16,7 +18,7 @@
 **Two agents in one Edge Function**
 1. *Coach*, `claude-haiku-5-5`, effort `medium`. Same prompt rules, tone, bubbles and tools as today, but **without** `generate_plan` and `propose_plan_change`. Instead it has one tool, `plan_work` (task, and what the lifter wants in their own words). So plan writing cannot stay on Haiku by a wrong guess of the model: the tool set decides.
 2. *Planner*, `claude-sonnet-5-6`, effort `medium`. Runs only when `plan_work` is called. Fresh context: its own fixed prompt, then the task, the last few chat messages word for word, and facts the code loads up front (profile and notes, gym, active plan with position, PRs, volume, feedback, readiness), so it does not spend turns fetching them. Tools: the read and calc tools, `generate_plan_draft`, `propose_plan_change` and a new `propose_plan` for a complete plan of its own. No `ask_user`: when something it needs is missing it says so in its answer and the coach asks.
-   It returns a short plain summary; the coach turns that into one or two bubbles.
+   With a card it also writes the words for the lifter (idea, adding weight, a miss, deload, assumptions, what is out of range); code checks that they are there and the server sends them as the reply. Without a card it returns a short plain summary and the coach answers. (Changed on 2026-12-26: the coach lost the rules in the retelling.)
 
 Numbers still come from code, and a plan still reaches the lifter only as a card they accept.
 
@@ -40,7 +42,7 @@ Numbers still come from code, and a plan still reaches the lifter only as a card
 - Interrupt during planner work: the request stops, the tokens used so far are counted, and a proposal that was already saved behaves as today.
 - Wrong key, no credit, rate limit, overload: the existing messages, with the provider's short reason.
 - Stored model and address are ignored for Claude: the key goes to Anthropic's own address only.
-- Two providers saved: newest wins, as today. Changing the limit must not change which is newest.
+- Two providers saved: the one chosen in the chat answers; without a choice, or when its key is gone, the newest, as today. Changing the limit must not change which is newest. The app never switches by itself, also not at the limit or after an error: one provider costs money, the other sees the data.
 
 ## Data
 New tables for usage and for the limit, RLS on. The lifter reads their own usage and sets their own limit through functions; only the server writes usage. Both go with the account. No message text, tool result or key in them.
@@ -56,4 +58,4 @@ Removing the provider entry and redeploying the previous functions restores toda
 - P5. With a real key, only after the user's yes: first plan, plan change, plain question, plateau. Shows cache reads, cost per turn, time to first text and answer quality; effort `low` against `medium` for the coach. Ceiling $2.
 
 ## Out of scope
-A model picker, other Claude models, Batch, web search, moving the other providers to a two-agent setup, a sign-in with a Claude subscription.
+A model picker for Claude, other Claude models, Batch, web search, moving the other providers to a two-agent setup, a sign-in with a Claude subscription.
