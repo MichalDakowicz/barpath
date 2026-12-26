@@ -131,7 +131,7 @@ describe("coachEventMessage about the model", () => {
   it("says a quota is used up, apart from a provider that is only busy, and never offers Claude another model", () => {
     const groq = "Request too large for model `openai/gpt-oss-120b` on tokens per minute (TPM): Limit 8000, Requested 12000";
     for (const [status, detail] of [[429, "You exceeded your current quota, please check your plan"], [429, "Rate limit exceeded: free-models-per-day"], [429, "Rate limit reached for model `x` on tokens per day (TPD)"], [413, groq]] as const)
-      expect(say(status, detail, "groq"), detail).toMatch(/quota is used up.*Another model or connected provider/);
+      expect(say(status, detail, "groq"), detail).toMatch(/quota is used up.*Change model/);
     expect(say(429, "Provider returned error", "openrouter")).toMatch(/busy/);
     expect(say(429, "This request would exceed your organization's rate limit of 50,000 input tokens per minute", "anthropic")).toMatch(/busy/);
   });

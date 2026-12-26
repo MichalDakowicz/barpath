@@ -237,6 +237,25 @@ describe("who answers", () => {
     expect(calls.map((c) => c.opts.provider)).toEqual(["gemini", "anthropic"]);
   });
 
+  // Bug: the chat forgets who was asked and sends a Claude user to a Change model button Claude does not have.
+  it("offers another model for a used-up quota, except to Claude", async () => {
+    const { client, calls } = fake();
+    const { pick, providers } = picker();
+    const chat = chatWith(client, providers);
+    const fail = async (n: number, message: string) => {
+      chat.send(message);
+      await flush();
+      calls[n]!.emit({ type: "error", status: 429, detail: "Rate limit reached: 50,000 tokens per minute" });
+      calls[n]!.end();
+      await flush();
+      return chat.getState().error;
+    };
+    pick.now = "groq";
+    expect(await fail(0, "one")).toMatch(/quota is used up.*Change model.*can answer too/);
+    pick.now = "anthropic";
+    expect(await fail(1, "two")).not.toMatch(/Change model/);
+  });
+
   it("retries with the provider that is on now, after saying who else could answer", async () => {
     const { client, calls } = fake();
     const { pick, providers } = picker();

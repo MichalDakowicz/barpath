@@ -93,7 +93,7 @@ export function coachEventMessage(e: Extract<CoachEvent, { type: "error" }>, pro
   // Claude's models are fixed, so there is no other to choose.
   if (provider !== CLAUDE_PROVIDER) {
     if (modelNotServed(e.status, e.detail)) return "The AI provider doesn't offer the model you saved. Choose another with Change model on Profile → Coach.";
-    if (quotaUsedUp(e)) return "This model's daily or per-minute quota is used up. Another model or connected provider can answer: choose one on Profile → Coach.";
+    if (quotaUsedUp(e)) return "This model's daily or per-minute quota is used up. Another model may still answer: choose one with Change model on Profile → Coach.";
   }
   if (e.status === 0) return "Couldn't reach the coach. Check your connection and try again.";
   if (e.status === 503 || e.status === 429 || e.status === 529) return "The AI provider is busy right now. Try again in a moment.";
