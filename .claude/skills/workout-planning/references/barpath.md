@@ -2,7 +2,7 @@
 
 Open this only when Barpath tools are available or you work in the Barpath repo. The general rules still decide **what** is a good plan. This file says how the app counts, changes and stores it. Kilograms only.
 
-The plan tools (`save_plan`, `list_plans`, `generate_plan_draft`...) belong to the Barpath MCP server. The coach inside the app has `propose_plan_change` and `generate_plan` instead, and the lifter accepts a card.
+The plan tools (`save_plan`, `list_plans`, `generate_plan_draft`...) belong to the Barpath MCP server. The coach inside the app has tools of its own, and the lifter accepts a card.
 
 The MCP server also hands out this skill: `get_planning_guide` without a topic is `SKILL.md`, topic `x` is `references/x.md`.
 
@@ -11,7 +11,7 @@ The MCP server also hands out this skill: `get_planning_guide` without a topic i
 1. `get_profile`: goal, experience, birth year, days, minutes, priority lifts, effort scale, saved notes. Do not ask again for what is there.
 2. `get_gym` (bars, plates, dumbbells, equipment), `get_plan` (active plan and, with blocks, the current week), `get_prs`, `get_history` (default 30 days; at most 365 days and 150 sets), `get_feedback` (soreness, workload, sets against MEV and MRV), `get_readiness` when it is about today.
 3. Ask what the profile has no field for: pain, medical conditions, pregnancy, recent surgery, any warning symptom in SKILL.md, equipment not listed, wishes. Then only what is still empty.
-4. `generate_plan_draft`: useful for valid ids and structure. It uses goal, gym, preferences and e1RMs. It **ignores** minutes, experience, age, health, priority lifts and notes, so run the checklist on it and edit. See "Fix the draft".
+4. `generate_plan_draft`: useful for valid ids and structure. Never save it as it is: see "Fix the draft".
 5. `search_exercises` for every id you add. Never guess ids. Never use one marked `avoid` unless the lifter asks for it now; then `allow_avoided: true`.
 6. `calc_e1rm` from a recent set, then `calc_load` (e1RM, reps, RIR, and `bar_kg` for barbell lifts). `get_prs` holds all-time bests: check the date in `get_history` before you load from one.
 7. Show the plan as a table, say what the app will change week by week, **get a yes**, then `save_plan`.
@@ -72,8 +72,6 @@ It shows the format, not a full plan. Loads: squat e1RM 140, bench e1RM 100, 20 
 | `blocks` | up to 12, 1-8 weeks each, unique ids; kinds as in the example |
 | `save_note` | 500 characters, 50 notes in total |
 
-Use as many sessions as training days. The app counts weekly volume as if every session is done once a week.
-
 ## Write week 1, the app writes the other weeks
 
 With blocks, the sessions are the **template of week 1**. The app calculates each week from it. **Never** write week 5 or a deload into the template. The cycle moves one week for each calendar week with a finished workout; a week off pauses it. After the last block it starts again from the same template.
@@ -128,6 +126,8 @@ Default cycle: accumulation 4, deload 1, intensification 3, realization 1, test 
 
 ## How the app counts sets
 
+Use as many sessions as training days: the app counts weekly volume as if every session is done once a week.
+
 Each work set counts 1 for the exercise's **primary** muscles only. Helpers count 0. Six lifts have a fixed muscle: squat quads, bench chest, deadlift hamstrings, overhead press shoulders, row back, pull-up back.
 
 | | This skill | The app |
@@ -180,6 +180,8 @@ The phone proposes them after a week with feedback; the lifter accepts. Do not b
 
 ## Fix the draft
 
+`generate_plan_draft` uses goal, gym, preferences and e1RMs. It **ignores** minutes, experience, age, health, priority lifts and notes, so run the checklist on it and edit.
+
 | The draft | Change |
 |---|---|
 | Same volume at every experience level, max attempts for all but size | compare with the volume range; set `blocks` by the table above |
@@ -221,4 +223,4 @@ Put the nearest thing in the plan and **tell the lifter the rest in chat**.
 | Rest, warm-ups | [exercises.ts](../../../../packages/core/src/exercises.ts), [warmup.ts](../../../../packages/core/src/warmup.ts) |
 | The draft | [coach/generate.ts](../../../../packages/core/src/coach/generate.ts) |
 
-If the code and this file disagree, the code is right: fix this file.
+If the code and this file disagree, the code is right: fix this file. The coach in the app reads `SKILL.md` and this file too, without the sections that [build-core.mjs](../../../../supabase/scripts/build-core.mjs) names by heading.
