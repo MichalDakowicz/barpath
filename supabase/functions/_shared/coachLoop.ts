@@ -24,20 +24,33 @@ export interface CoachRun {
 
 // A tool result is data for the model, never more than this much of it.
 const MAX_RESULT = 12_000;
-const FALLBACK = "I could not finish that. Please try again.";
+export const FALLBACK = "I could not finish that. Please try again.";
 // Text a step wrote before it called a tool is its own bubble; the chat splits on this.
-const BREAK = "\n|||\n";
+export const BREAK = "\n|||\n";
 
-const asText = (v: unknown) => {
+export const asText = (v: unknown) => {
   const s = JSON.stringify(v ?? null);
   return s.length > MAX_RESULT ? `${s.slice(0, MAX_RESULT)}…(cut)` : s;
 };
 
+const isAsk = (v: unknown): v is { ask: Ask } => !!v && typeof v === "object" && "ask" in v && typeof (v as { ask: Ask }).ask?.question === "string";
+
+/** Runs one tool the model asked for. A problem comes back as the result, for the model to act on; `ask` is a question for the lifter. */
+export async function callTool(run: Pick<CoachRun, "tools" | "runTool">, name: string, args: Record<string, unknown> | null): Promise<{ out: unknown; failed: boolean; ask?: Ask }> {
+  const fail = (error: string) => ({ out: { error }, failed: true });
+  if (!run.tools.some((t) => t.name === name)) return fail(`unknown tool ${name}`);
+  if (!args) return fail("arguments must be a JSON object");
+  try {
+    const out = await run.runTool(name, args);
+    return { out, failed: false, ...(isAsk(out) && { ask: out.ask }) };
+  } catch (e) {
+    return fail(e instanceof Error ? e.message : "tool failed");
+  }
+}
+
 export async function* runCoach(p: Provider, run: CoachRun, fetchImpl: typeof fetch = fetch): AsyncGenerator<CoachEvent> {
   const messages: Message[] = [{ role: "system", content: run.system }, ...run.history];
-  const known = new Set(run.tools.map((t) => t.name));
   const earlier: string[] = [];
-  const isAsk = (v: unknown): v is { ask: Ask } => !!v && typeof v === "object" && "ask" in v && typeof (v as { ask: Ask }).ask?.question === "string";
 
   for (let step = 0; step < (run.maxSteps ?? 6); step++) {
     let result;
@@ -62,18 +75,9 @@ export async function* runCoach(p: Provider, run: CoachRun, fetchImpl: typeof fe
     let asked: Ask | undefined;
     for (const call of result.toolCalls) {
       yield { type: "tool", name: call.name };
-      let out: unknown;
-      if (!known.has(call.name)) out = { error: `unknown tool ${call.name}` };
-      else if (!call.arguments) out = { error: "arguments must be a JSON object" };
-      else {
-        try {
-          out = await run.runTool(call.name, call.arguments);
-        } catch (e) {
-          out = { error: e instanceof Error ? e.message : "tool failed" };
-        }
-      }
+      const { out, ask } = await callTool(run, call.name, call.arguments);
       messages.push({ role: "tool", tool_call_id: call.id, content: asText(out) });
-      if (isAsk(out)) asked = out.ask;
+      asked = ask ?? asked;
     }
     // A question ends the turn: the lifter's tap is the next message.
     if (asked) {
