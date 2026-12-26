@@ -8,9 +8,11 @@ const library: Record<string, [name: string, muscle: string, rest?: number]> = {
   standing_calf_raises: ["Standing Calf Raises", "calves"], cable_crunch: ["Cable Crunch", "abdominals"], close_grip_bench_press: ["Close Grip Bench Press", "triceps"], side_lateral_raise: ["Side Lateral Raise", "shoulders"],
   face_pull: ["Face Pull", "shoulders"], lying_leg_curls: ["Lying Leg Curls", "hamstrings"], hammer_curls: ["Hammer Curls", "biceps"], hyperextension: ["Hyperextensions", "lower back"],
 };
+/** As in the library. Counting the squat's would put the hamstrings of the plan below inside the range. */
+const helpers: Record<string, string[]> = { hyperextension: ["glutes", "hamstrings"], squat: ["calves", "glutes", "hamstrings", "lower back"], leg_press: ["calves", "glutes", "hamstrings"] };
 const lookup = (id: string): CountedExercise | undefined => {
   const e = library[id];
-  return e && { id, name: e[0], short: "", accent: "red", barbell: false, rest: 90, muscles: [e[1]], ...(id === "hyperextension" && { helpers: ["glutes", "hamstrings"] }) };
+  return e && { id, name: e[0], short: "", accent: "red", barbell: false, rest: 90, muscles: [e[1]], helpers: helpers[id] };
 };
 /** "bench 4x3 r180": 4 sets at 3 RIR with 180 s rest. */
 const session = (name: string, ...exercises: string[]): PlanSession => ({
@@ -63,7 +65,7 @@ describe("checkPlan", () => {
     expect(check([a, b], { trainingDays: [1, 3, 5] }).counted).toContain("chest 12, back 0,");
   });
 
-  // Bug: the library's helpers would give squats a half set for hamstrings and hide that they are too low.
+  // Bug: an exercise the guide's table does not have counts for nothing, or one without muscles is left out in silence.
   it("takes helpers from the library only where the guide has no row", () => {
     expect(check([session("A", "hyperextension 4@2 r90")]).counted).toMatch(/hamstrings 2, glutes 2,/);
     expect(check([session("A", "row 2@2 r90", "no_such 2@2 r90")]).counted).toContain("Not counted, no muscles known: no_such.");
