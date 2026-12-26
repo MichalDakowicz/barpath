@@ -1,6 +1,7 @@
 import { CLAUDE_PROVIDER } from "../claude";
 import { keyRefused, llmProviderSays, modelNotServed, outOfMoney, outOfMoneyMessage } from "../llm";
 import { localDay } from "../prEntry";
+import { readBlocks, withBlocks, type ChatBlock, type PlacedBlock } from "./chatBlocks";
 import { alreadyWritten, writePlanChange } from "./planChange";
 
 /** One message of the chat, as stored. */
@@ -15,10 +16,12 @@ export interface ChatMessage {
   replyTo?: string;
   /** The lifter cut the coach off here. */
   interrupted?: boolean;
+  /** What the coach shows under it. */
+  blocks?: ChatBlock[];
 }
 
 /** What the coach streams back while it works. */
-export type CoachEvent = { type: "text"; delta: string } | { type: "tool"; name: string } | { type: "done" } | { type: "error"; status: number; detail?: string; /** The connection broke; the server did not report this itself. */ dropped?: boolean };
+export type CoachEvent = { type: "text"; delta: string } | { type: "tool"; name: string } | ({ type: "block" } & PlacedBlock) | { type: "done" } | { type: "error"; status: number; detail?: string; /** The connection broke; the server did not report this itself. */ dropped?: boolean };
 
 export type ChangeStatus = "proposed" | "applied" | "rejected" | "undone";
 
@@ -134,7 +137,7 @@ function tryParse(text: string): unknown {
   }
 }
 
-type Row = { id: string; role: "user" | "assistant"; content: string; created_at: string; ask: { options?: unknown } | null; reply_to: string | null; interrupted: boolean };
+type Row = { id: string; role: "user" | "assistant"; content: string; created_at: string; ask: { options?: unknown } | null; reply_to: string | null; interrupted: boolean; blocks?: unknown };
 const optionsOf = (ask: Row["ask"]): { options?: string[] } => (Array.isArray(ask?.options) && ask.options.every((o) => typeof o === "string") ? { options: ask.options as string[] } : {});
 
 type ChangeRow = { id: string; kind: "plan" | "profile"; status: ChangeStatus; summary: string; plan_id: string | null; before: unknown; after: unknown; created_at: string; updated_at: string };
@@ -158,13 +161,13 @@ export function createCoachClient(backend: CoachBackend | null) {
     /**
      * Sends one message and reports events as they stream in. Resolves when the turn ends. Aborting
      * `signal` ends it quietly. `replyTo` quotes an earlier message; `partial` is the coach text the
-     * lifter saw before they cut it off, so the server can save exactly that. `onAccepted` fires once the
+     * lifter saw before they cut it off and `blocks` what stood under it, so the server can save exactly that. `onAccepted` fires once the
      * server has taken the message (it saves it before it starts the reply).
      */
     async send(
       message: string,
       onEvent: (e: CoachEvent) => void,
-      opts: { provider?: string; signal?: AbortSignal; replyTo?: string; partial?: string; onAccepted?: () => void } = {},
+      opts: { provider?: string; signal?: AbortSignal; replyTo?: string; partial?: string; blocks?: readonly PlacedBlock[]; onAccepted?: () => void } = {},
     ): Promise<void> {
       // The code tells it apart from a provider that refuses the key.
       const signedOut = { type: "error", status: 401, detail: "not_signed_in" } as const;
@@ -176,7 +179,7 @@ export function createCoachClient(backend: CoachBackend | null) {
         res = await db.fetch(`${db.url}/functions/v1/coach`, {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, apikey: db.anonKey },
-          body: JSON.stringify({ message, provider: opts.provider, replyTo: opts.replyTo, partial: opts.partial, day: localDay(new Date()) }),
+          body: JSON.stringify({ message, provider: opts.provider, replyTo: opts.replyTo, partial: opts.partial, blocks: opts.blocks, day: localDay(new Date()) }),
           signal: opts.signal,
         });
       } catch {
@@ -212,9 +215,10 @@ export function createCoachClient(backend: CoachBackend | null) {
     /** The saved chat, oldest first. */
     async history(limit = 60): Promise<ChatMessage[]> {
       if (!db) return [];
-      const { data, error } = await db.from("chat_message").select("id, role, content, created_at, ask, reply_to, interrupted").order("created_at", { ascending: false }).limit(limit);
+      // All columns: naming one the database does not have (yet, or any more) would keep the whole chat from loading.
+      const { data, error } = await db.from("chat_message").select("*").order("created_at", { ascending: false }).limit(limit);
       if (error) throw new Error("history");
-      return (data as Row[]).reverse().map((r) => ({ id: r.id, role: r.role, content: r.content, at: r.created_at, ...optionsOf(r.ask), ...(r.reply_to ? { replyTo: r.reply_to } : {}), ...(r.interrupted ? { interrupted: true } : {}) }));
+      return (data as Row[]).reverse().map((r) => ({ id: r.id, role: r.role, content: r.content, at: r.created_at, ...optionsOf(r.ask), ...(r.reply_to ? { replyTo: r.reply_to } : {}), ...(r.interrupted ? { interrupted: true } : {}), ...withBlocks(readBlocks(r.blocks)) }));
     },
 
     async clear(): Promise<void> {

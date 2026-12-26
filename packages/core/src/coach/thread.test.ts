@@ -10,7 +10,7 @@ const me = (id: string, min: number, over: Partial<ChatItem> = {}): ChatItem => 
 const coach = (id: string, min: number, over: Partial<ChatItem> = {}): ChatItem => ({ id, role: "assistant", content: `text of ${id}`, at: ago(min), ...over });
 const plan = (id: string, min: number, over: Partial<CoachChange> = {}): CoachChange => ({ id, kind: "plan", status: "proposed", summary: "New plan: X", planId: null, before: { activePlanId: null }, after: { name: "X", trainingDays: [1], sessions: [] }, at: ago(min), updatedAt: ago(min), ...over });
 const state = (items: ChatItem[], changes: CoachChange[] = [], over: Partial<ThreadState> = {}): ThreadState => ({ items, changes, live: null, pending: null, tool: null, waiting: false, notice: null, error: null, retry: null, fresh: [], ...over });
-const live = { raw: "", shown: 0, ended: false, accepted: true };
+const live = { raw: "", shown: 0, ended: false, accepted: true, blocks: [] };
 
 /** The rows as short names, days and suggested replies left out; "C " marks the one with the coach's sign. */
 const order = (s: ThreadState) =>
@@ -104,6 +104,19 @@ describe("the rest of the thread", () => {
     expect(has(state([...items, me("u2", 5), coach("a2", 4)], [plan("p", 8.5)]))).toBe(false);
     expect(has(state([...items, me("u2", 5)], [plan("p", 8.5)], { live }))).toBe(false);
     expect(has(state(items, [plan("p", 8.5), plan("w", 2, { summary: "Sets a week, bench up 1 (week 2026-12-21)", planId: "p", before: [], after: [] })]))).toBe(false);
+  });
+
+  // Bugs: a picture jumps to the end of the reply, or moves or is drawn anew when the saved reply takes the place of
+  // the streamed one; or it shows up while its bubble is being written, and the text pushes it down.
+  it("keeps a picture under its bubble, while the reply comes in and once it is saved", () => {
+    const block = { id: "b1", v: 1, component: "x", text: "Bench." };
+    const rows = (s: ThreadState) => chatRows(s, NOW).flatMap((r) => (r.kind === "message" ? [r.item.id] : r.kind === "live" ? [r.text] : r.kind === "block" || r.kind === "typing" ? [r.key] : []));
+    const coming = (raw: string, ended = false) => rows(state([me("u1", 1)], [], { live: { raw, shown: 2, ended, accepted: true, blocks: [{ at: 1, block }] } }));
+    expect(coming("One.\n|||\nTwo is be")).toEqual(["u1", "One.", "Two is be", "typing"]);
+    expect(coming("One.\n|||\nTwo.\n|||\n")).toEqual(["u1", "One.", "Two.", "block-b1", "typing"]);
+    // Meant for a bubble that never came: it goes under the last one.
+    expect(coming("One.", true)).toEqual(["u1", "One.", "block-b1"]);
+    expect(rows(state([me("u1", 2), coach("a1", 1), coach("a2", 1, { blocks: [block] }), coach("a3", 1)]))).toEqual(["u1", "a1", "a2", "block-b1", "a3"]);
   });
 
   it("lists the proposals that wait for an answer", () => {

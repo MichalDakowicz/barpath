@@ -1,14 +1,23 @@
 import { BUBBLE_MARKER } from "./bubbles";
+import { blockAbout, readBlocks } from "./chatBlocks";
 
 /** A saved chat row, as far as the model's history is concerned. */
 export interface HistoryRow {
   role: "user" | "assistant";
   content: string;
   interrupted?: boolean;
+  /** What was shown under it, as saved. */
+  blocks?: unknown;
 }
 
 /** Appended, for the model only, to a coach message the lifter cut off. */
 export const INTERRUPTED_TAG = "[interrupted by the lifter]";
+
+/** A coach message with a few words on what was shown under it. */
+function withShown(r: HistoryRow): string {
+  const about = readBlocks(r.blocks).map((b) => blockAbout(b).replace(/[\]\n]/g, " "));
+  return about.length ? `${r.content}\n[shown: ${about.join(", ")}]` : r.content;
+}
 
 /**
  * The saved chat as the model should see it. Bubbles the coach sent in a row are one message again
@@ -19,7 +28,7 @@ export function modelHistory(rows: HistoryRow[]): { role: "user" | "assistant"; 
   let run: HistoryRow[] = [];
   const flush = () => {
     if (!run.length) return;
-    const text = run.map((r) => r.content).join(`\n${BUBBLE_MARKER}\n`);
+    const text = run.map(withShown).join(`\n${BUBBLE_MARKER}\n`);
     out.push({ role: "assistant", content: run.at(-1)!.interrupted ? `${text}\n${INTERRUPTED_TAG}` : text });
     run = [];
   };

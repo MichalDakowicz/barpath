@@ -1,6 +1,6 @@
 import { type BlockKind, cyclePosition } from "./blocks";
 import { e1rm, loadFor } from "./e1rm";
-import { exerciseById } from "./exercises";
+import { exerciseById, type ExerciseLookup } from "./exercises";
 import { roundToPlates, STANDARD_PLATES, type PlateStock } from "./plates";
 import type { Plan, PlanExercise, PlanSession, PlanSet, Workout } from "./plan";
 import { bestE1rm } from "./pr";
@@ -16,9 +16,9 @@ const nearest: Round = (_id, kg) => Math.round(kg / 2.5) * 2.5;
 
 /** Barbell lifts snap to what the bar and plates can build; everything else to 2.5 kg. */
 export const plateRound =
-  (bar = 20, stock: readonly PlateStock[] = STANDARD_PLATES): Round =>
+  (bar = 20, stock: readonly PlateStock[] = STANDARD_PLATES, lookup: ExerciseLookup = exerciseById): Round =>
   (id, kg) =>
-    exerciseById(id)?.barbell ? roundToPlates(kg, bar, stock) : nearest(id, kg);
+    lookup(id)?.barbell ? roundToPlates(kg, bar, stock) : nearest(id, kg);
 
 /** The top work set of an exercise the last time it was done. */
 export interface LastLift {

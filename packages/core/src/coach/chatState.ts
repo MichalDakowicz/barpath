@@ -1,3 +1,4 @@
+import type { PlacedBlock } from "./chatBlocks";
 import type { ChatMessage, CoachChange, CoachEvent } from "./client";
 import { bubbleCount, visibleBubbles, type ChatItem, type Live, type Pending } from "./turn";
 
@@ -6,7 +7,7 @@ export interface ChatClient {
   history(): Promise<ChatMessage[]>;
   changes(): Promise<CoachChange[]>;
   clear(): Promise<void>;
-  send(message: string, onEvent: (e: CoachEvent) => void, opts?: { provider?: string; signal?: AbortSignal; replyTo?: string; partial?: string; onAccepted?: () => void }): Promise<void>;
+  send(message: string, onEvent: (e: CoachEvent) => void, opts?: { provider?: string; signal?: AbortSignal; replyTo?: string; partial?: string; blocks?: readonly PlacedBlock[]; onAccepted?: () => void }): Promise<void>;
 }
 
 /** Everything a screen shows. Each change makes a new object. */

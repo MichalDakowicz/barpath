@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createCoachChat } from "./chat";
+import type { PlacedBlock } from "./chatBlocks";
 import { chatView, type ChatClient } from "./chatState";
 import type { LlmKeyInfo } from "../llm";
 import { createProviderChoice } from "./providers";
@@ -7,7 +8,7 @@ import type { ChatMessage, CoachChange, CoachEvent } from "./client";
 
 interface Call {
   message: string;
-  opts: { provider?: string; signal?: AbortSignal; replyTo?: string; partial?: string; onAccepted?: () => void };
+  opts: { provider?: string; signal?: AbortSignal; replyTo?: string; partial?: string; blocks?: readonly PlacedBlock[]; onAccepted?: () => void };
   emit: (e: CoachEvent) => void;
   end: () => void;
 }
@@ -104,6 +105,18 @@ describe("interrupting", () => {
     expect(calls[1]!.opts.partial).toBe("Squat is a lift that you do.");
     expect(chat.getState().items.map((m) => m.content)).toContain("Squat is a lift that you do.");
     expect(chat.getState().pending).toBeNull();
+  });
+
+  // Bug: the lifter writes back, and the picture they are looking at disappears and is never saved.
+  it("keeps the pictures under what was seen, and sends them back with it", async () => {
+    const { chat, calls } = await streaming("Look. ||| It is up.");
+    const [one, two] = [0, 1].map((at) => ({ at, block: { id: `b${at}`, v: 1, component: "x", text: "Bench." } }));
+    for (const b of [one!, two!]) calls[0]!.emit({ type: "block", ...b });
+    chat.send("nice");
+    text(calls[0]!, " More to come");
+    await flush();
+    expect(calls[1]!.opts).toMatchObject({ partial: "Look.", blocks: [one, two] });
+    expect(chat.getState().items.find((m) => m.content === "Look.")?.blocks).toEqual([one!.block]);
   });
 
   it("does not cut while a tool that saves data runs", async () => {
