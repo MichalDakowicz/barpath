@@ -1,12 +1,13 @@
 import type { Exercise } from "../exercises";
 import type { PlanSession, PlanSet } from "../plan";
+import { isWorkSet } from "../setKind";
 import { MAX_BLOCKS } from "./chatBlocks";
 import { SAVING_TOOLS } from "./tools";
 
 // Which pictures belong under an answer the coach gave without calling `show`. Models read the right data and then
 // answer in words only, so code decides: a turn that read what a block draws, and whose answer gives the number or
-// the session the block is about, gets the block. Reading alone is not enough ("are you sure?" reads the same sets),
-// and an answer about several lifts, or a turn that saved or planned something, gets none.
+// the session the block is about, gets the block. Reading alone is not enough, and an answer about several lifts, a
+// turn that saved or planned something, or an answer to "are you sure?" gets none.
 
 /** A tool of this turn that worked. */
 export interface Read {
@@ -19,7 +20,7 @@ export interface Read {
 export interface Known {
   /** The lifts of the plan and those read in this turn. */
   lifts: readonly Pick<Exercise, "id" | "name" | "short" | "barbell">[];
-  /** The active plan with the loads of this week; empty without one. */
+  /** The active plan as the app asks for it in the coming sessions, the next one first; empty without one. */
   sessions: readonly PlanSession[];
   /** The session that is up next. */
   next?: string;
@@ -41,8 +42,8 @@ const numbers = (text: string, alone = false) => [...text.matchAll(NUMBER)].filt
 const same = (a: number, b: number) => Math.abs(a - b) < 0.01;
 
 const escaped = (text: string) => text.replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&");
-/** Whole words, a plural s or not. */
-const says = (text: string, words: string, flags = "") => new RegExp(`(?<![\\p{L}\\p{N}])${escaped(words)}s?(?![\\p{L}\\p{N}])`, `u${flags}`).test(text);
+/** Whole words, also as "squats", "presses" and "squatting". */
+const says = (text: string, words: string, flags = "") => new RegExp(`(?<![\\p{L}\\p{N}])${escaped(words)}(?:e?s|t?ing)?(?![\\p{L}\\p{N}])`, `u${flags}`).test(text);
 type Lift = Known["lifts"][number];
 /** Ids of the lifts a text names. The press in "bench press" is not the overhead press, so whole names go first, the longest before the rest. */
 function namedIn(text: string, lifts: readonly Lift[]): Set<string> {
@@ -84,6 +85,22 @@ function asked(said: string, reads: readonly Read[], known: Known): ShowArgs | n
   return lift ? { component: "lift_trend", exercise_id: lift } : null;
 }
 
+/** shortcut: English, like the app; in another language only the rules keep a picture out. */
+const DOUBT = /\b(are you|you|u) (really |quite |absolutely |100% )?(sure|certain)\b|(^|[,.!?]\s*)(really|sure|seriously)\s*\?*\s*$|\b(is|are) (that|this|those|these|it) (really )?(right|correct|true)\s*([?!.]|$)|\bthat(['’]?s| is) (wrong|not (right|correct|true))\b|\bthat (can['’]?t|cannot|can not) be (right|correct|true)\b|\bthat(['’]?s| is) (right|correct)\s*\?|\b(double[- ]?check|check (that |it |this )?again)\b/i;
+/** The lifter doubts what the coach said: they want the words checked, not another picture. */
+export const isDoubt = (said: string): boolean => DOUBT.test(said);
+
+const COUNTS = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+const REPS = new RegExp(`(?:\\bfor|\\d\\s*[x×])\\s*(?:an?\\s+)?(?:(?:hard|heavy|easy|clean|set of|sets? of)\\s+)*(\\d{1,2}|${COUNTS.join("|")})\\b(?!\\s*(?:kg|kilo|lb|day|week|minute|month|hour))|\\b(\\d{1,2}|${COUNTS.join("|")})[\\s-]*(?:reps?|rm)\\b`, "gi");
+/** The lifter names a weight, or reps other than these, so the plan's next set is not what they ask about. */
+export function asksOther(said: string, reps: number): boolean {
+  if (/\d\s*(kg|kilo|lbs?\b|pound)|\b(single|double|triple|max|maxes|1rm|pr)\b/i.test(said)) return true;
+  return [...said.matchAll(REPS)].some((m) => {
+    const n = (m[1] ?? m[2])!.toLowerCase();
+    return (COUNTS.indexOf(n) + 1 || Number(n)) !== reps;
+  });
+}
+
 interface Load {
   weight: number;
   reps?: unknown;
@@ -112,18 +129,37 @@ function bar(said: string, reply: string, reads: readonly Read[], known: Known):
   if (!lift) return null;
   const sets = inPlan.find((e) => e.exerciseId === lift.id)?.sets.filter(at) ?? [];
   if (sets[0]) return { component: "bar_load", exercise_id: lift.id, weight: load.weight, sets: sets.length, reps: sets[0].reps };
-  return num(load.reps) ? { component: "bar_load", exercise_id: lift.id, weight: load.weight, reps: load.reps, rir: load.rir } : null;
+  if (!num(load.reps)) return null;
+  // Worked out from the estimated max, while the plan says what goes on the bar next.
+  const next = plannedSets(lift.id, known)[0];
+  if (next && !asksOther(said, next.reps)) return next;
+  return { component: "bar_load", exercise_id: lift.id, weight: load.weight, reps: load.reps, rir: load.rir };
+}
+
+/** The work sets the plan has for a lift, as bars to draw, the next session first; one for each weight. */
+function plannedSets(id: string, known: Known) {
+  return known.sessions.flatMap((s) => s.exercises).filter((e) => e.exerciseId === id).flatMap((e) => {
+    const loaded = e.sets.filter((s) => isWorkSet(s) && num(s.weight) && s.weight > 0);
+    return [...new Set(loaded.map((s) => s.weight!))].map((weight) => {
+      const sets = loaded.filter((s) => s.weight === weight);
+      return { component: "bar_load", exercise_id: id, weight, sets: sets.length, reps: sets[0]!.reps };
+    });
+  });
 }
 
 /** shortcut: English, like the app; in another language the weight has to come from a tool, or its plates be in the answer. */
 const LOADING = /\b(bar|plates?|load\w*|weight\w*|heavy|kg|kilos?)\b/i;
-/** The planned set of the one lift the lifter wants to load, when the answer gives its weight and no tool worked it out. */
+const ON_THE_BAR = /\b(bar|plates?)\b/i;
+const PAST = /\b(did|was|were|used|lifted|last|previous\w*|before|ago|yesterday)\b/i;
+/** The lifter asks what to load. "Is my bench load going up?" is about the trend, "what weight did I use?" about the log. */
+export const asksLoad = (said: string): boolean => !PAST.test(said) && (ON_THE_BAR.test(said) || (LOADING.test(said) && !PROGRESS.test(said)));
+
+/** The planned sets of the one lift the lifter wants to load, the soonest of those whose weight the answer gives. */
 function planned(said: string, reply: string, reads: readonly Read[], known: Known): ShowArgs | null {
-  const id = LOADING.test(said) && reads.some((r) => r.name === "get_plan") ? only([...namedIn(said, known.lifts)]) : undefined;
-  if (!id || !known.lifts.some((l) => l.id === id && l.barbell)) return null;
+  const id = reads.some((r) => r.name === "get_plan" || r.name === "get_prs") ? only([...namedIn(said, known.lifts)]) : undefined;
+  if (!id || !asksLoad(said) || !known.lifts.some((l) => l.id === id && l.barbell)) return null;
   const given = numbers(reply);
-  const sets = known.sessions.flatMap((s) => s.exercises).find((e) => e.exerciseId === id && e.sets.some((s) => given.includes(s.weight!)))?.sets.filter((s) => given.includes(s.weight!));
-  return sets?.[0] ? { component: "bar_load", exercise_id: id, weight: sets[0].weight, sets: sets.filter((s) => s.weight === sets[0]!.weight).length, reps: sets[0].reps } : null;
+  return plannedSets(id, known).find((s) => given.some((n) => same(n, s.weight)) && !asksOther(said, s.reps)) ?? null;
 }
 
 /** "21 hard sets", "about 10 sets". shortcut: English, like the app; another language gets no volume picture unless the model shows one. */
@@ -136,7 +172,7 @@ function volume(reply: string, reads: readonly Read[]): ShowArgs | null {
   for (const r of reads) {
     const days = r.name === "weekly_volume" && num((r.out as Row).days) ? ((r.out as Row).days as number) : 7;
     const hit =
-      r.name === "weekly_volume" ? [...list(r.out, "muscles"), ...list(r.out, "groups")].some((m) => counts(m.sets, days))
+      r.name === "weekly_volume" ? [...list(r.out, "muscles"), ...list(r.out, "groups")].some((m) => counts(m.sets, days) || counts(m.plan_a_week, 7))
       : r.name === "get_feedback" && list(r.out, "weekly_sets").some((m) => counts(m.sets_last_7_days, 7));
     if (hit) return { component: "volume", days: Math.min(84, Math.max(7, Math.round(days))) };
   }
@@ -160,12 +196,16 @@ function session(reply: string, reads: readonly Read[], known: Known, least: num
   return s && told(s) >= least ? { component: "session", session_id: s.id } : null;
 }
 
-/** The pictures for an answer that came without one, two at most. `said` is the message it answers. */
-export function matchBlocks(said: string, reply: string, reads: readonly Read[], known: Known): ShowArgs[] {
-  if (!reads.length || reads.some((r) => SAVING_TOOLS.includes(r.name))) return [];
-  // A load is worked out from the estimated max, so an answer about the bar can name both.
-  const lift = bar(said, reply, reads, known) ?? trend(said, reply, reads, known) ?? planned(said, reply, reads, known) ?? asked(said, reads, known);
-  const first = [lift, volume(reply, reads)].filter((b) => b !== null);
-  const next = session(reply, reads, known, first.length ? 2 : 1);
-  return [...first, ...(next ? [next] : [])].slice(0, MAX_BLOCKS);
+/**
+ * The pictures an answer lacks, two in all. `said` is the message it answers, `drawn` what the model has shown itself:
+ * then only what else the question asked for is added, never a session, which such an answer names in passing.
+ */
+export function matchBlocks(said: string, reply: string, reads: readonly Read[], known: Known, drawn: readonly string[] = []): ShowArgs[] {
+  if (!reads.length || isDoubt(said) || reads.some((r) => SAVING_TOOLS.includes(r.name))) return [];
+  // An answer about the bar can name the estimated max as well, so the bar goes first, and the plan's before a worked out one.
+  const load = drawn.includes("bar_load") ? null : (planned(said, reply, reads, known) ?? bar(said, reply, reads, known));
+  const lift = load ?? (drawn.includes("bar_load") || drawn.includes("lift_trend") ? null : (trend(said, reply, reads, known) ?? asked(said, reads, known)));
+  const first = [lift, drawn.includes("volume") ? null : volume(reply, reads)].filter((b) => b !== null);
+  const next = drawn.length ? null : session(reply, reads, known, first.length ? 2 : 1);
+  return [...first, ...(next ? [next] : [])].slice(0, MAX_BLOCKS - drawn.length);
 }
