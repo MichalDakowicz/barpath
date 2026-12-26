@@ -3,6 +3,7 @@ import { coachToolLabel, snippet, type ChatItem } from "@barpath/core";
 import { useCoachChat } from "../lib/useCoachChat";
 import { ChangeCard } from "../ui/ChangeCard";
 import { ChatBubble, TypingBubble, WorkingBubble } from "../ui/ChatBubble";
+import { Pills } from "../ui/Pills";
 import "./coach.css";
 
 /** Chat with the coach. Replies stream in as separate bubbles; plan changes arrive as cards you accept or reject. */
@@ -100,6 +101,11 @@ function CoachChat() {
               ×
             </button>
           </p>
+        )}
+        {chat.who.options.length > 1 && (
+          <div className="chat-who">
+            <Pills label="Who answers" options={chat.who.options} value={chat.who.active ?? ""} onChange={chat.choose} />
+          </div>
         )}
         <form
           className="chat-form"

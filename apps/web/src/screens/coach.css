@@ -208,6 +208,20 @@
   background: var(--bg);
 }
 
+.chat-who {
+  margin: 0 0 8px;
+}
+
+.chat-who .pills {
+  border-radius: 22px;
+}
+
+@media (max-width: 640px) {
+  .chat-who .pills button {
+    min-height: 44px;
+  }
+}
+
 .chat-form {
   display: flex;
   align-items: flex-end;

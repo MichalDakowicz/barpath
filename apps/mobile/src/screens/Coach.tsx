@@ -10,6 +10,7 @@ import { Eyebrow } from "../ui/Bits";
 import { ChangeCard } from "../ui/ChangeCard";
 import { ChatBubble } from "../ui/ChatBubble";
 import { CoachQuestion } from "../ui/CoachQuestion";
+import { Pills } from "../ui/Pills";
 import { ReplyChip } from "../ui/ReplyChip";
 import { TypingDots } from "../ui/TypingDots";
 import { Body, Label, Title } from "../ui/Type";
@@ -87,6 +88,7 @@ export function Coach() {
 
       <View style={[s.bar, { borderColor: colors.edge, backgroundColor: colors.bg }]}>
         {replying && <ReplyChip text={replying.content} onClose={chat.chat.cancelReply} />}
+        {chat.who.options.length > 1 && <Pills label="Who answers" options={chat.who.options} value={chat.who.active ?? ""} onChange={chat.choose} tall />}
         <View style={s.row}>
           <TextInput
             ref={input}
