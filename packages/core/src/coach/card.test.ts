@@ -17,7 +17,7 @@ describe("a change's card", () => {
     expect(fold({ planId: null })).toEqual(["Plan change", "Lighter week", "Accepted"]);
     expect(fold({ summary: "Sets a week, bench up 1 (week 2026-12-21)", status: "rejected" })).toEqual(["Weekly sets", "Sets a week, bench up 1", "Turned down"]);
     expect(fold({ summary: "Deload week, half the sets (week 2026-12-21)" })[0]).toBe("Deload week");
-    expect(fold({ kind: "profile", summary: "Profile: goal to strength" })).toEqual(["Profile change", "goal to strength", "Saved"]);
+    expect(fold({ kind: "profile", summary: "Profile: goal to strength" })).toEqual(["Profile change", "Goal to strength", "Saved"]);
   });
 
   // Bug: a time that leaves out the rests or the warm-up promises an hour's session in half the time.

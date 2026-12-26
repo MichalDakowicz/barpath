@@ -20,12 +20,16 @@ export function changeLabel(c: CoachChange): string {
 }
 
 /** What the change is called: a new plan by its name, anything else by its summary. */
-export const changeName = (c: CoachChange): string => (isNewPlan(c) && newPlanOf(c.after)?.name) || displaySummary(c.summary).replace(/^Profile: /, "");
+export function changeName(c: CoachChange): string {
+  const draft = isNewPlan(c) ? newPlanOf(c.after) : null;
+  const name = draft?.name ?? displaySummary(c.summary).replace(/^Profile: /, "");
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
 
 /** The one word a settled change folds to. */
 export const changeState = (c: CoachChange): string => ({ proposed: "Waiting", applied: c.kind === "profile" ? "Saved" : "Accepted", rejected: "Turned down", undone: "Undone" })[c.status];
 
-export const acceptLabel = (c: CoachChange): string => (isNewPlan(c) ? "Use this plan" : "Make the change");
+export const acceptLabel = (c: CoachChange): string => (isNewPlan(c) ? "Use this plan" : "Apply change");
 
 const WARM_UP_MIN = 9;
 const SET_S = 40;
