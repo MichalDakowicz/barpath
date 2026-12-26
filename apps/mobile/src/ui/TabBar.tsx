@@ -22,7 +22,8 @@ export function TabBar<T extends string>({ tabs, active, onChange }: { tabs: Tab
             onPress={() => onChange(t.key)}
             style={[s.tab, on && { backgroundColor: colors.fg }]}
           >
-            <Text numberOfLines={1} style={[s.label, { color: on ? colors.bg : colors.fg }]}>{t.label}</Text>
+            {/* Five labels share the width: more than this and they are cut off. */}
+            <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={[s.label, { color: on ? colors.bg : colors.fg }]}>{t.label}</Text>
           </Pressable>
         );
       })}
