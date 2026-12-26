@@ -4,19 +4,22 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import {
   BASELINE_COLUMNS, BLOCK_LABEL, BadToolArgs, CHECKIN_COLUMNS, COACH_TOOLS, EXERCISE_COLUMNS, FEEDBACK_COLUMNS, GYM_COLUMNS, LANDMARK_COLUMNS, METRIC_COLUMNS, PLAN_COLUMNS, PROFILE_COLUMNS, PROFILE_DEFAULTS, READINESS_METRICS, SET_COLUMNS,
-  checkinFromRow, exerciseFromRow, exerciseIdsIn, feedbackFromRow, feedbackReport, generatePlan, landmarkFromRow, setsText, fromRow, gymFromRow, parseSessions, planFromRow, readinessForDay, workoutFromRow, cyclePosition, repMaxes, runCalcTool, setLibrary, summarize, withGym,
+  checkinFromRow, exerciseFromRow, exerciseIdsIn, exerciseLookup, feedbackFromRow, feedbackReport, generatePlan, landmarkFromRow, setsText, fromRow, gymFromRow, parseSessions, planFromRow, readinessForDay, workoutFromRow, cyclePosition, repMaxes, runCalcTool, summarize, withGym,
 } from "../_shared/core.js";
 
 export const tools = COACH_TOOLS;
 
 const MAX_NOTES = 50;
 const DAY_MS = 86_400_000;
+/** The server's cap on one response. */
+const PAGE = 1000;
 const day = (iso: string) => iso.slice(0, 10);
 const validDay = (v: unknown): v is string => {
   if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v) || v.startsWith("0000")) return false;
   const parsed = Date.parse(v);
   return Number.isFinite(parsed) && day(new Date(parsed).toISOString()) === v;
 };
+const blockLabel = (kind: string) => BLOCK_LABEL[kind as keyof typeof BLOCK_LABEL];
 const must = <T>(r: { data: T; error: unknown }): T => {
   if (r.error) throw new Error("could not read your data");
   return r.data;
@@ -31,7 +34,10 @@ const PROFILE_PATCH = [
 
 /** Returns `run(toolName, args)` for one lifter. */
 export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(), clientDay?: unknown) {
-  const profile = async () => ({ ...PROFILE_DEFAULTS, ...(must(await db.from("profile").select(PROFILE_COLUMNS).maybeSingle()) ?? {}) });
+  const profile = async () => {
+    const row = must(await db.from("profile").select(PROFILE_COLUMNS).maybeSingle().overrideTypes<typeof PROFILE_DEFAULTS, { merge: false }>());
+    return { ...PROFILE_DEFAULTS, ...row };
+  };
 
   async function activeGym() {
     const row = must(await db.from("gym").select(GYM_COLUMNS).eq("active", true).maybeSingle());
@@ -39,18 +45,27 @@ export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(
   }
 
   async function sets(a: { exercise?: string; sinceIso?: string; limit: number }) {
-    let q = db.from("workout_set").select(SET_COLUMNS).order("performed_at", { ascending: false }).limit(a.limit);
-    if (a.exercise) q = q.eq("exercise_id", a.exercise);
-    if (a.sinceIso) q = q.gte("performed_at", a.sinceIso);
-    return (must(await q) as unknown[]).map(fromRow);
+    type Row = Parameters<typeof fromRow>[0];
+    // By id: a set logged between two pages pushes the last row of one page onto the next.
+    const rows = new Map<string, Row>();
+    for (let from = 0; from < a.limit; from += PAGE) {
+      const size = Math.min(PAGE, a.limit - from);
+      let q = db.from("workout_set").select(SET_COLUMNS);
+      if (a.exercise) q = q.eq("exercise_id", a.exercise);
+      if (a.sinceIso) q = q.gte("performed_at", a.sinceIso);
+      const page = must(await q.order("performed_at", { ascending: false }).order("id").range(from, from + size - 1)) as Row[];
+      for (const row of page) rows.set(row.id, row);
+      if (page.length < size) break;
+    }
+    return [...rows.values()].map(fromRow);
   }
 
   async function calcContext() {
     const p = withGym(await profile(), await activeGym());
     const recent = await sets({ sinceIso: new Date(now().getTime() - 90 * DAY_MS).toISOString(), limit: 5000 });
     const ids = [...new Set(recent.map((s: { exerciseId: string }) => s.exerciseId))];
-    if (ids.length) setLibrary((must(await db.from("exercise").select(EXERCISE_COLUMNS).in("id", ids)) as unknown[]).map(exerciseFromRow));
-    return { sets: recent, bar: p.bar_kg, plates: p.plates, now: now() };
+    const rows = ids.length ? (must(await db.from("exercise").select(EXERCISE_COLUMNS).in("id", ids)) as Parameters<typeof exerciseFromRow>[0][]) : [];
+    return { sets: recent, bar: p.bar_kg, plates: p.plates, now: now(), lookup: exerciseLookup(rows.map(exerciseFromRow)) };
   }
 
   return async function run(name: string, args: Record<string, unknown>): Promise<unknown> {
@@ -76,7 +91,7 @@ export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(
         const rows = must(await db.from("session_feedback").select(FEEDBACK_COLUMNS).gte("created_at", since).order("created_at", { ascending: false }).limit(200)) as Parameters<typeof feedbackFromRow>[0][];
         const overrides = (must(await db.from("landmark").select(LANDMARK_COLUMNS)) as Parameters<typeof landmarkFromRow>[0][]).flatMap((r) => landmarkFromRow(r) ?? []);
         const ctx = await calcContext();
-        return feedbackReport({ feedback: rows.map(feedbackFromRow), sets: ctx.sets, landmarks: overrides, experience: (await profile()).experience, now: ctx.now });
+        return feedbackReport({ feedback: rows.map(feedbackFromRow), sets: ctx.sets, landmarks: overrides, experience: (await profile()).experience, now: ctx.now, lookup: ctx.lookup });
       }
       case "get_readiness": {
         const requestedDay = args.day;
@@ -108,7 +123,7 @@ export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(
         if (plan.cycleStart) q = q.gte("started_at", plan.cycleStart);
         const done = (must(await q) as Parameters<typeof workoutFromRow>[0][]).map((r) => workoutFromRow({ ...r, exercises: [] }));
         const at = cyclePosition(plan, done, new Date());
-        return { ...plan, position: at && { block: BLOCK_LABEL[at.block.kind], block_week: at.week + 1, block_weeks: at.weeks, cycle_week: at.cycleWeek + 1, cycle_weeks: at.totalWeeks, cycle: at.cycle } };
+        return { ...plan, position: at && { block: blockLabel(at.block.kind), block_week: at.week + 1, block_weeks: at.weeks, cycle_week: at.cycleWeek + 1, cycle_weeks: at.totalWeeks, cycle: at.cycle } };
       }
       case "search_exercises": {
         const words = (typeof args.query === "string" ? args.query : "").replace(/[%_,()\\]/g, " ").trim().slice(0, 60).split(/\s+/).filter(Boolean);
@@ -140,6 +155,7 @@ export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(
         }
         return { ask: { question, options }, note: "Shown to the lifter as tiles. Stop here and wait for their tap; do not write more." };
       }
+      case "generate_plan_draft":
       case "generate_plan": {
         const days = args.days_per_week;
         if (typeof days !== "number") throw new BadToolArgs("days_per_week is required");
@@ -162,6 +178,7 @@ export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(
         const names = new Map((must(await db.from("exercise").select("id, name").in("id", ids)) as { id: string; name: string }[]).map((r) => [r.id, r.name]));
         const missing = ids.filter((i) => !names.has(i));
         if (missing.length) throw new Error(`generator used unknown exercises: ${missing.join(", ")}`);
+        if (name === "generate_plan_draft") return made;
         const current = must(await db.from("plan").select("id").eq("active", true).maybeSingle()) as { id: string } | null;
         const summary = `New plan: ${made.name}, ${made.sessions.length} sessions a week`;
         const row = must(await db.from("change_log").insert({ kind: "plan", status: "proposed", summary, plan_id: null, before: { activePlanId: current?.id ?? null }, after: { name: made.name, trainingDays: made.trainingDays, sessions: made.sessions, blocks: made.blocks } }).select("id").single()) as { id: string };
@@ -171,7 +188,7 @@ export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(
           name: made.name,
           training_weekdays: made.trainingDays,
           sessions: made.sessions.map((s: { name: string; exercises: { exerciseId: string; sets: never[] }[] }) => ({ name: s.name, exercises: s.exercises.map((e) => `${names.get(e.exerciseId)}: ${setsText(e.sets)}`) })),
-          blocks: made.blocks.map((b: { kind: keyof typeof BLOCK_LABEL; weeks: number }) => `${BLOCK_LABEL[b.kind]} ${b.weeks}w`),
+          blocks: made.blocks.map((b) => `${blockLabel(b.kind)} ${b.weeks}w`),
           notes: made.notes,
           note: "The lifter sees a card and decides. Do not say it is applied.",
         };

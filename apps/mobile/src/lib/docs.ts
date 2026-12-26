@@ -3,6 +3,7 @@ import { AppState } from "react-native";
 import { deleteDocLocal, docSent, loadDirtyDocs, loadDocs, replaceDocs, saveDocLocal, type DocTable } from "./db";
 import { supabase } from "./supabase";
 import { RETRY_MS } from "./sync";
+import { resolvePlanConflict } from "@barpath/core";
 
 // A synced list of JSON docs (plans, workouts): saved on the device on every edit, pushed to
 // Supabase in the background. Pushes and pulls never overlap, so a pull can't overwrite an
@@ -58,6 +59,22 @@ export function createDocStore<T extends { id: string }, R>({ table, columns, fr
         ? await supabase.from(table).delete().eq("id", d.doc.id)
         : await supabase.from(table).upsert(toRow(d.doc), onConflict ? { onConflict } : undefined);
       if (error) {
+        if (table === "plan" && !d.deleted && error.code === "23505" && error.message.includes("plan_one_active_idx")) {
+          const { data, error: pullError } = await supabase.from(table).select(columns);
+          if (pullError || !data || owner !== user) return false;
+          const serverDocs = (data as R[]).map(fromRow);
+          const current = loadDirtyDocs<T>(table, user).find((row) => row.doc.id === d.doc.id);
+          if (current && !current.deleted) {
+            type PlanDoc = T & { active: boolean; updatedAt: string };
+            const resolved = resolvePlanConflict(current.doc as PlanDoc, serverDocs.find((doc) => doc.id === d.doc.id) as PlanDoc | undefined);
+            saveDocLocal(table, user, resolved);
+          }
+          replaceDocs(table, user, serverDocs, uniqueKey);
+          docs = loadDocs<T>(table, user);
+          emit();
+          // Resume on the next pass with the resolved row; do not retry the stale snapshot.
+          return true;
+        }
         if (error.code !== "23503" || d.deleted || !orphaned?.(d.doc)) return false;
         deleteDocLocal(table, user, d.doc.id);
         docSent(table, d.doc.id, d.data, true);

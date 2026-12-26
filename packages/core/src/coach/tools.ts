@@ -1,4 +1,5 @@
 import { calcE1rm, calcLoad, calcPlates, weeklyVolume } from "./calc";
+import type { ExerciseLookup } from "../exercises";
 import type { LoggedSet } from "../pr";
 import type { PlateStock } from "../plates";
 
@@ -106,6 +107,8 @@ export interface CalcContext {
   bar: number;
   plates: readonly PlateStock[];
   now: Date;
+  /** The lifter's own exercises. */
+  lookup: ExerciseLookup;
 }
 
 type Args = Record<string, unknown>;
@@ -130,7 +133,7 @@ export function runCalcTool(name: string, a: Args, ctx: CalcContext): unknown | 
       const days = a.days === undefined ? 7 : a.days;
       if (typeof days !== "number" || !Number.isFinite(days) || days < 1 || days > 90) throw new BadToolArgs("days must be between 1 and 90");
       const to = ctx.now.toISOString();
-      return { days, muscles: weeklyVolume(ctx.sets, new Date(ctx.now.getTime() - days * 86_400_000).toISOString(), to) };
+      return { days, muscles: weeklyVolume(ctx.sets, new Date(ctx.now.getTime() - days * 86_400_000).toISOString(), to, ctx.lookup) };
     }
     default:
       return null;

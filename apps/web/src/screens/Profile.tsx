@@ -7,6 +7,7 @@ import { DeleteAccount } from "../ui/DeleteAccount";
 import { ExercisePrefs } from "../ui/ExercisePrefs";
 import { Gyms } from "../ui/Gyms";
 import { LlmKeys } from "../ui/LlmKeys";
+import { McpTokens } from "../ui/McpTokens";
 import type { Theme } from "../lib/theme";
 
 function Segmented<T extends string>(props: { label: string; value: T; options: Option<T>[]; onChange: (v: T) => void }) {
@@ -144,6 +145,20 @@ export function Profile(props: {
           {session && <LlmKeys />}
         </div>
       </section>
+
+      {session && (
+        <section className="section" aria-labelledby="agents">
+          <div className="section-head">
+            <h2 className="h2" id="agents">
+              Connect an AI agent
+            </h2>
+            <span>reads your training, edits plans</span>
+          </div>
+          <div className="panel">
+            <McpTokens />
+          </div>
+        </section>
+      )}
 
       <section className="section" aria-labelledby="look">
         <div className="section-head">
