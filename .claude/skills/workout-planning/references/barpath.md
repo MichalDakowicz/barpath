@@ -92,6 +92,8 @@ Default cycle: accumulation 4, deload 1, intensification 3, realization 1, test 
 | 1+ years, healthy, no wish to test | accumulation 4, deload 1, intensification 3, deload 1 |
 | 1+ years, adult, healthy, wants a max | the default cycle |
 
+**Under 18:** never plan a max test: no `test` or `realization` block, no PR attempt. Estimate from a set of 3 to 5 reps with 2 in reserve.
+
 **Without blocks** the same sessions come every week. Blank weights get a suggestion from the last effort, written ones stay. The phone proposes a deload only from weekly feedback, so tell the lifter your deload rule (a new lifter: the two triggers).
 
 **A template that works with the cycle:**

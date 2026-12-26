@@ -9,7 +9,7 @@ Only ask what is missing. Skip what the chat, a log or a profile already says.
 3. Where: full gym, home (which bar, plates, dumbbells, bench, rack, pull-up bar), or body weight?
 4. How long have you trained steadily, and what are you doing now?
 5. Recent hard sets on your main lifts: weight x reps, and how many more you could have done.
-6. Your age? Any pain, injury, recent surgery, pregnancy, or medical condition (heart, blood pressure, diabetes, kidneys)? Ever chest pain, fainting, dizziness or odd breathlessness on effort?
+6. Your age? Any pain, injury, recent surgery, pregnancy, or medical condition (heart, blood pressure, diabetes, kidneys)? Ever chest pain, tightness or pressure, fainting, dizziness, odd breathlessness or a sudden bad headache on effort?
 7. Exercises you hate, love or must avoid?
 
 If they want a plan at once, ask only 1, 2, 3 and 6 and assume the rest.

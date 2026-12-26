@@ -54,12 +54,12 @@ The order is **convention**; the taper numbers are **moderate to weak**. Loads c
 - **Taper:** 1-2 weeks, sets down 30-70%, load at 85% or more.
 - **Last heavy session** before the test: 2-7 days for squat and bench; deadlift often 7-14 days.
 - Fixed date: count weeks back from it. Too short: drop accumulation weeks first, never the taper.
-- No date and no wish to test: skip realization and test, take the deload, start the next cycle with e1RM from the best set.
+- Under 18, or no date and no wish to test: skip realization and test, take the deload, start the next cycle with e1RM from the best set.
 - Size lifters need no blocks: 4-6 weeks, RIR 3 to 1, deload, repeat. Adding 1-2 weekly sets on the way is optional.
 
 ## Max test
 
-Only for adults, pain free, 1+ years on the lift, with safety bars or a spotter. Otherwise test a set of 3-5 and calculate.
+Only for adults, pain free, 1+ years on the lift, with safety bars or a spotter. Other adults: test a set of 3-5 and calculate. **Under 18:** never plan a max test, whoever is watching. Estimate the 1RM from a set of 3 to 5 reps with 2 in reserve, once the technique is steady.
 
 | Step | Reps | Rest |
 |---|---|---|
