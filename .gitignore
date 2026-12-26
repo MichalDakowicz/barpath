@@ -6,3 +6,4 @@ dist
 *.local
 .tmp
 supabase/functions/_shared/core.js
+.claude/worktrees/

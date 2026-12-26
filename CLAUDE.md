@@ -72,6 +72,7 @@ You do **not** need the user's confirmation to branch, commit, push, open PRs or
 - Finish a unit: push the branch, open a PR with `gh pr create`, then merge it yourself
   (`gh pr merge --squash --delete-branch`) once typecheck and tests pass
   (`pnpm typecheck`, `pnpm test`, `pnpm build`). Pull `main` before starting the next branch.
+- CI (`.github/workflows/ci.yml`, GitHub-hosted runners) runs those three checks and a secret scan on every PR; never merge on red.
 - Never force-push `main`. Never rewrite published history unless the user asks.
 
 ### No self-credit — prohibited
