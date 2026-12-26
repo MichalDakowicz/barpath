@@ -7,5 +7,26 @@
 - [ ] pull-ups: the e1RM of a weighted pull-up is far off, because only the added weight counts (`e1rm.ts`)
 - [ ] coach: undoing a profile change overwrites a newer edit of the same fields (`undoProfile`)
 - [ ] coach: no active plan until the lifter taps again, when the connection drops between the two writes of accepting or undoing a new plan (one database transaction would solve it)
+- [ ] coach: an older new-plan card says "Your plan changed after this", when only a second new plan was accepted and nothing was edited
+- [ ] coach: Accept sits disabled about 20 s with no sign of work before the error, when the phone is offline
+- [ ] plans on the web: "Incline Dumbbell Bench Press" shows as "bench press" next to the main "bench", so two different lifts look the same (short names of the exercise library)
+- [ ] MCP: `get_plan` returns `trainingDays` and `cycleStart`, `save_plan` takes `training_days` and `cycle_start`; an agent sending a plan back gets an error that does not name the wrong field
+- [ ] MCP: "Unknown exercise IDs" does not say which ids; the `get_profile` description leaves out experience, days, minutes and priority lifts; the `barpath` guide ends with links and advice meant for this repo
+- [ ] plans on the web: the days and cycle line of a plan card is cut off at 1280 px with four training days
 - [ ] plans: an accepted change is overwritten, when the lifter edits the plan in the seconds while the accept is still running
+- [ ] workout on the phone: an exercise that stands twice in one workout is counted twice (6/19 jumps to 8/20), the second block shows sets nobody did, and finishing writes too few skipped sets; every time, cause `useWorkoutRows.ts` picks logged sets by exercise only (film in `coach-chat/evidence/5/`)
+- [ ] coach on the phone: opened without a connection it shows no chat, only an error after some seconds, because nothing is kept on the phone (the chat's spec wants the old chat then)
+- [ ] coach on the phone: a message that could not be sent is gone, when the app is closed before the retry
+- [ ] coach: Clear chat leaves a waiting plan proposal on the empty screen (kept on purpose in `thread.ts`; the user decides)
+- [ ] coach: "Your Gemini key is no longer saved" comes back after every restart, when the lifter removed their only key (`providerNews.ts`)
+- [ ] coach settings on the phone: Remove deletes a key in one tap; "Connect your own AI key" still stands there with keys saved
+- [ ] coach: a plan card from before a stop sign can still be accepted, while the coach makes no new plans
+- [ ] plan editor: someone under 18 gets max tests, when they tap "Strength cycle" (`addStrengthCycle`; `canBeUnder18` in core is there to use)
+- [ ] onboarding: "a free Gemini key works", while Google's terms ask for its paid service in apps offered to people in the EEA, Switzerland and the UK (`onboarding/copy.ts`; the user decides)
+- [ ] coach: the trend chart is squashed by one very light set of the lift (one point at 26.7 kg among 100 kg ones)
+- [ ] MCP: the `barpath` guide tells agents to say "keep week-1 reps" for the smaller lifts, while the app prescribes other ones in later weeks (`barpath.md`)
+- [ ] coach: pictures and progress words are matched in English only; in another language fewer blocks come (`matchBlocks.ts`)
+- [ ] coach: the session block shows RIR, when the lifter's scale is RPE and the words say RPE (`showBlock.ts`; see whether the plan screens do the same)
+- [ ] coach: says "the loads step up as the weeks go on" for weeks with the same load (seen once with Haiku on 2026-12-26)
+- [ ] coach: says "over the last 12 weeks" when the log holds 5 weeks (seen once with Haiku on 2026-12-26)
 - [ ] plans: an old, unrefreshed browser tab overwrites an agent's edit, when the lifter saves the plan there

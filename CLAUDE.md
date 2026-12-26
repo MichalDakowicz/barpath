@@ -191,6 +191,7 @@ and tests pass.
   Phase 3 (readiness) started: Health Connect reading into `metric_sample` (+ onboarding watch step, Profile → Health).
   Done since: morning check-in, nightly baseline, offline readiness score and the coach's `get_readiness` tool.
   Done since: MCP server for outside agents (`docs/mcp.md`), with the workout-planning skill served by topic (`get_planning_guide`).
+  Done since: Claude as the coach (Haiku chat, Sonnet planner, monthly limit), provider switch in the chat, model change of a saved key, the coach's notes list, new chat look, blocks in the answers (trend, bar, session, weekly sets).
   Next: the phone's morning readiness card. Handoff and decisions: `docs/STATE.md`.
 
 ## When unsure

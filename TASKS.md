@@ -81,6 +81,8 @@ Tags: `[mobile]` `[web]` `[core]` (shared logic) `[db]` (Supabase) `[coach]` (LL
 - [x] OpenAI-compatible adapter (`supabase/functions/_shared/llm.ts`: chat, streaming, tool calls, keys redacted from errors; works with Gemini, OpenRouter, Groq and the home server's Ollama). `llm-key` "test" sends a real tiny chat
 - [x] `[web]` Key settings UI (Profile → Coach): provider presets with Gemini as the default, Gemini setup guide, warning that Gemini's free tier may use data for training; save, test and remove a key (presets, validation and messages live in `core/llm.ts`)
 - [x] `[web]` `[mobile]` Change the model of a saved key from the provider's own current list (`llm-key` `models` and `set_model`; list parsing in `core/llmModels.ts`), clear messages when a model is gone or its quota is used up
+- [x] `[coach]` Claude as an answering provider: its own adapter (`core/claude.ts`, `_shared/claude.ts`), Haiku answers the chat and Sonnet plans, usage counted per call (`core/claudeUsage.ts`) and a monthly limit
+- [x] `[web]` + `[mobile]` Switching who answers in the chat: with two or more keys saved the lifter picks the provider in the chat; one conversation, and the app never switches by itself
 - [x] `[mobile]` Key settings UI on the Profile screen (Coach section; same `core/llm.ts` and `core/llmClient.ts` as the web)
 - [ ] `[mobile]` Local providers (Ollama, LM Studio): key stays on the device, coach loop runs in the app from `core`
 
@@ -105,6 +107,8 @@ Tags: `[mobile]` `[web]` `[core]` (shared logic) `[db]` (Supabase) `[coach]` (LL
 - [x] `[mobile]` Interrupt, reply-to (long-press, TalkBack action) and typing dots in the phone chat; both apps run one chat controller from core (`createCoachChat`), which outlives the screen so a reply keeps going when you leave the chat
 - [x] `[coach]` + `[web]` + `[mobile]` The chat's look: coach text without a box, plan cards inside the turn that made them (placed by time in `core/coach/thread.ts`), one tab per training day, folded to a line with Undo once settled; openers and suggested replies by rule; an answer whose connection broke is looked for until the server has saved it; a chat that did not load comes back by itself
 - [x] `[coach]` + `[db]` + `[web]` + `[mobile]` Pictures in the answer: the `show` tool puts an estimated-max trend, a loaded bar, a session or weekly sets per muscle under a bubble. The model names it, the server fills it from the lifter's data and saves the snapshot in `chat_message.blocks` (`core/coach/showBlock.ts`, `chatBlocks.ts`); two a turn at most, and a weight nothing backs up is refused
+- [x] `[coach]` Ready-made facts for the coach: `coach/planFacts.ts` and `coach/logFacts.ts` give the numbers from code, not from the model
+- [x] `[coach]` The block that follows the question: `coach/matchBlocks.ts` picks the picture that goes with the question asked in that turn
 
 ### Plans
 - [x] `[db]` Blocks on the plan: `plan.blocks` jsonb (kind + weeks) and `cycle_start`; sessions stay the weekly template and each week's prescription is computed in core (chosen over separate `block` / `plan_session` tables so the phone keeps syncing a plan as one document). Plans without blocks loop as before
