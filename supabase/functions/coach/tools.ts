@@ -30,7 +30,7 @@ const clamp = (v: unknown, lo: number, hi: number, fallback: number) => (typeof 
 interface NewPlan {
   name: string;
   trainingDays: number[];
-  sessions: { name: string; exercises: { exerciseId: string; sets: never[] }[] }[];
+  sessions: { name: string; exercises: { exerciseId: string; sets: { reps: number }[] }[] }[];
   blocks: { kind: string; weeks: number }[];
 }
 

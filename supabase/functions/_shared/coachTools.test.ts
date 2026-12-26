@@ -82,3 +82,38 @@ test("a small history read is one request", async () => {
   assert.equal(((await run("get_history", { limit: 50 })) as unknown[]).length, 50);
   assert.equal(requests(), 1);
 });
+
+// Bugs: a plan the coach wrote itself skips the checks (an exercise that does not exist, or one the lifter
+// avoids, ends up in their plan), or is stored in a shape the card cannot accept.
+test("a plan of the coach's own is checked and stored as a new-plan proposal", async () => {
+  const stored: Record<string, unknown>[] = [];
+  const db = {
+    from(table: string) {
+      const rows: Record<string, unknown[]> = { exercise: [{ id: "squat", name: "Squat" }, { id: "row", name: "Row" }], exercise_pref: [{ id: "row" }] };
+      let data = rows[table] ?? [];
+      const query: Record<string, unknown> = {
+        in: (_: string, ids: string[]) => ((data = data.filter((r) => ids.includes((r as { id: string }).id))), query),
+        insert: (row: Record<string, unknown>) => (stored.push(row), query),
+        then: (resolve: (r: unknown) => void) => resolve({ data, error: null }),
+        maybeSingle: async () => ({ data: { id: "old-plan" }, error: null }),
+        single: async () => ({ data: { id: "change" }, error: null }),
+      };
+      for (const step of ["select", "eq"]) query[step] = () => query;
+      return query;
+    },
+  };
+  const run = coachTools(db as unknown as Parameters<typeof coachTools>[0], now);
+  const plan = (exerciseId: string, more = {}) => ({ name: "Base", training_days: [3, 1], sessions: [{ name: "A", exercises: [{ exerciseId, sets: [{ reps: 5, rir: 2 }] }] }], ...more });
+
+  await assert.rejects(run("propose_plan", plan("made_up")), /unknown exercise ids: made_up/);
+  await assert.rejects(run("propose_plan", plan("row")), /avoids: row/);
+  await assert.rejects(run("propose_plan", plan("squat", { sessions: [{ name: "A", exercises: [] }] })), /no exercises/);
+  await assert.rejects(run("propose_plan", plan("squat", { blocks: [{ kind: "nonsense", weeks: 4 }] })), /blocks/);
+  assert.deepEqual(stored, []);
+
+  await run("propose_plan", plan("squat", { blocks: [{ kind: "accumulation", weeks: 4 }] }));
+  const [{ after, ...row }] = stored as { after: { name: string; trainingDays: number[]; sessions: { id: string }[]; blocks: { id: string; kind: string }[] } }[];
+  assert.deepEqual(row, { kind: "plan", status: "proposed", summary: "New plan: Base, 1 sessions a week", plan_id: null, before: { activePlanId: "old-plan" } });
+  assert.deepEqual([after.name, after.trainingDays, after.blocks[0].kind], ["Base", [1, 3], "accumulation"]);
+  assert.ok(after.sessions[0].id && after.blocks[0].id);
+});
