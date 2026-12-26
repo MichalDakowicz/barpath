@@ -40,11 +40,11 @@ describe("where a change stands", () => {
   // Bug: the phone's clock is an hour off, and a card of the message just sent lands in an old turn or on top.
   it("does not trust this device's clock over the server's", () => {
     const items = [me("u1", 10), coach("a1", 9), me("local-1", 70), coach("local-2", 70)];
-    expect(order(state(items, [plan("p", 1)], { error: "Broken", retry: "send" }))).toEqual(["u1", "C a1", "local-1", "C local-2", "p", "error"]);
+    expect(order(state(items, [plan("p", 1), plan("old", 9.5)], { error: "Broken", retry: "send" }))).toEqual(["u1", "C a1", "old", "local-1", "C local-2", "p", "error"]);
   });
 
   it("does not hang a change on a message the server never took", () => {
-    expect(order(state([me("u1", 10), coach("a1", 9), me("local-1", 5, { unsent: {} })], [plan("p", 9.5)]))).toEqual(["u1", "C a1", "p", "local-1"]);
+    expect(order(state([me("u1", 10), coach("a1", 9), me("local-1", 5, { unsent: {} })], [plan("p", 1)]))).toEqual(["u1", "C a1", "p", "local-1"]);
   });
 
   // Bug: the oldest message is cut off by the 60-message limit, and its card goes to the top as if it were older.

@@ -327,6 +327,8 @@ describe("an answer whose connection is gone", () => {
   // Bug: the phone slept, the stream is dead without an error, and the dots go on for ever.
   it("finds the answer after coming back to a stream that went silent, and only looks while on screen", async () => {
     const { chat, client, rows, shown } = await talk("anthropic");
+    chat.resume();
+    await vi.advanceTimersByTimeAsync(9000);
     const looks = vi.spyOn(client, "history");
     chat.pause();
     rows.saved = [...rows.saved, ...answer];
