@@ -1,75 +1,208 @@
 /* ---------- coach chat ---------- */
 
-.chat {
-  display: grid;
-  gap: 10px;
-  align-content: start;
-  max-width: 760px;
-  padding-bottom: 16px;
+main:has(.coach) {
+  padding-top: 0;
+  padding-bottom: 0;
 }
 
-.chat-empty {
+/* The title is pinned right below the top bar: a half-seen message between the two reads as a mistake. */
+body:has(.coach) .topbar {
+  background: var(--bg);
+}
+
+.coach {
+  --keyboard: 0px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 760px;
+  margin-inline: auto;
+}
+
+.coach-head {
+  position: sticky;
+  top: 64px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 52px;
+  background: var(--bg);
+}
+
+.coach-head h1 {
   margin: 0;
-  max-width: 52ch;
+  font: 900 30px/1 var(--display);
+  text-transform: uppercase;
+}
+
+/* A button that is only a word. */
+.text-btn {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--fg);
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--orange);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.text-btn:hover {
+  background: var(--tint);
+}
+
+.text-btn:disabled {
+  color: var(--muted);
+  text-decoration-color: transparent;
+  cursor: default;
+}
+
+.coach-head .text-btn {
+  margin-right: -10px;
+}
+
+.chat {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 8px 0 20px;
+}
+
+.chat-day {
+  margin: 14px 0 2px;
+  color: var(--muted);
+  font: 500 12px/1.3 var(--mono);
+  text-align: center;
+}
+
+.enter {
+  animation: chat-enter 0.22s cubic-bezier(0, 0, 0.2, 1);
+}
+
+@keyframes chat-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* ---------- turns ---------- */
+
+.coach-row {
+  position: relative;
+  padding-left: 40px;
+}
+
+.coach-row.first {
+  margin-top: 6px;
+}
+
+.coach-mark {
+  position: absolute;
+  top: -1px;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid #111;
+  border-radius: 50%;
+  background: var(--blue);
+  color: var(--on-deep);
+  font: 900 15px/1 var(--display);
+}
+
+.coach-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.my-row {
+  display: flex;
+  justify-content: flex-end;
+  margin: 12px 0 2px;
 }
 
 .msg {
   display: grid;
-  gap: 4px;
-  max-width: 86%;
-}
-
-.msg.user {
-  justify-self: end;
-  justify-items: end;
-}
-
-.msg.assistant {
-  justify-self: start;
-}
-
-.msg-row {
-  display: flex;
+  grid-template-columns: minmax(0, auto) 32px;
   align-items: center;
-  gap: 6px;
+  column-gap: 4px;
+  max-width: 62ch;
 }
 
-.msg.user .msg-row {
-  flex-direction: row-reverse;
-}
-
-.unsent {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.msg p {
   margin: 0;
-  color: var(--muted);
-  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
-.unsent .btn {
-  min-height: 32px;
-  padding: 4px 12px;
-  font-size: 13px;
+.msg.theirs {
+  justify-content: start;
+}
+
+.msg.mine {
+  grid-template-columns: 32px minmax(0, auto);
+  max-width: min(84%, 56ch);
+}
+
+.msg.mine .msg-text {
+  grid-area: 1 / 2;
+  padding: 9px 15px 10px;
+  border-radius: 20px 20px 5px 20px;
+  background: var(--fg);
+  color: var(--bg);
+  font-weight: 600;
+}
+
+.msg.mine .reply-btn {
+  grid-area: 1 / 1;
+}
+
+.msg-note {
+  display: flex;
+  align-items: center;
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font: 500 12px/1.5 var(--mono);
+}
+
+.msg.mine .msg-note {
+  justify-content: flex-end;
+  padding-top: 4px;
 }
 
 .quote {
-  margin: 0;
-  max-width: 100%;
-  padding: 2px 10px;
-  border-left: 3px solid var(--edge);
-  color: var(--muted);
-  font-size: 13px;
+  margin: 0 0 3px;
   overflow: hidden;
+  color: var(--muted);
+  font-size: 13.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.reply-btn,
-.reply-close {
+.quote::before {
+  content: "↩ ";
+}
+
+.msg.mine .quote {
+  color: inherit;
+  opacity: 0.72;
+}
+
+.reply-btn {
+  position: relative;
   display: grid;
   place-items: center;
-  flex: none;
   width: 32px;
   height: 32px;
   padding: 0;
@@ -77,170 +210,370 @@
   border-radius: 50%;
   background: transparent;
   color: var(--muted);
-  font: inherit;
-  font-size: 20px;
-  line-height: 1;
   cursor: pointer;
-}
-
-.reply-btn {
   opacity: 0;
 }
 
-.msg-row:hover .reply-btn,
+/* A 44 px target around the small mark. */
+.reply-btn::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+
+.msg:hover .reply-btn,
 .reply-btn:focus-visible {
   opacity: 1;
 }
 
-.reply-btn:hover,
-.reply-close:hover {
+.reply-btn:hover {
   background: var(--tint);
   color: var(--fg);
 }
 
-@media (hover: none), (max-width: 640px) {
+@media (hover: none) {
   .reply-btn {
-    opacity: 1;
+    opacity: 0.5;
   }
 }
 
-.bubble {
+/* ---------- typing ---------- */
+
+.typing {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 26px;
   margin: 0;
-  padding: 10px 14px;
-  border: var(--border);
-  border-radius: var(--radius);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.bubble.user {
-  background: var(--tint);
-}
-
-.bubble.assistant {
-  background: var(--surface);
-}
-
-.bubble.working {
   color: var(--muted);
-  font-family: var(--mono);
-  font-size: 13px;
+  font-weight: 600;
 }
 
-/* A plan takes minutes: the dots show that it goes on. */
-.bubble.working .typing {
+.waited {
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.dots {
   display: inline-flex;
   gap: 4px;
-  margin-left: 8px;
 }
 
-.bubble.typing {
-  display: flex;
-  gap: 5px;
-  padding: 14px 16px;
-}
-
-.bubble.typing span,
-.bubble.working .typing span {
+.dots span {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--muted);
+  background: var(--blue);
   animation: typing-dot 1s infinite ease-in-out;
 }
 
-.bubble .typing span:nth-child(2),
-.bubble.typing span:nth-child(2) { animation-delay: 0.15s; }
-.bubble .typing span:nth-child(3),
-.bubble.typing span:nth-child(3) { animation-delay: 0.3s; }
+.dots span:nth-child(2) { animation-delay: 0.15s; }
+.dots span:nth-child(3) { animation-delay: 0.3s; }
 
 @keyframes typing-dot {
   0%, 60%, 100% { opacity: 0.35; transform: translateY(0); }
   30% { opacity: 1; transform: translateY(-3px); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .bubble.typing span,
-  .bubble.working .typing span { animation: none; }
-}
+/* ---------- questions, openers, suggestions ---------- */
 
-.change-card {
-  display: grid;
-  gap: 10px;
-  max-width: 560px;
-  padding: 14px;
-  border: var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-
-.change-title {
-  display: grid;
-  gap: 4px;
+.ask-question {
   margin: 0;
-  font-weight: 600;
+  font-size: 18px;
+  font-weight: 700;
 }
 
-.change-lines {
-  display: grid;
-  gap: 4px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 14px;
-}
-
-.change-lines .added strong::before { content: "+ "; color: var(--green); }
-.change-lines .removed strong::before { content: "− "; color: var(--red); }
-.change-lines .changed strong::before { content: "~ "; color: var(--orange); }
-
-.change-actions {
+.chat-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
 
-.chat-compose {
-  position: sticky;
-  bottom: 0;
-  max-width: 760px;
-  padding: 10px 0 14px;
-  background: var(--bg);
+.chat-chips .chip {
+  min-height: 44px;
+  text-align: left;
 }
 
-.chat-who {
-  margin: 0 0 8px;
+.chat-chips.strong .chip {
+  border-width: 2px;
+  background: var(--tint);
 }
 
-.chat-who .pills {
-  border-radius: 22px;
+.chat-chips .chip:hover {
+  border-color: #111;
+  background: var(--yellow);
+  color: var(--on-bright);
 }
 
-@media (max-width: 640px) {
-  .chat-who .pills button {
-    min-height: 44px;
+/* Only when it takes long enough to wonder. */
+.chat-loading {
+  margin: auto;
+  color: var(--muted);
+  animation: chat-late 0.2s 0.4s both;
+}
+
+@keyframes chat-late {
+  from {
+    opacity: 0;
   }
 }
 
-.chat-form {
+.chat-empty {
+  display: grid;
+  gap: 14px;
+  margin-block: auto;
+  padding: 24px 0;
+}
+
+.chat-empty h2 {
+  margin: 0;
+  font: 900 clamp(34px, 6vw, 46px)/0.95 var(--display);
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+.chat-empty p {
+  margin: 0;
+  max-width: 46ch;
+  color: var(--muted);
+}
+
+.chat-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 8px;
+  padding: 0 6px 0 14px;
+  border-radius: 14px;
+  background: var(--tint);
+}
+
+.chat-note p {
+  margin: 0;
+  padding: 10px 0;
+  font-weight: 600;
+}
+
+.chat-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 12px 14px;
+  border: 2px solid #111;
+  border-radius: 14px;
+  background: var(--yellow);
+  color: var(--on-bright);
+  font-weight: 600;
+}
+
+.chat-error p {
+  flex: 1 1 220px;
+  margin: 0;
+}
+
+.chat-error .btn {
+  min-height: 44px;
+  padding: 4px 18px;
+  border-color: #111;
+  background: #fff;
+  font-size: 15px;
+  box-shadow: 0 3px 0 #111;
+}
+
+.earlier {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+
+.earlier > section {
+  width: 100%;
+}
+
+/* ---------- composer ---------- */
+
+.coach-foot {
+  position: sticky;
+  bottom: var(--keyboard);
+  z-index: 5;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-bottom: var(--keyboard);
+  padding-bottom: 18px;
+  background: var(--bg);
+}
+
+@media (max-width: 560px) {
+  /* The nav lies over the bottom of the page; the keyboard covers the nav. */
+  .coach-foot {
+    bottom: max(62px + env(safe-area-inset-bottom), var(--keyboard));
+    margin-bottom: max(62px + env(safe-area-inset-bottom), var(--keyboard));
+    padding-bottom: 6px;
+  }
+}
+
+.new-below {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 2px solid #111;
+  border-radius: 999px;
+  background: var(--yellow);
+  color: var(--on-bright);
+  font-weight: 700;
+  transform: translateX(-50%);
+  cursor: pointer;
+}
+
+.plan-waits {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--tint);
+  font-size: 15px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.plan-waits span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.composer {
+  padding: 8px;
+  border: var(--border);
+  border-radius: 24px;
+  background: var(--surface);
+}
+
+.composer:focus-within {
+  outline: 3px solid var(--blue);
+  outline-offset: 1px;
+}
+
+/* Nobody to choose between: the button stands beside the field. */
+.composer.short {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+
+.composer.short .reply-chip {
+  flex: 0 0 100%;
+}
+
+.composer.short textarea {
+  flex: 1;
+  margin-block: 4px;
+}
+
+.composer.short .composer-bar {
+  margin: 0;
+}
+
+.composer textarea {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-height: 168px;
+  padding: 6px 8px;
+  overflow-y: auto;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  resize: none;
+}
+
+.composer textarea::placeholder {
+  color: var(--muted);
+}
+
+.composer-bar {
   display: flex;
   align-items: flex-end;
   gap: 8px;
+  margin-top: 4px;
+}
+
+.composer .pills {
+  gap: 0;
+  margin: 0 0 0 -2px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+/* The pill is 32 px high, what you can hit is 44. */
+.composer .pills button {
+  min-height: 44px;
+  padding: 0 11px;
+  border: solid transparent;
+  border-width: 6px 0;
+  background-clip: padding-box;
+  font: 700 13.5px/1 var(--body);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.composer .pills button[aria-checked="true"] {
+  background: var(--tint);
+  background-clip: padding-box;
+  color: var(--fg);
+}
+
+.send {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin-left: auto;
+  border: 2px solid #111;
+  border-radius: 50%;
+  background: var(--orange);
+  color: var(--on-bright);
+  cursor: pointer;
+}
+
+.send:active {
+  transform: scale(0.95);
+}
+
+.send:disabled {
+  border-color: transparent;
+  background: var(--line);
+  color: var(--muted);
+  cursor: not-allowed;
 }
 
 .reply-chip {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 0 0 8px;
-  padding: 4px 4px 4px 12px;
-  border: var(--border);
-  border-radius: 12px;
+  margin: 0 0 4px;
+  padding-left: 12px;
+  border-radius: 14px;
   background: var(--tint);
-  font-size: 13px;
+  font-size: 14px;
 }
 
-.reply-text {
+.reply-chip span {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -248,53 +581,18 @@
   white-space: nowrap;
 }
 
-.chat-form textarea {
-  flex: 1;
-  min-height: 52px;
-  max-height: 160px;
-  padding: 10px 12px;
-  border: var(--border);
-  border-radius: 12px;
-  background: var(--surface);
-  color: var(--fg);
-  font: inherit;
-  resize: vertical;
-}
-
-.ask {
-  display: grid;
-  gap: 10px;
-  max-width: 560px;
-  padding: 14px;
-  border: var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-
-.ask-question {
-  margin: 0;
-  font-weight: 600;
-}
-
-.tiles {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.tile {
-  min-height: 48px;
-  padding: 10px 18px;
-  border: var(--border);
-  border-radius: 14px;
-  background: var(--tint);
-  color: var(--fg);
-  font: inherit;
-  font-weight: 600;
+.reply-chip button {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  font-size: 22px;
   cursor: pointer;
 }
 
-.tile:hover {
-  background: var(--yellow);
-  color: var(--on-bright);
+@media (prefers-reduced-motion: reduce) {
+  .enter,
+  .dots span {
+    animation: none;
+  }
 }

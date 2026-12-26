@@ -1,4 +1,5 @@
 import { exerciseById } from "../exercises";
+import { clock } from "../rest";
 import type { PlanExercise, PlanSession, PlanSet } from "../plan";
 
 const kg = (n: number) => `${Math.round(n * 100) / 100}`;
@@ -23,10 +24,27 @@ export const sameJson = (a: unknown, b: unknown) => canonical(a) === canonical(b
 
 export interface DiffLine {
   kind: "added" | "removed" | "changed";
-  /** Session name, then what changed. */
+  /** Session name. */
   session: string;
-  text: string;
+  /** The exercise, or what happened to the whole session. */
+  name: string;
+  /** What it was; the end it shares with `now` is left out. */
+  was?: string;
+  now?: string;
 }
+
+/** The part of `was` that `now` changes: "4×5" of "4×5 @ 100 kg" when that turns into "5×5 @ 100 kg". */
+function changedPart(was: string, now: string): string {
+  const a = was.split(" ");
+  const b = now.split(" ");
+  while (a.length > 1 && b.length > 1 && a.at(-1) === b.at(-1)) {
+    a.pop();
+    b.pop();
+  }
+  return a.join(" ").replace(/,$/, "");
+}
+
+const restText = (rest: number | undefined) => (rest === undefined ? "default rest" : `rest ${clock(rest)}`);
 
 /** What a coach proposal changes, one line per added, removed or edited session and exercise. */
 export function diffSessions(before: readonly PlanSession[], after: readonly PlanSession[]): DiffLine[] {
@@ -35,23 +53,24 @@ export function diffSessions(before: readonly PlanSession[], after: readonly Pla
   for (const s of after) {
     const prev = old.get(s.id);
     if (!prev) {
-      lines.push({ kind: "added", session: s.name, text: `New session with ${s.exercises.length} exercises` });
+      lines.push({ kind: "added", session: s.name, name: "New session", now: s.exercises.map((e) => `${nameOf(e)} ${setsText(e.sets)}`).join(", ") });
       continue;
     }
     old.delete(s.id);
-    if (prev.name !== s.name) lines.push({ kind: "changed", session: s.name, text: `Renamed from ${prev.name}` });
+    if (prev.name !== s.name) lines.push({ kind: "changed", session: s.name, name: "New name", was: prev.name, now: s.name });
     const prevEx = new Map(prev.exercises.map((e) => [e.exerciseId, e]));
     for (const e of s.exercises) {
       const was = prevEx.get(e.exerciseId);
-      if (!was) lines.push({ kind: "added", session: s.name, text: `${nameOf(e)}: ${setsText(e.sets)}` });
+      if (!was) lines.push({ kind: "added", session: s.name, name: nameOf(e), now: setsText(e.sets) });
       else if (!sameJson(was.sets, e.sets) || was.rest !== e.rest) {
-        const rest = was.rest !== e.rest ? ` (rest ${e.rest ?? "default"} s)` : "";
-        lines.push({ kind: "changed", session: s.name, text: `${nameOf(e)}: ${setsText(was.sets)} → ${setsText(e.sets)}${rest}` });
+        const rest = (x: PlanExercise) => (was.rest !== e.rest ? `, ${restText(x.rest)}` : "");
+        const now = setsText(e.sets) + rest(e);
+        lines.push({ kind: "changed", session: s.name, name: nameOf(e), was: changedPart(setsText(was.sets) + rest(was), now), now });
       }
       prevEx.delete(e.exerciseId);
     }
-    for (const e of prevEx.values()) lines.push({ kind: "removed", session: s.name, text: `${nameOf(e)}: ${setsText(e.sets)}` });
+    for (const e of prevEx.values()) lines.push({ kind: "removed", session: s.name, name: nameOf(e), was: setsText(e.sets) });
   }
-  for (const s of old.values()) lines.push({ kind: "removed", session: s.name, text: "Session removed" });
+  for (const s of old.values()) lines.push({ kind: "removed", session: s.name, name: "Session removed" });
   return lines;
 }

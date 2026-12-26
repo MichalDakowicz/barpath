@@ -171,15 +171,19 @@ async function flushPlans(): Promise<boolean> {
 
 /**
  * Runs a write that goes straight to the server's plans: edits made here are sent first, so it sees
- * them, and the result is loaded after. Throws when either can't be done.
+ * them, and the plans are loaded after. Throws when the edits or the write fail. `loaded` is false when only
+ * the plans could not be read again: the write is done, and they come with the next look.
  */
-export async function onServerPlans(write: () => Promise<unknown>) {
+export async function onServerPlans<T>(write: () => Promise<T>): Promise<{ result: T; loaded: boolean }> {
   if (!userId || !(await flushPlans())) throw new Error("unsent");
+  let loaded = false;
+  let result: T;
   try {
-    await write();
+    result = await write();
   } finally {
-    if (!userId || !(await refreshPlans(userId))) throw new Error("refresh");
+    loaded = !!userId && (await refreshPlans(userId)) !== null;
   }
+  return { result, loaded };
 }
 
 /** Show the edit now; save it once typing pauses. */

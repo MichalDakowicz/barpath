@@ -1,0 +1,342 @@
+/* ---------- a coach change: the open card ---------- */
+
+.change-card {
+  max-width: 560px;
+  overflow: hidden;
+  border: var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.change-card:focus,
+.change-line:focus {
+  outline: 0;
+}
+
+.change-card:focus-visible,
+.change-line:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.change-card > header {
+  padding: 14px 16px 0;
+}
+
+.change-kind {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  color: var(--muted);
+  font: 500 12px/1.4 var(--mono);
+}
+
+.change-card h3 {
+  margin: 2px 0 0;
+  font: 900 30px/1 var(--display);
+  text-transform: uppercase;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.change-card h3.long {
+  margin-top: 4px;
+  font: 700 17px/1.35 var(--body);
+  text-transform: none;
+}
+
+.change-card h4 {
+  margin: 0;
+  font: 800 20px/1.1 var(--display);
+  text-transform: uppercase;
+}
+
+.change-card ul,
+.change-card ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.change-refusal,
+.change-error {
+  margin: 0;
+  padding: 12px 16px 0;
+  color: var(--muted);
+}
+
+.change-error {
+  color: var(--fg);
+  font-weight: 700;
+}
+
+.change-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 14px 16px 18px;
+}
+
+.change-actions .btn {
+  flex: 1 1 auto;
+  padding-inline: 14px;
+  font-size: 16px;
+}
+
+.change-actions .btn.primary {
+  flex-grow: 3;
+}
+
+.change-actions .text-btn:first-child {
+  margin-left: -10px;
+}
+
+/* ---------- a whole plan ---------- */
+
+.proposal-top {
+  display: grid;
+  gap: 12px;
+  padding: 6px 16px 14px;
+}
+
+.proposal-top p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.proposal-cycle {
+  display: grid;
+  gap: 8px;
+}
+
+.proposal-weeks {
+  display: flex;
+  gap: 3px;
+}
+
+.proposal-weeks span {
+  height: 10px;
+  flex-basis: 0;
+  border-radius: 3px;
+  background: var(--kind);
+}
+
+.proposal-cycle ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  font-size: 13.5px;
+}
+
+.proposal-cycle li::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 2px;
+  background: var(--kind);
+}
+
+.proposal-cycle .kind-accumulation { --kind: var(--blue); }
+.proposal-cycle .kind-deload { --kind: var(--green); }
+.proposal-cycle .kind-intensification { --kind: var(--orange); }
+.proposal-cycle .kind-realization { --kind: var(--red); }
+.proposal-cycle .kind-test { --kind: var(--yellow); }
+
+.proposal-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
+  border-block: 2px solid var(--edge);
+  background: var(--line);
+}
+
+.proposal-tabs button {
+  flex: 1 0 60px;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: var(--surface);
+  color: var(--muted);
+  font: 900 18px/1 var(--display);
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.proposal-tabs button:hover {
+  color: var(--fg);
+}
+
+.proposal-tabs button:focus-visible {
+  outline-offset: -3px;
+}
+
+.proposal-tabs button[aria-selected="true"] {
+  background: var(--yellow);
+  color: var(--on-bright);
+}
+
+.proposal-days {
+  display: grid;
+  padding: 14px 16px 0;
+}
+
+.proposal-days > div {
+  grid-area: 1 / 1;
+  min-width: 0;
+  visibility: hidden;
+}
+
+.proposal-days > .on {
+  visibility: visible;
+}
+
+.proposal-days ul {
+  margin-top: 6px;
+}
+
+.proposal-days li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 16px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.proposal-days li:last-child {
+  border: 0;
+}
+
+.proposal-days li span {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.proposal-note {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+/* ---------- a change to a plan ---------- */
+
+.diff {
+  padding: 14px 16px 0;
+}
+
+.diff + .diff {
+  padding-top: 16px;
+}
+
+.diff ul {
+  margin-top: 6px;
+}
+
+.diff li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.diff li:last-child {
+  border: 0;
+}
+
+.diff-mark {
+  grid-row: span 2;
+  align-self: start;
+  width: 18px;
+  height: 18px;
+  margin-top: 3px;
+  border-radius: 5px;
+  background: var(--yellow);
+  color: var(--on-bright);
+  font: 700 14px/18px var(--mono);
+  text-align: center;
+}
+
+.diff .added .diff-mark { background: var(--green); }
+.diff .removed .diff-mark { background: var(--pink); }
+
+.diff-sets {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.diff-sets del {
+  color: var(--muted);
+}
+
+.diff-sets ins {
+  text-decoration: none;
+}
+
+/* ---------- settled: one line ---------- */
+
+.change-line {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 10px;
+  max-width: 560px;
+  min-height: 48px;
+  padding: 0 6px 0 12px;
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+}
+
+.change-state {
+  padding: 2px 8px;
+  border-radius: 7px;
+  background: var(--line);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.change-line.applied .change-state {
+  background: var(--green);
+  color: var(--on-bright);
+}
+
+.change-line .change-name {
+  min-height: 44px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  font-weight: 600;
+  line-height: 44px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A profile change has nothing to open, so its line shows all of it. */
+.change-line span.change-name {
+  padding: 10px 0;
+  line-height: 24px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.change-line button.change-name {
+  cursor: pointer;
+}
+
+.change-line button.change-name:hover span {
+  text-decoration: underline;
+}
+
+.change-line .change-error {
+  grid-column: 1 / -1;
+  padding: 0 0 10px;
+}

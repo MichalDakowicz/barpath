@@ -140,6 +140,13 @@ export const modelNotServed = (status: number, detail: string | undefined) =>
   [400, 404, 410].includes(status) &&
   /\bmodel[\s\S]*(not found|does(n't| not) exist|no longer|(been|is) (decommissioned|deprecated|retired))|not a valid model|invalid model|no endpoints found (for|that support)/i.test(detail ?? "");
 
+/** True when the provider refuses the key itself. Gemini says so with a 400. */
+export const keyRefused = (status: number, detail: string | undefined) =>
+  status === 401 || status === 403 || (status === 400 && /api[ _-]?key[\s\S]*(not valid|invalid|incorrect|expired|not found)|(invalid|incorrect|expired)[\s\S]{0,20}api[ _-]?key/i.test(detail ?? ""));
+
+/** A provider as the subject of a message; its name when it has one. */
+export const llmProviderSays = (id: string | undefined) => (id && id !== "custom" ? llmProviderLabel(id) : "The AI provider");
+
 /** True when the provider refuses over money: no credit left, or a spend limit reached there. Claude says so with a 400 or 429 too, OpenRouter's key limit with a 403. */
 export const outOfMoney = (status: number, detail: string | undefined) =>
   status === 402 ||
@@ -147,14 +154,14 @@ export const outOfMoney = (status: number, detail: string | undefined) =>
 
 export function outOfMoneyMessage(provider: string | undefined): string {
   const page = provider && llmProvider(provider)?.billing;
-  return `The AI provider says your credit there has run out or your spend limit is reached. Check it ${page ? `at ${page}` : "on the provider's billing page"}.`;
+  return `${llmProviderSays(provider)} says your credit there has run out or your spend limit is reached. Check it ${page ? `at ${page}` : "on the provider's billing page"}.`;
 }
 
 export function llmTestMessage(r: LlmTestResult, provider?: string): string {
   if (r.ok) return "Works. The model answered.";
   if (outOfMoney(r.status, r.detail)) return outOfMoneyMessage(provider);
   if (modelNotServed(r.status, r.detail)) return `The provider doesn't offer this model. Choose another with Change model. It says: ${r.detail}`;
-  if (r.status === 401 || r.status === 403) return "The provider refused this key. Check that you copied all of it.";
+  if (keyRefused(r.status, r.detail)) return "The provider refused this key. Check that you copied all of it.";
   if (r.status === 404) return r.detail ? `The provider says: ${r.detail}` : "The provider doesn't know that model or address.";
   if (r.status === 429) return "The provider says you're out of quota or going too fast. Try again later.";
   if (r.status === 0) return "Couldn't reach the provider.";

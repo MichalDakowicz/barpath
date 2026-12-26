@@ -60,6 +60,10 @@ describe("send", () => {
       expect(anotherMayAnswer(e!)).toBe(false);
     }
   });
+  // Bug: a proxy closes the stream in the middle; it ends without an error and the half answer passes for a whole one.
+  it("reports a stream that stops before its end as a dropped connection", async () => {
+    expect((await run(backend(new Response('data: {"type":"text","delta":"yo"}\n\n')))).at(-1)).toEqual({ type: "error", status: 0, dropped: true });
+  });
   it("sends the quoted message and the partial reply, and stays quiet when aborted", async () => {
     const b = backend(new Response('data: {"type":"done"}\n\n'));
     await createCoachClient(b).send("why?", () => {}, { replyTo: "m1", partial: "Bench is fine." });
@@ -89,12 +93,12 @@ describe("diffSessions", () => {
     const before = [session("a", "Push", [bench(3, 100), { exerciseId: "ohp", sets: [{ reps: 8 }] }]), session("b", "Pull", [])];
     const after = [session("a", "Push", [bench(4, 100), { exerciseId: "squat", sets: [{ reps: 5 }] }]), session("c", "Legs", [bench(1)])];
     const lines = diffSessions(before, after);
-    expect(lines.map((l) => `${l.kind}|${l.session}|${l.text}`)).toEqual([
-      "changed|Push|Bench press: 3×5 @ 100 kg → 4×5 @ 100 kg",
-      "added|Push|Back squat: 1×5",
-      "removed|Push|Overhead press: 1×8",
-      "added|Legs|New session with 1 exercises",
-      "removed|Pull|Session removed",
+    expect(lines.map((l) => [l.kind, l.session, l.name, l.was, l.now].join("|"))).toEqual([
+      "changed|Push|Bench press|3×5|4×5 @ 100 kg",
+      "added|Push|Back squat||1×5",
+      "removed|Push|Overhead press|1×8|",
+      "added|Legs|New session||Bench press 1×5",
+      "removed|Pull|Session removed||",
     ]);
   });
   it("is empty when nothing changed", () => expect(diffSessions([session("a", "A", [bench(3)])], [session("a", "A", [bench(3)])])).toEqual([]));
@@ -108,13 +112,21 @@ describe("coachEventMessage", () => {
   it("prefers the function's code, then the provider's status", () => {
     expect(coachEventMessage(err(409, "no_key"))).toMatch(/Profile/);
     expect(coachEventMessage(err(503, "This model is currently experiencing high demand"))).toMatch(/busy/);
-    expect(coachEventMessage(err(401, "API key not valid"))).toMatch(/rejected your key/);
+    expect(coachEventMessage(err(401, "API key not valid"))).toMatch(/refused your key/);
     expect(coachEventMessage(err(0))).toMatch(/reach the coach/);
     expect(coachEventMessage(err(500, "server_error"))).toMatch(/our side/);
     expect(coachEventMessage(err(500))).not.toMatch(/key/);
     expect(coachEventMessage(err(500, "cannot_use_key"))).toMatch(/saved key/);
     expect(coachEventMessage(err(402, "monthly_limit"))).toMatch(/limit/);
-    expect(coachEventMessage(err(400, "Request contains an invalid argument"))).toMatch(/couldn't answer/);
+  });
+
+  // Bug: a refused key does not say whose, and Gemini's, which comes as a 400, reads as "couldn't answer" without a reason.
+  it("names the provider and its reason", () => {
+    for (const [status, detail] of [[400, "API key not valid. Please pass a valid API key."], [400, "API key expired. Please renew the API key."], [401, "invalid x-api-key"], [401, undefined]] as const)
+      expect(coachEventMessage(err(status, detail), "gemini"), detail).toBe("Gemini refused your key. Check it on Profile → Coach.");
+    expect(coachEventMessage(err(400, "Request contains an invalid argument"), "gemini")).toBe("Gemini couldn't answer. It says: Request contains an invalid argument");
+    expect(coachEventMessage(err(401), "custom")).toMatch(/^The AI provider refused/);
+    expect(coachEventMessage(err(413, "too_large"), "gemini")).toMatch(/too long/);
   });
 });
 
@@ -153,7 +165,7 @@ describe("coachEventMessage about the model", () => {
     expect(say(402, "monthly_limit", "anthropic")).toMatch(/this month's AI limit/);
     expect(say(429, "You exceeded your current quota, please check your plan and billing details.", "gemini")).toMatch(/quota is used up/);
     expect(say(429, "Number of requests has exceeded your rate limit", "anthropic")).toMatch(/busy/);
-    expect(say(403, "Permission denied", "gemini")).toMatch(/rejected your key/);
+    expect(say(403, "Permission denied", "gemini")).toMatch(/^Gemini refused your key/);
   });
 
   // Bug: "try again in a moment" on a daily limit, so the lifter retries all evening instead of switching.

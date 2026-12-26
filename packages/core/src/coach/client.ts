@@ -1,5 +1,5 @@
 import { CLAUDE_PROVIDER } from "../claude";
-import { modelNotServed, outOfMoney, outOfMoneyMessage } from "../llm";
+import { keyRefused, llmProviderSays, modelNotServed, outOfMoney, outOfMoneyMessage } from "../llm";
 import { localDay } from "../prEntry";
 import { alreadyWritten, writePlanChange } from "./planChange";
 
@@ -13,10 +13,12 @@ export interface ChatMessage {
   options?: string[];
   /** The message this one quotes (the lifter's reply-to, or the coach answering a quoted message). */
   replyTo?: string;
+  /** The lifter cut the coach off here. */
+  interrupted?: boolean;
 }
 
 /** What the coach streams back while it works. */
-export type CoachEvent = { type: "text"; delta: string } | { type: "tool"; name: string } | { type: "done" } | { type: "error"; status: number; detail?: string };
+export type CoachEvent = { type: "text"; delta: string } | { type: "tool"; name: string } | { type: "done" } | { type: "error"; status: number; detail?: string; /** The connection broke; the server did not report this itself. */ dropped?: boolean };
 
 export type ChangeStatus = "proposed" | "applied" | "rejected" | "undone";
 
@@ -69,18 +71,19 @@ export function coachErrorMessage(code: string | number | undefined): string {
     case "monthly_limit":
       return "You've reached this month's AI limit. Raise it on Profile → Coach, or wait for the new month.";
     case "bad_message":
+    case "too_large":
       return "That message is empty or too long (up to 2000 characters).";
     default:
       return "The coach couldn't answer. Check your key on Profile → Coach and try again.";
   }
 }
 
-const FUNCTION_CODES = ["no_key", "rate_limited", "not_signed_in", "not_configured", "bad_message", "server_error", "cannot_use_key", "monthly_limit"];
+const FUNCTION_CODES = ["no_key", "rate_limited", "not_signed_in", "not_configured", "bad_message", "server_error", "cannot_use_key", "monthly_limit", "too_large"];
 
 /** True when the failure is this provider's (its limit, key or service), so another connected one may answer. */
 export function anotherMayAnswer(e: Extract<CoachEvent, { type: "error" }>): boolean {
   if (e.detail === "monthly_limit" || e.detail === "cannot_use_key") return true;
-  return e.status !== 0 && !(e.detail && (FUNCTION_CODES.includes(e.detail) || e.detail === "too_large"));
+  return e.status !== 0 && !(e.detail && FUNCTION_CODES.includes(e.detail));
 }
 
 // A used-up allowance, unlike a provider that is only busy. Groq answers 413 when one message is over the minute's tokens.
@@ -91,14 +94,16 @@ const quotaUsedUp = (e: { status: number; detail?: string }) =>
 export function coachEventMessage(e: Extract<CoachEvent, { type: "error" }>, provider?: string): string {
   if (e.detail && FUNCTION_CODES.includes(e.detail)) return coachErrorMessage(e.detail);
   if (outOfMoney(e.status, e.detail)) return outOfMoneyMessage(provider);
+  const who = llmProviderSays(provider);
   // Claude's models are fixed, so there is no other to choose.
   if (provider !== CLAUDE_PROVIDER) {
-    if (modelNotServed(e.status, e.detail)) return "The AI provider doesn't offer the model you saved. Choose another with Change model on Profile → Coach.";
+    if (modelNotServed(e.status, e.detail)) return `${who} doesn't offer the model you saved. Choose another with Change model on Profile → Coach.`;
     if (quotaUsedUp(e)) return "This model's daily or per-minute quota is used up. Another model may still answer: choose one with Change model on Profile → Coach.";
   }
   if (e.status === 0) return "Couldn't reach the coach. Check your connection and try again.";
-  if (e.status === 503 || e.status === 429 || e.status === 529) return "The AI provider is busy right now. Try again in a moment.";
-  if (e.status === 401 || e.status === 403) return "The AI provider rejected your key. Check it on Profile → Coach.";
+  if (e.status === 503 || e.status === 429 || e.status === 529) return `${who} is busy right now. Try again in a moment.`;
+  if (keyRefused(e.status, e.detail)) return `${who} refused your key. Check it on Profile → Coach.`;
+  if (e.detail && e.status >= 400 && e.status < 500) return `${who} couldn't answer. It says: ${e.detail}`;
   return coachErrorMessage(e.status);
 }
 
@@ -129,7 +134,7 @@ function tryParse(text: string): unknown {
   }
 }
 
-type Row = { id: string; role: "user" | "assistant"; content: string; created_at: string; ask: { options?: unknown } | null; reply_to: string | null };
+type Row = { id: string; role: "user" | "assistant"; content: string; created_at: string; ask: { options?: unknown } | null; reply_to: string | null; interrupted: boolean };
 const optionsOf = (ask: Row["ask"]): { options?: string[] } => (Array.isArray(ask?.options) && ask.options.every((o) => typeof o === "string") ? { options: ask.options as string[] } : {});
 
 type ChangeRow = { id: string; kind: "plan" | "profile"; status: ChangeStatus; summary: string; plan_id: string | null; before: unknown; after: unknown; created_at: string; updated_at: string };
@@ -189,21 +194,27 @@ export function createCoachClient(backend: CoachBackend | null) {
         return onEvent({ type: "error", status: res.status, detail: code });
       }
       opts.onAccepted?.();
+      let ended = false;
       try {
         for await (const ev of sseEvents(res.body as unknown as AsyncIterable<Uint8Array>)) {
-          if (ev && typeof ev === "object") onEvent(ev as CoachEvent);
+          if (!ev || typeof ev !== "object") continue;
+          const event = ev as CoachEvent;
+          ended ||= event.type === "done" || event.type === "error";
+          onEvent(event);
         }
       } catch {
-        if (!opts.signal?.aborted) onEvent({ type: "error", status: 0 });
+        // Told below, like a stream that just stops.
       }
+      // Every turn ends with one of the two; without it the connection was cut.
+      if (!ended && !opts.signal?.aborted) onEvent({ type: "error", status: 0, dropped: true });
     },
 
     /** The saved chat, oldest first. */
     async history(limit = 60): Promise<ChatMessage[]> {
       if (!db) return [];
-      const { data, error } = await db.from("chat_message").select("id, role, content, created_at, ask, reply_to").order("created_at", { ascending: false }).limit(limit);
+      const { data, error } = await db.from("chat_message").select("id, role, content, created_at, ask, reply_to, interrupted").order("created_at", { ascending: false }).limit(limit);
       if (error) throw new Error("history");
-      return (data as Row[]).reverse().map((r) => ({ id: r.id, role: r.role, content: r.content, at: r.created_at, ...optionsOf(r.ask), ...(r.reply_to ? { replyTo: r.reply_to } : {}) }));
+      return (data as Row[]).reverse().map((r) => ({ id: r.id, role: r.role, content: r.content, at: r.created_at, ...optionsOf(r.ask), ...(r.reply_to ? { replyTo: r.reply_to } : {}), ...(r.interrupted ? { interrupted: true } : {}) }));
     },
 
     async clear(): Promise<void> {
@@ -212,15 +223,14 @@ export function createCoachClient(backend: CoachBackend | null) {
       if (error) throw new Error("clear");
     },
 
-    /** Open proposals and the most recent applied changes (the ones that can still be undone). */
+    /** The most recent changes, open and settled: each stays in the chat where it was made. */
     async changes(): Promise<CoachChange[]> {
       if (!db) return [];
       const { data, error } = await db
         .from("change_log")
         .select(CHANGE_COLUMNS)
-        .in("status", ["proposed", "applied"])
         .order("created_at", { ascending: false })
-        .limit(20);
+        .limit(40);
       if (error) throw new Error("changes");
       return (data as ChangeRow[]).map(changeFrom);
     },
@@ -228,7 +238,7 @@ export function createCoachClient(backend: CoachBackend | null) {
     /**
      * A plan's weekly-adjustment rows, any status, newest first: the history that decides whether a
      * week was already proposed and whether a deload is still running. Narrowed by summary prefix
-     * because the open and applied list above only holds the latest twenty.
+     * because the list above only holds the latest forty.
      */
     async adjustmentLog(planId: string): Promise<CoachChange[]> {
       if (!db) return [];
@@ -293,6 +303,13 @@ export function createCoachClient(backend: CoachBackend | null) {
         if (!(await this.settlePlan(now))) return false;
       }
       return this.settlePlan({ ...now, status: "applied" });
+    },
+
+    /** Takes a rejection back: the proposal waits for an answer again. Nothing happens when it was settled elsewhere since. */
+    async reopenPlan(change: CoachChange): Promise<void> {
+      if (!db) return;
+      const { error } = await db.from("change_log").update({ status: "proposed", updated_at: new Date().toISOString() }).eq("id", change.id).eq("status", "rejected");
+      if (error) throw new Error("status");
     },
 
     /** Puts a profile change back as it was. */

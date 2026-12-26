@@ -1,70 +1,92 @@
-import { snippet, type ChatMessage } from "@barpath/core";
+import { snippet, type ChatItem } from "@barpath/core";
+import { memo, type ReactNode } from "react";
+import { useWaited } from "../lib/useWaited";
 
-interface Props {
-  message: Pick<ChatMessage, "role" | "content">;
-  quote?: string;
-  onReply?: () => void;
-  /** A lifter message the server never took: shows "Not sent" and a Retry button. */
-  onRetry?: () => void;
+/** A coach row: the "C" at the start of a turn, then everything on one left edge. */
+export function CoachRow({ lead, enter, children }: { lead: boolean; enter?: boolean; children: ReactNode }) {
+  return (
+    <div className={`coach-row${lead ? " first" : ""}${enter ? " enter" : ""}`}>
+      {lead && (
+        <span className="coach-mark" role="img" aria-label="Coach">
+          C
+        </span>
+      )}
+      <div className="coach-body">{children}</div>
+    </div>
+  );
 }
 
-/** One chat bubble, with the message it quotes above it and a reply button beside it. */
-export function ChatBubble({ message, quote, onReply, onRetry }: Props) {
-  return (
-    <div className={`msg ${message.role}`}>
-      {quote && (
-        <blockquote className="quote">
-          <span className="sr-only">In reply to: </span>
-          {snippet(quote)}
-        </blockquote>
-      )}
-      <div className="msg-row">
-        <p className={`bubble ${message.role}`}>{message.content}</p>
-        {onReply && (
-          <button className="reply-btn" type="button" aria-label="Reply to this message" title="Reply" onClick={onReply}>
-            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-              <path fill="currentColor" d="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z" />
-            </svg>
-          </button>
+interface Props {
+  item: Pick<ChatItem, "id" | "role" | "content" | "interrupted" | "unsent">;
+  quote?: string;
+  lead: boolean;
+  enter: boolean;
+  onReply?: (id: string) => void;
+  /** Sends a message the server never took once more. */
+  onRetry?: (id: string) => void;
+}
+
+/** One message: the coach's as plain text, the lifter's as a solid bubble on the right. */
+export const ChatBubble = memo(function ChatBubble({ item, quote, lead, enter, onReply, onRetry }: Props) {
+  const mine = item.role === "user";
+  const body = (
+    <div className={`msg ${mine ? "mine" : "theirs"}`}>
+      <div className="msg-text">
+        {quote && (
+          <blockquote className="quote">
+            <span className="sr-only">In reply to: </span>
+            {snippet(quote)}
+          </blockquote>
         )}
+        <p>
+          {mine && <span className="sr-only">You: </span>}
+          {item.content}
+        </p>
       </div>
-      {onRetry && (
-        <p className="unsent">
+      {onReply && (
+        <button className="reply-btn" type="button" aria-label="Reply to this message" title="Reply" onClick={() => onReply(item.id)}>
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+            <path fill="currentColor" d="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z" />
+          </svg>
+        </button>
+      )}
+      {item.interrupted && <p className="msg-note">Interrupted</p>}
+      {item.unsent && (
+        <p className="msg-note">
           Not sent
-          <button className="btn" type="button" onClick={onRetry}>
-            Retry
-          </button>
+          {onRetry && (
+            <button className="text-btn" type="button" onClick={() => onRetry(item.id)}>
+              Retry
+            </button>
+          )}
         </p>
       )}
     </div>
   );
-}
-
-/** The coach is typing: three dots. */
-export function TypingBubble() {
+  if (mine) return <div className={`my-row${enter ? " enter" : ""}`}>{body}</div>;
   return (
-    <div className="msg assistant">
-      <p className="bubble assistant typing" role="status" aria-label="Coach is typing">
-        <span />
-        <span />
-        <span />
-      </p>
-    </div>
+    <CoachRow lead={lead} enter={enter}>
+      {body}
+    </CoachRow>
   );
-}
+});
 
-/** What the coach is doing while it works (reading data, drafting a change). */
-export function WorkingBubble({ label }: { label: string }) {
+/** The coach is typing, or busy with what `label` says. */
+export function Typing({ label }: { label: string | null }) {
+  const waited = useWaited();
   return (
-    <div className="msg assistant">
-      <p className="bubble assistant working" role="status">
-        {label}…
-        <span className="typing" aria-hidden="true">
-          <span />
-          <span />
-          <span />
+    <p className="typing" role="status">
+      {label ? <span>{label}</span> : <span className="sr-only">Coach is typing</span>}
+      {waited && (
+        <span className="waited" aria-hidden="true">
+          {waited}
         </span>
-      </p>
-    </div>
+      )}
+      <span className="dots" aria-hidden="true">
+        <span />
+        <span />
+        <span />
+      </span>
+    </p>
   );
 }

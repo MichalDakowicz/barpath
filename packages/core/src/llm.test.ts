@@ -62,6 +62,8 @@ describe("messages", () => {
   it("explain a key test", () => {
     expect(llmTestMessage({ ok: true, status: 200, reply: "ok" })).toMatch(/Works/);
     expect(llmTestMessage({ ok: false, status: 401 })).toMatch(/refused this key/);
+    // Bug: Gemini refuses a key with a 400, which reads as a bare "answered 400".
+    expect(llmTestMessage({ ok: false, status: 400, detail: "API key not valid. Please pass a valid API key." })).toMatch(/refused this key/);
     expect(llmTestMessage({ ok: false, status: 404, detail: "model 'x' not found" })).toContain("model 'x' not found");
     expect(llmTestMessage({ ok: false, status: 429 })).toMatch(/quota/);
     expect(llmTestMessage({ ok: false, status: 0 })).toMatch(/reach/);

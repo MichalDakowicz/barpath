@@ -1,5 +1,5 @@
-import { chatView, createCoachChat, createProviderChoice, type CoachChat, type LlmKeyInfo, type ProviderChoice } from "@barpath/core";
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { chatRows, chatView, createCoachChat, createProviderChoice, type CoachChat, type LlmKeyInfo, type ProviderChoice } from "@barpath/core";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { coach } from "./coach";
 import { listLlmKeys } from "./llm";
 
@@ -18,7 +18,7 @@ export const tellProviders = (keys: LlmKeyInfo[]) => choice?.setKeys(keys);
 const sessionChat = (userId: string) => {
   if (owner !== userId) endSessionChat(owner);
   owner = userId;
-  return (session ??= createCoachChat({ client: coach, providers: sessionProviders(userId), loadErrorText: "Couldn't load your chat. Check your connection and reload." }));
+  return (session ??= createCoachChat({ client: coach, providers: sessionProviders(userId), storage: localStorage, loadErrorText: "Couldn't load your chat. Check your connection and try again." }));
 };
 
 /** Ends this user's chat (sign-out): stops its stream and timers. The chat of a user who came after stays. */
@@ -37,7 +37,15 @@ export function useCoachChat(userId: string) {
   const [draft, setDraft] = useState("");
   const providers = sessionProviders(userId);
   const who = useSyncExternalStore(providers.subscribe, providers.getState);
-  useEffect(() => chat.resume(), [chat]);
+  useEffect(() => {
+    const look = () => (document.visibilityState === "visible" ? chat.resume() : chat.pause());
+    look();
+    document.addEventListener("visibilitychange", look);
+    return () => {
+      document.removeEventListener("visibilitychange", look);
+      chat.pause();
+    };
+  }, [chat]);
   useEffect(() => void providers.refresh(), [providers]);
   const submit = useCallback(
     (answer?: string) => {
@@ -45,5 +53,6 @@ export function useCoachChat(userId: string) {
     },
     [chat, draft],
   );
-  return { ...state, ...chatView(state), draft, setDraft, submit, chat, who, choose: providers.choose };
+  const rows = useMemo(() => chatRows(state), [state]);
+  return { ...state, ...chatView(state), rows, draft, setDraft, submit, chat, who, choose: providers.choose };
 }
