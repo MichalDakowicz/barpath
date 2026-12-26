@@ -3,7 +3,7 @@
 // Nothing here logs a key, a message or a tool result.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { claudeClient, runClaude } from "../_shared/claude.ts";
+import { CLAUDE_TURN_MS, claudeClient, runClaude } from "../_shared/claude.ts";
 import { decryptKey, importSecret, rowId } from "../_shared/crypto.ts";
 import { type CoachRun, runCoach } from "../_shared/coachLoop.ts";
 import { assertPublicUrl } from "../_shared/hosts.ts";
@@ -30,11 +30,10 @@ const MAX_MESSAGE = 2000;
 const MAX_REPLY = 20000;
 const HISTORY = 30;
 const TURN_MS = 110_000;
-// Plan work takes minutes. The runtime's own limits must allow it: deploy/functions/remote.sh.
-const CLAUDE_TURN_MS = 330_000;
 // A comment line, which clients skip. Without it a proxy drops a stream that is quiet for too long, and
-// the runtime, which only notices on a write that the lifter left, lets the planner work on unseen.
+// the runtime only notices on a write that the lifter is gone.
 const KEEP_ALIVE_MS = 2_000;
+const LEFT_CHECK_MS = 3_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type Row = { id: string; role: "user" | "assistant"; content: string; interrupted: boolean; reply_to: string | null; created_at: string };
@@ -146,12 +145,15 @@ async function handle(req: Request): Promise<Response> {
   const run: Pick<CoachRun, "history" | "runTool" | "signal"> = {
     history: [...modelHistory([...earlier, ...partialRows]), { role: "user", content: withQuote(message, quote) }],
     runTool: coachTools(db, undefined, body.day),
-    signal: AbortSignal.any([abort.signal, req.signal, AbortSignal.timeout(claude ? CLAUDE_TURN_MS : TURN_MS)]),
+    // A turn on Claude keeps its own time and outlives the connection; see cancel below.
+    signal: claude ? abort.signal : AbortSignal.any([abort.signal, req.signal, AbortSignal.timeout(TURN_MS)]),
   };
   const start = (onPlannerTool: (name: string) => void) =>
     client
       ? runClaude({ client, key, onUsage: usage.onUsage }, { ...run, tone, day: validDay(body.day) ? body.day : new Date().toISOString().slice(0, 10), onPlannerTool })
       : runCoach({ baseUrl, key, model }, { ...run, system: coachSystemPrompt(tone), tools });
+
+  const newest = () => db.from("chat_message").select("id").order("created_at", { ascending: false }).limit(1).maybeSingle();
 
   // The coach's reply is saved as one row per bubble, the question's options on the last one, the
   // first quoting the lifter's message when that one quoted something. If the lifter's message is no
@@ -160,9 +162,9 @@ async function handle(req: Request): Promise<Response> {
   const saveReply = async (text: string, ask: unknown): Promise<boolean> => {
     const bubbles = splitBubbles(text.slice(0, MAX_REPLY));
     if (!bubbles.length) return true;
-    const newest = await db.from("chat_message").select("id").order("created_at", { ascending: false }).limit(1).maybeSingle();
-    if (newest.error) return false;
-    if (newest.data?.id !== messageId) return true;
+    const last = await newest();
+    if (last.error) return false;
+    if (last.data?.id !== messageId) return true;
     const { error } = await db.from("chat_message").insert(
       bubbles.map((content, i) => ({
         role: "assistant",
@@ -177,34 +179,54 @@ async function handle(req: Request): Promise<Response> {
 
   const enc = new TextEncoder();
   let cancelled = false;
+  let finished = false;
   const stream = new ReadableStream({
-    async start(controller) {
-      const send = (o: Record<string, unknown>) => {
-        if (!cancelled) controller.enqueue(enc.encode(`data: ${JSON.stringify(o)}\n\n`));
-      };
-      const alive = claude ? setInterval(() => !cancelled && controller.enqueue(enc.encode(": keep-alive\n\n")), KEEP_ALIVE_MS) : undefined;
-      try {
-        for await (const ev of start((name) => send({ type: "tool", name }))) {
-          if (cancelled) break;
-          if (ev.type === "done") {
-            send((await saveReply(ev.text, ev.ask)) ? { type: "done" } : { type: "error", status: 500, detail: "server_error" });
-          } else send(ev);
-        }
-      } catch (e) {
-        // Only the provider's status and its short, key-free message go back.
-        send({ type: "error", status: e instanceof LlmError ? e.status : 0, detail: e instanceof LlmError ? e.detail : undefined });
-      }
-      clearInterval(alive);
-      await usage.stored();
-      if (!cancelled) controller.close();
+    start(controller) {
+      const work = answer(controller);
+      // Keeps the worker for a turn whose connection is gone.
+      if (claude) (globalThis as { EdgeRuntime?: { waitUntil(work: Promise<unknown>): void } }).EdgeRuntime?.waitUntil(work);
+      return work;
     },
-    // The lifter interrupted: stop asking the model. Nothing is saved here; the next request carries
-    // the part they saw.
     cancel() {
       cancelled = true;
-      abort.abort();
+      if (claude) void untilReplaced();
+      // The lifter interrupted: stop asking the model. Nothing is saved here; the next request carries
+      // the part they saw.
+      else abort.abort();
     },
   });
+
+  // A lifter who leaves a turn on Claude may have locked their phone or lost the network: the answer is
+  // finished and saved for when they are back. Only a newer message (or a cleared chat) stops it.
+  async function untilReplaced() {
+    while (!finished) {
+      const last = await newest();
+      if (!last.error && last.data?.id !== messageId) return abort.abort();
+      await new Promise((resolve) => setTimeout(resolve, LEFT_CHECK_MS));
+    }
+  }
+
+  async function answer(controller: ReadableStreamDefaultController) {
+    const send = (o: Record<string, unknown>) => {
+      if (!cancelled) controller.enqueue(enc.encode(`data: ${JSON.stringify(o)}\n\n`));
+    };
+    const alive = claude ? setInterval(() => !cancelled && controller.enqueue(enc.encode(": keep-alive\n\n")), KEEP_ALIVE_MS) : undefined;
+    try {
+      for await (const ev of start((name) => send({ type: "tool", name }))) {
+        if (cancelled && !claude) break;
+        if (ev.type === "done") {
+          send((await saveReply(ev.text, ev.ask)) ? { type: "done" } : { type: "error", status: 500, detail: "server_error" });
+        } else send(ev);
+      }
+    } catch (e) {
+      // Only the provider's status and its short, key-free message go back.
+      send({ type: "error", status: e instanceof LlmError ? e.status : 0, detail: e instanceof LlmError ? e.detail : undefined });
+    }
+    finished = true;
+    clearInterval(alive);
+    await usage.stored();
+    if (!cancelled) controller.close();
+  }
   return new Response(stream, { headers: { ...cors, "Content-Type": "text/event-stream", "Cache-Control": "no-store" } });
 }
 
