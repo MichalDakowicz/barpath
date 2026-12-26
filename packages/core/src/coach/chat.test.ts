@@ -3,6 +3,7 @@ import { createCoachChat } from "./chat";
 import { chatView, type ChatClient } from "./chatState";
 import type { LlmKeyInfo } from "../llm";
 import { createProviderChoice } from "./providers";
+import { chatRows } from "./thread";
 import type { ChatMessage, CoachChange, CoachEvent } from "./client";
 
 interface Call {
@@ -34,6 +35,8 @@ const make = (c: ChatClient) => createCoachChat({ client: c, loadErrorText: "loa
 const text = (call: Call, delta: string) => call.emit({ type: "text", delta });
 /** A provider choice that never changes. */
 const still = { choose: () => {}, getState: () => ({ options: [], active: undefined }), subscribe: () => () => undefined };
+/** The bubbles of the reply on its way, "..." for the dots. */
+const reply = (chat: ReturnType<typeof make>) => chatRows(chat.getState()).flatMap((r) => (r.kind === "live" ? [r.text] : r.kind === "typing" ? ["..."] : []));
 const flush = () => vi.advanceTimersByTimeAsync(0);
 
 beforeEach(() => vi.useFakeTimers());
@@ -45,12 +48,12 @@ describe("revealing a reply", () => {
     const chat = make(client);
     chat.send("hi");
     await flush();
-    expect(chatView(chat.getState())).toMatchObject({ bubbles: [], typing: true, busy: true });
+    expect(reply(chat)).toEqual(["..."]);
     text(calls[0]!, "One.\n|||\nTwo.\n||");
     await flush();
-    expect(chatView(chat.getState()).bubbles).toEqual(["One."]);
+    expect(reply(chat)).toEqual(["One."]);
     await vi.advanceTimersByTimeAsync(700);
-    expect(chatView(chat.getState()).bubbles).toEqual(["One.", "Two."]);
+    expect(reply(chat)).toEqual(["One.", "Two.", "..."]);
   });
 
   it("swaps in what the server saved once the whole reply is on screen", async () => {
@@ -243,7 +246,7 @@ describe("opening the chat", () => {
     expect(chatView(chat.getState()).empty).toBe(true);
   });
 
-  it("loads once, and looks again after a while when the lifter spoke last", async () => {
+  it("looks again after a while when the lifter spoke last", async () => {
     const { client, rows } = fake([row("1", "user", "hi")]);
     const spy = vi.spyOn(client, "history");
     const chat = make(client);
@@ -254,9 +257,92 @@ describe("opening the chat", () => {
     await vi.advanceTimersByTimeAsync(3000);
     expect(spy).toHaveBeenCalledTimes(2);
     expect(chat.getState().items).toHaveLength(2);
-    chat.resume();
-    await vi.advanceTimersByTimeAsync(5000);
+    await vi.advanceTimersByTimeAsync(60_000);
     expect(spy).toHaveBeenCalledTimes(2);
+  });
+
+  const plan: CoachChange = { id: "p", kind: "plan", status: "proposed", summary: "New plan: X", planId: null, before: null, after: null, at: "2026-12-20T12:01:00Z", updatedAt: "2026-12-20T12:01:00Z" };
+  const saved = (id: string, role: "user" | "assistant", at: string): ChatMessage => ({ id, role, content: id, at });
+  const old = [saved("u1", "user", "2026-12-20T10:00:00Z"), saved("a1", "assistant", "2026-12-20T10:00:20Z")];
+  const newer = [saved("u2", "user", "2026-12-20T12:00:00Z"), saved("a2", "assistant", "2026-12-20T12:01:10Z")];
+  /** A chat that is open while something happens on another device. */
+  async function openOn(messages: ChatMessage[]) {
+    const f = fake(messages);
+    const chat = make(f.client);
+    chat.resume();
+    await flush();
+    return { ...f, chat, order: () => chatRows(chat.getState()).flatMap((r) => (r.kind === "message" ? [r.item.id] : r.kind === "change" ? [r.change.id] : [])) };
+  }
+
+  // Bug: a plan made on another device hangs under the last answer this one knows, with replies that suit that answer.
+  it("reads new messages with the changes when it comes back and after a decision", async () => {
+    for (const look of ["resume", "refresh"] as const) {
+      const { chat, client, rows, order } = await openOn(old);
+      const known = chat.getState().items[0];
+      rows.saved = structuredClone([...old, ...newer]);
+      client.changes = async () => [plan];
+      void chat[look]();
+      await flush();
+      expect(order()).toEqual(["u1", "a1", "u2", "a2", "p"]);
+      expect(chat.getState().items[0]).toBe(known);
+    }
+  });
+
+  // Bug: the oldest rows go when newer ones come in from elsewhere, and what the lifter reads jumps away.
+  it("keeps the rows above when the server sends only the latest messages", async () => {
+    const { chat, rows, order } = await openOn(old);
+    rows.saved = [old[1]!, ...newer];
+    chat.resume();
+    await flush();
+    expect(order()).toEqual(["u1", "a1", "u2", "a2"]);
+  });
+
+  // Bug: a look at the server wipes the message on its way or a failed one, or shows an error nobody asked for.
+  it("leaves the messages alone while one is on its way or failed, and stays quiet when the look fails", async () => {
+    const { chat, client, rows, calls } = await openOn(old);
+    client.history = async () => Promise.reject(new Error("offline"));
+    chat.resume();
+    await flush();
+    expect(chat.getState()).toMatchObject({ error: null, retry: null });
+    client.history = async () => rows.saved;
+    chat.send("hi");
+    chat.resume();
+    await flush();
+    expect(chat.getState().items.map((m) => m.content)).toEqual(["u1", "a1", "hi"]);
+    calls[0]!.emit({ type: "error", status: 0 });
+    calls[0]!.end();
+    await flush();
+    void chat.refresh();
+    await flush();
+    expect(chat.getState().items.map((m) => m.content)).toEqual(["u1", "a1", "hi"]);
+  });
+
+  // Bug: a chat that was just cleared comes back, because it was still being read.
+  it("does not bring back a cleared chat", async () => {
+    const { chat, client } = await openOn(old);
+    let answer = (_: ChatMessage[]) => {};
+    client.history = () => new Promise((resolve) => (answer = resolve));
+    chat.resume();
+    await chat.clear();
+    answer(old);
+    await flush();
+    expect(chat.getState().items).toEqual([]);
+  });
+
+  // Bug: a chat left open without a connection asks every 4 s all night.
+  it("asks for the chat less and less often without a connection", async () => {
+    const f = fake();
+    const history = vi.fn(async () => Promise.reject(new Error("offline")));
+    const chat = make({ ...f.client, history });
+    chat.resume();
+    await vi.advanceTimersByTimeAsync(28_000);
+    expect(history).toHaveBeenCalledTimes(4);
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(history.mock.calls.length).toBeLessThanOrEqual(25);
+    history.mockClear();
+    chat.resume();
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(history).toHaveBeenCalledTimes(2);
   });
 
   // Bug: a change accepted on Today still shows as open on Coach until the app restarts.
@@ -278,8 +364,8 @@ describe("opening the chat", () => {
     const chat = make(client);
     const answers: ((c: CoachChange[]) => void)[] = [];
     client.changes = () => new Promise((resolve) => answers.push(resolve));
-    void chat.refreshChanges();
-    void chat.refreshChanges();
+    void chat.refresh();
+    void chat.refresh();
     answers[1]!([{ id: "c", status: "applied" } as CoachChange]);
     await flush();
     answers[0]!([{ id: "c", status: "proposed" } as CoachChange]);
@@ -295,7 +381,7 @@ describe("opening the chat", () => {
     off();
     text(calls[0]!, "Still here.");
     await flush();
-    expect(chatView(chat.getState()).bubbles).toEqual(["Still here."]);
+    expect(reply(chat)[0]).toBe("Still here.");
     chat.dispose();
     expect(calls[0]!.opts.signal?.aborted).toBe(true);
   });
@@ -513,6 +599,79 @@ describe("an answer whose connection is gone", () => {
     chat.recover();
     await flush();
     expect(calls[0]!.message).toBe("new plan");
+  });
+
+  /** The chat of a device that comes to a message without an answer. `who` is chosen here, `keys` are connected. */
+  function arrive(who: string | undefined, keys: string[], saved: ChatMessage[], storage?: { getItem(k: string): string | null; setItem(k: string, v: string): void }) {
+    const f = fake(saved);
+    const connected = { now: keys, who };
+    const providers = { ...still, current: () => connected.who, keep: (x: string | undefined) => x, others: () => [], refresh: async () => {}, getState: () => ({ options: connected.now.map((id) => ({ id, label: id })), active: connected.who }) };
+    const chat = createCoachChat({ client: f.client, loadErrorText: "x", providers, storage });
+    chat.resume();
+    return { ...f, chat, connected };
+  }
+  const asked = (): ChatMessage => ({ ...row("u", "user", "new plan"), at: new Date().toISOString() });
+
+  // Bug: Retry after 3 s on a phone set to Gemini stops the plan that Claude is still paid to write on the computer.
+  it("says nothing and offers no Retry while Claude can still be at it for another device", async () => {
+    for (const [who, keys] of [["gemini", ["gemini", "anthropic"]], [undefined, []], ["gemini", []]] as const) {
+      const { chat, rows } = arrive(who, [...keys], [asked()]);
+      await vi.advanceTimersByTimeAsync(5 * 60_000);
+      expect(chat.getState()).toMatchObject({ waiting: false, error: null, retry: null });
+      rows.saved = [...rows.saved, ...answer];
+      await vi.advanceTimersByTimeAsync(4000);
+      expect(chat.getState().items).toHaveLength(3);
+      chat.dispose();
+    }
+    const { chat } = arrive("gemini", ["gemini", "anthropic"], [asked()]);
+    await vi.advanceTimersByTimeAsync(6 * 60_000);
+    expect(chat.getState()).toMatchObject({ waiting: false, retry: "send" });
+  });
+
+  // Bug: the keys are slow, so a drop shows Retry although Claude is the one who was asked.
+  it("does not offer Retry at a drop before it is known who answers", async () => {
+    const { chat, calls, rows, connected } = arrive(undefined, [], []);
+    await flush();
+    chat.send("new plan");
+    await flush();
+    rows.saved = [asked()];
+    calls[0]!.opts.onAccepted?.();
+    calls[0]!.emit({ type: "error", status: 0, dropped: true });
+    calls[0]!.end();
+    await flush();
+    expect(chat.getState()).toMatchObject({ waiting: true, retry: null });
+    connected.now = ["gemini"];
+    connected.who = "gemini";
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(chat.getState()).toMatchObject({ waiting: false, retry: "send" });
+  });
+
+  // Bug: a lifter without Claude waits 5 minutes for a Retry after a reload, although their providers stop with it.
+  it("offers Retry soon when nobody connected works on without a connection", async () => {
+    const { chat } = arrive("gemini", ["gemini", "groq"], [asked()]);
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(chat.getState()).toMatchObject({ waiting: false, retry: "send" });
+  });
+
+  // Bug: after an answer that failed, a reload says "Still working" for minutes and Clear is off.
+  it("knows a failed message again after a restart, but not the same words sent once more elsewhere", async () => {
+    const store = new Map<string, string>();
+    const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
+    const first = arrive("anthropic", ["anthropic"], [], storage);
+    await flush();
+    first.chat.send("new plan");
+    await flush();
+    first.rows.saved = [asked()];
+    first.calls[0]!.opts.onAccepted?.();
+    first.calls[0]!.emit({ type: "error", status: 529 });
+    first.calls[0]!.end();
+    await flush();
+    const again = arrive("anthropic", ["anthropic"], [asked()], storage);
+    await flush();
+    expect(again.chat.getState()).toMatchObject({ waiting: false, retry: "send" });
+    const resent = arrive("anthropic", ["anthropic"], [asked(), { ...asked(), id: "u2" }], storage);
+    await flush();
+    expect(resent.chat.getState()).toMatchObject({ waiting: true, retry: null });
   });
 
   // Bug: what the lifter read of the first answer disappears when they write on during the wait.

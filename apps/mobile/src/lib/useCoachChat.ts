@@ -19,7 +19,7 @@ export const tellProviders = (keys: LlmKeyInfo[]) => choice?.setKeys(keys);
 const sessionChat = (userId: string) => {
   if (owner !== userId) endSessionChat(owner);
   owner = userId;
-  return (session ??= createCoachChat({ client: coach, providers: sessionProviders(userId), loadErrorText: "Couldn't load your chat. Check your connection and try again." }));
+  return (session ??= createCoachChat({ client: coach, providers: sessionProviders(userId), storage: localStorage, loadErrorText: "Couldn't load your chat. Check your connection and try again." }));
 };
 
 /** Ends this user's chat (sign-out): stops its stream and timers. The chat of a user who came after stays. */

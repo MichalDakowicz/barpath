@@ -53,7 +53,7 @@ export function Coach({ userId }: { userId: string }) {
     },
     [control],
   );
-  const decided = useCallback(() => void control.refreshChanges(), [control]);
+  const decided = useCallback(() => void control.refresh(), [control]);
   const clear = () =>
     Alert.alert("Clear this chat?", "Your plans, sets and records stay.", [
       { text: "Cancel", style: "cancel" },
