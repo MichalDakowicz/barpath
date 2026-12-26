@@ -1,14 +1,16 @@
-// Saves and tests a user's own LLM key. The key arrives once over HTTPS, is encrypted here and
-// never returned; the apps see only the provider, model and last 4 characters (my_llm_keys).
+// Saves and tests a user's own LLM key, lists its provider's models and changes the model in use.
+// The key arrives once over HTTPS, is encrypted here and never returned; the apps see only the
+// provider, model and last 4 characters (my_llm_keys).
 // Nothing in this file logs a key, a request body or an upstream response body.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { claudeClient, testClaude } from "../_shared/claude.ts";
 import { CLAUDE_BASE_URL, CLAUDE_COACH_MODEL, CLAUDE_PROVIDER } from "../_shared/core.js";
-import { decryptKey, encryptKey, importSecret, rowId } from "../_shared/crypto.ts";
+import { encryptKey, importSecret, rowId } from "../_shared/crypto.ts";
 import { assertPublicUrl, UnsafeUrl } from "../_shared/hosts.ts";
-import { chat, LlmError } from "../_shared/llm.ts";
+import { chat } from "../_shared/llm.ts";
 import { usageRecorder } from "../_shared/usage.ts";
+import { models, openKey, type Outcome, refused, setModel, validModel } from "./keys.ts";
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { persistSession: false },
@@ -21,6 +23,7 @@ const cors = {
 };
 
 const reply = (status: number, body: Record<string, unknown>) => Response.json(body, { status, headers: cors });
+const replyWith = (o: Outcome) => reply(o.status, o.body);
 
 // Origins the operator allows beyond public https, e.g. the home server's Ollama.
 const privateOrigins = (Deno.env.get("LLM_PRIVATE_ORIGINS") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -28,7 +31,7 @@ const checkUrl = (raw: string) => assertPublicUrl(raw, undefined, privateOrigins
 
 const PROVIDER = /^[a-z0-9_-]{1,32}$/;
 const MAX_BODY = 8 * 1024;
-// Saving or testing a key is rare, so a low limit costs real users nothing.
+// Saving, testing or changing a key is rare, so a low limit costs real users nothing.
 const LIMIT = { bucket: "llm-key", max: 10, seconds: 60 };
 
 async function handle(req: Request): Promise<Response> {
@@ -65,6 +68,8 @@ async function handle(req: Request): Promise<Response> {
 
   if (body.action === "save") return await save(userId, provider, body, secret);
   if (body.action === "test") return await test(userId, provider, secret);
+  if (body.action === "models") return replyWith(await models(admin, secret, userId, provider, checkUrl));
+  if (body.action === "set_model") return replyWith(await setModel(admin, userId, provider, body.model));
   return reply(400, { error: "bad_action" });
 }
 
@@ -73,7 +78,7 @@ async function save(userId: string, provider: string, body: Record<string, unkno
   // A Claude key only ever goes to Anthropic, for the models the coach uses, whatever was sent.
   const { model, base_url } = provider === CLAUDE_PROVIDER ? { model: CLAUDE_COACH_MODEL, base_url: CLAUDE_BASE_URL } : body;
   if (typeof key !== "string" || !/^\S{8,512}$/.test(key)) return reply(400, { error: "bad_key" });
-  if (typeof model !== "string" || model.length < 1 || model.length > 100) return reply(400, { error: "bad_model" });
+  if (!validModel(model)) return reply(400, { error: "bad_model" });
   if (typeof base_url !== "string") return reply(400, { error: "bad_base_url" });
   let baseUrl: string;
   try {
@@ -92,16 +97,9 @@ async function save(userId: string, provider: string, body: Record<string, unkno
 
 /** Sends a tiny chat with the stored key and model, to show that the key, URL and model all work. */
 async function test(userId: string, provider: string, secret: CryptoKey): Promise<Response> {
-  const { data, error } = await admin.from("llm_credential").select("base_url, model, key_cipher").eq("user_id", userId).eq("provider", provider).maybeSingle();
-  if (error) return reply(500, { error: "server_error" });
-  if (!data) return reply(404, { error: "no_key" });
-
-  let key: string;
-  try {
-    key = await decryptKey(secret, rowId(userId, provider), data.key_cipher);
-  } catch {
-    return reply(500, { error: "cannot_decrypt" });
-  }
+  const saved = await openKey(admin, secret, userId, provider);
+  if ("status" in saved) return replyWith(saved);
+  const { key, model } = saved;
 
   const signal = AbortSignal.timeout(60_000);
   if (provider === CLAUDE_PROVIDER) {
@@ -109,7 +107,7 @@ async function test(userId: string, provider: string, secret: CryptoKey): Promis
     try {
       return reply(200, { ok: true, status: 200, reply: await testClaude({ client: await claudeClient(key), key, onUsage: usage.onUsage }, signal) });
     } catch (e) {
-      return refused(e);
+      return reply(200, refused(e));
     } finally {
       await usage.stored();
     }
@@ -117,21 +115,18 @@ async function test(userId: string, provider: string, secret: CryptoKey): Promis
 
   let baseUrl: string;
   try {
-    baseUrl = await checkUrl(data.base_url);
+    baseUrl = await checkUrl(saved.baseUrl);
   } catch {
     return reply(400, { error: "bad_base_url" });
   }
 
   try {
-    const out = await chat({ baseUrl, key, model: data.model }, { messages: [{ role: "user", content: "Reply with the single word: ok" }], maxTokens: 256, signal });
+    const out = await chat({ baseUrl, key, model }, { messages: [{ role: "user", content: "Reply with the single word: ok" }], maxTokens: 256, signal });
     return reply(200, { ok: true, status: 200, reply: (out.text || out.reasoning).trim().slice(0, 80) });
   } catch (e) {
-    return refused(e);
+    return reply(200, refused(e));
   }
 }
-
-/** Only the provider's status and its short, key-free message go back; never the body. */
-const refused = (e: unknown) => reply(200, e instanceof LlmError && e.status ? { ok: false, status: e.status, detail: e.detail } : { ok: false, status: 0 });
 
 Deno.serve(async (req) => {
   try {

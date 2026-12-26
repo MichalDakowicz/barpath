@@ -16,14 +16,14 @@ export interface LlmProvider {
 }
 
 export const GEMINI_FREE_TIER_WARNING =
-  "Google's free Gemini tier may use what you send to improve its models. The coach sees your training history, and later your sleep and HRV. Use a key with billing turned on if you would rather it didn't.";
+  "Google's free Gemini tier may use what you send to improve its models. The coach sees your training history, and later your sleep and HRV. Use a key with billing turned on if you would rather it didn't. If you're in the European Economic Area, Switzerland or the United Kingdom, Google applies its terms for paid services to the free tier too, and doesn't use what you send to improve its products.";
 
 export const LLM_PROVIDERS: LlmProvider[] = [
   {
     id: "gemini",
     label: "Gemini",
     baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
-    model: "gemini-2.5-flash",
+    model: "gemini-helium",
     keyUrl: "https://aistudio.google.com/apikey",
     steps: ["Open Google AI Studio and sign in with a Google account.", "Choose Create API key (a new project is fine) and copy it.", "Paste it below and save, then press Test."],
     warning: GEMINI_FREE_TIER_WARNING,
@@ -46,7 +46,7 @@ export const LLM_PROVIDERS: LlmProvider[] = [
     id: "openrouter",
     label: "OpenRouter",
     baseUrl: "https://openrouter.ai/api/v1",
-    model: "google/gemini-2.5-flash",
+    model: "google/gemini-helium",
     keyUrl: "https://openrouter.ai/keys",
     steps: ["Open OpenRouter and sign in.", "Create a key under Keys and copy it.", "Paste it below and save, then press Test."],
   },
@@ -54,7 +54,7 @@ export const LLM_PROVIDERS: LlmProvider[] = [
     id: "groq",
     label: "Groq",
     baseUrl: "https://api.groq.com/openai/v1",
-    model: "llama-3.3-70b-versatile",
+    model: "openai/gpt-oss-120b",
     keyUrl: "https://console.groq.com/keys",
     steps: ["Open the Groq console and sign in.", "Create an API key and copy it.", "Paste it below and save, then press Test."],
   },
@@ -112,6 +112,7 @@ const SAVE_ERRORS: Record<string, string> = {
   bad_model: "Enter a model name.",
   bad_base_url: "That base URL isn't allowed. It has to be a public https address.",
   bad_provider: "Unknown provider.",
+  fixed_model: "Claude's models are fixed.",
   rate_limited: "Too many tries. Wait a minute and try again.",
   not_signed_in: "Sign in again, then retry.",
   not_configured: "Keys can't be saved yet: the server isn't set up for it.",
@@ -128,8 +129,14 @@ export interface LlmTestResult {
   detail?: string;
 }
 
+/** True when the provider says it does not serve this model (any more). Each has its own words for it, with a 400, 404 or 410. */
+export const modelNotServed = (status: number, detail: string | undefined) =>
+  [400, 404, 410].includes(status) &&
+  /\bmodel[\s\S]*(not found|does(n't| not) exist|no longer|(been|is) (decommissioned|deprecated|retired))|not a valid model|invalid model|no endpoints found (for|that support)/i.test(detail ?? "");
+
 export function llmTestMessage(r: LlmTestResult): string {
   if (r.ok) return "Works. The model answered.";
+  if (modelNotServed(r.status, r.detail)) return `The provider doesn't offer this model. Choose another with Change model. It says: ${r.detail}`;
   if (r.status === 401 || r.status === 403) return "The provider refused this key. Check that you copied all of it.";
   if (r.status === 404) return r.detail ? `The provider says: ${r.detail}` : "The provider doesn't know that model or address.";
   if (r.status === 429) return "The provider says you're out of quota or going too fast. Try again later.";

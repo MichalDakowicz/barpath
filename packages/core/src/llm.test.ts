@@ -65,6 +65,7 @@ describe("messages", () => {
     expect(llmTestMessage({ ok: false, status: 404, detail: "model 'x' not found" })).toContain("model 'x' not found");
     expect(llmTestMessage({ ok: false, status: 429 })).toMatch(/quota/);
     expect(llmTestMessage({ ok: false, status: 0 })).toMatch(/reach/);
+    expect(llmTestMessage({ ok: false, status: 400, detail: "The model `x` has been decommissioned" })).toMatch(/Change model.*decommissioned/);
     expect(llmTestMessage({ ok: false, status: 500, detail: "boom" })).toBe("The provider answered 500: boom");
   });
 });

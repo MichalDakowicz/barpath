@@ -1,5 +1,6 @@
 import { parseClaudeUsage, type ClaudeUsage } from "./claudeUsage";
 import type { LlmKeyInfo, LlmTestResult } from "./llm";
+import type { LlmModelsResult } from "./llmModels";
 
 /** The slice of a Supabase client these calls use, so core does not depend on the library. */
 export interface LlmBackend {
@@ -68,6 +69,14 @@ export function createLlmClient(backend: LlmBackend | null) {
     },
 
     test: (provider: string) => invoke<LlmTestResult>({ action: "test", provider }),
+
+    /** The provider's current models, asked with the saved key. */
+    models: (provider: string) => invoke<LlmModelsResult>({ action: "models", provider }),
+
+    /** Changes the model of a saved key; the key stays. */
+    async setModel(provider: string, model: string): Promise<void> {
+      await invoke({ action: "set_model", provider, model: model.trim() });
+    },
 
     async remove(provider: string): Promise<void> {
       if (!backend) return;

@@ -1,10 +1,12 @@
-// OpenAI-compatible chat adapter: one code path for Gemini, OpenRouter, Groq and Ollama (they
+// OpenAI-compatible adapter: one code path for Gemini, OpenRouter, Groq and Ollama (they
 // all speak /chat/completions with a base URL, a key and a model). Supports tool calls and
 // streaming. A key never appears in an error: provider messages are redacted and shortened.
 
+import { parseModelList } from "./core.js";
+
 export type Message =
   | { role: "system" | "user"; content: string }
-  | { role: "assistant"; content: string | null; tool_calls?: WireToolCall[] }
+  | { role: "assistant"; content: string | null; tool_calls?: WireToolCall[]; reasoning_details?: ReasoningDetail[] }
   | { role: "tool"; tool_call_id: string; content: string };
 
 export interface WireToolCall {
@@ -14,6 +16,12 @@ export interface WireToolCall {
   /** Provider extras that must come back with the call (Gemini 3 thought signatures). */
   extra_content?: unknown;
 }
+
+/**
+ * A block of a model's thinking as OpenRouter passes it on. Within a tool loop the blocks must come
+ * back unchanged: they hold the thought signatures that Gemini 3 and 4 demand.
+ */
+export type ReasoningDetail = Record<string, unknown>;
 
 export interface ToolSpec {
   name: string;
@@ -50,6 +58,8 @@ export interface ChatResult {
   text: string;
   /** What a thinking model said before answering; shown nowhere by default. */
   reasoning: string;
+  /** Goes back with the tool calls; see ReasoningDetail. */
+  reasoningDetails?: ReasoningDetail[];
   toolCalls: ToolCall[];
   finishReason: string | null;
   usage: { promptTokens: number; completionTokens: number } | null;
@@ -70,6 +80,9 @@ export class LlmError extends Error {
 
 type Fetch = typeof fetch;
 const DEFAULT_TIMEOUT_MS = 120_000;
+// OpenRouter's list of about 400 models is 1 MB.
+const MAX_LIST = 5 * 1024 * 1024;
+const MAX_ERROR = 64 * 1024;
 
 function requestInit(p: Provider, req: ChatRequest, stream: boolean): RequestInit {
   const body: Record<string, unknown> = { model: p.model, messages: req.messages, stream };
@@ -87,10 +100,29 @@ function requestInit(p: Provider, req: ChatRequest, stream: boolean): RequestIni
   };
 }
 
+/** The body as text. Throws once it is longer than `max` bytes. */
+async function textUpTo(res: Response, max: number): Promise<string> {
+  const decoder = new TextDecoder();
+  let text = "";
+  let size = 0;
+  for await (const chunk of (res.body ?? []) as unknown as AsyncIterable<Uint8Array>) {
+    size += chunk.length;
+    if (size > max) throw new LlmError(502, "the answer is too long");
+    text += decoder.decode(chunk, { stream: true });
+  }
+  return text + decoder.decode();
+}
+
+const redacted = (message: unknown, key: string) => String(message).replaceAll(key, "[key]").slice(0, 200);
+
+/** An error that arrived in the body of a 200 answer; OpenRouter then puts the status in `code`. */
+const bodyError = (error: { message?: unknown; code?: unknown }, key: string) =>
+  new LlmError(typeof error.code === "number" && error.code >= 400 ? error.code : 502, redacted(error.message ?? error, key));
+
 async function failure(res: Response, key: string): Promise<LlmError> {
   let text = "";
   try {
-    text = await res.text();
+    text = await textUpTo(res, MAX_ERROR);
   } catch {
     // the status is enough
   }
@@ -102,7 +134,23 @@ async function failure(res: Response, key: string): Promise<LlmError> {
   } catch {
     // not JSON: keep the text
   }
-  return new LlmError(res.status, String(message).replaceAll(key, "[key]").slice(0, 200));
+  return new LlmError(res.status, redacted(message, key));
+}
+
+/** The models the provider offers now that can chat with tools, as far as its list tells. */
+export async function listModels(p: Pick<Provider, "baseUrl" | "key">, provider: string, signal: AbortSignal, fetchImpl: Fetch = fetch) {
+  const res = await fetchImpl(`${p.baseUrl}/models`, { headers: { Authorization: `Bearer ${p.key}` }, redirect: "error", signal });
+  if (!res.ok) throw await failure(res, p.key);
+  const text = await textUpTo(res, MAX_LIST);
+  let data: unknown = null;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    // not JSON, so not a list either
+  }
+  const models = parseModelList(data, provider);
+  if (!models) throw new LlmError(502, "the answer is not a list of models");
+  return models;
 }
 
 function toolCall(id: string, name: string, raw: string, extra?: unknown): ToolCall {
@@ -122,11 +170,22 @@ const usageOf = (u: { prompt_tokens?: number; completion_tokens?: number } | nul
 // Ollama and some providers put a thinking model's reasoning in a separate field.
 const reasoningOf = (m: { reasoning?: string; reasoning_content?: string } | undefined) => m?.reasoning ?? m?.reasoning_content ?? "";
 
+/** Adds a streamed piece of thinking: text and summaries grow until the model signs them, encrypted blocks stay whole. */
+function addDetail(details: ReasoningDetail[], piece: ReasoningDetail) {
+  const last = details.at(-1);
+  const field = piece.type === "reasoning.text" ? "text" : piece.type === "reasoning.summary" ? "summary" : null;
+  if (!field || last?.type !== piece.type || last.signature) return void details.push({ ...piece });
+  const joined = `${last[field] ?? ""}${piece[field] ?? ""}`;
+  for (const [k, v] of Object.entries(piece)) last[k] ??= v;
+  last[field] = joined;
+}
+
 /** One complete answer. Throws LlmError when the provider refuses. */
 export async function chat(p: Provider, req: ChatRequest, fetchImpl: Fetch = fetch): Promise<ChatResult> {
   const res = await fetchImpl(`${p.baseUrl}/chat/completions`, requestInit(p, req, false));
   if (!res.ok) throw await failure(res, p.key);
   const data = await res.json();
+  if (data.error) throw bodyError(data.error, p.key);
   const choice = data.choices?.[0];
   return {
     text: choice?.message?.content ?? "",
@@ -147,6 +206,7 @@ export async function* chatStream(p: Provider, req: ChatRequest, fetchImpl: Fetc
   let reasoning = "";
   let finishReason: string | null = null;
   let usage: ChatResult["usage"] = null;
+  const details: ReasoningDetail[] = [];
   const calls = new Map<number, { id: string; name: string; args: string; extra?: unknown }>();
 
   const decoder = new TextDecoder();
@@ -173,7 +233,7 @@ export async function* chatStream(p: Provider, req: ChatRequest, fetchImpl: Fetc
     } catch {
       continue;
     }
-    if (data.error) throw new LlmError(502, String(data.error.message ?? data.error).replaceAll(p.key, "[key]").slice(0, 200));
+    if (data.error) throw bodyError(data.error, p.key);
     if (data.usage) usage = usageOf(data.usage);
     const choice = data.choices?.[0];
     if (!choice) continue;
@@ -183,6 +243,7 @@ export async function* chatStream(p: Provider, req: ChatRequest, fetchImpl: Fetc
       reasoning += think;
       yield { type: "reasoning", delta: think };
     }
+    for (const d of delta.reasoning_details ?? []) addDetail(details, d);
     if (delta.content) {
       text += delta.content;
       yield { type: "text", delta: delta.content };
@@ -204,5 +265,5 @@ export async function* chatStream(p: Provider, req: ChatRequest, fetchImpl: Fetc
   }
 
   const toolCalls = [...calls.entries()].sort(([a], [b]) => a - b).map(([i, c]) => toolCall(c.id || `call_${i}`, c.name, c.args, c.extra));
-  yield { type: "done", result: { text, reasoning, toolCalls, finishReason, usage } };
+  yield { type: "done", result: { text, reasoning, ...(details.length && { reasoningDetails: details }), toolCalls, finishReason, usage } };
 }

@@ -14,6 +14,13 @@ describe("llm client", () => {
     expect(b.invoke).toHaveBeenCalledWith("llm-key", { body: { action: "save", provider: "gemini", base_url: "https://x.example/v1", model: "m", key: "secret-key-1" } });
   });
 
+  // Bug: a pasted id keeps its line break, so the provider never knows the model.
+  it("changes the model without sending a key, trimmed", async () => {
+    const b = backend();
+    await createLlmClient(b.backend).setModel("groq", " openai/gpt-oss-120b\n");
+    expect(b.invoke).toHaveBeenCalledWith("llm-key", { body: { action: "set_model", provider: "groq", model: "openai/gpt-oss-120b" } });
+  });
+
   it("lists keys through my_llm_keys and removes through delete_llm_key", async () => {
     const info = [{ provider: "groq", base_url: "https://a.b", model: "m", key_last4: "0000", updated_at: "2026-11-05T00:00:00Z" }];
     const b = backend({ rpc: async () => ({ data: info, error: null }) });
