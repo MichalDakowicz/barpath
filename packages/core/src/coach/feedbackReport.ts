@@ -1,3 +1,4 @@
+import type { ExerciseLookup } from "../exercises";
 import { PERFORMANCE_OPTIONS, PUMP_OPTIONS, SORENESS_OPTIONS, WORKLOAD_OPTIONS, type LevelOption, type SessionFeedback } from "../feedback";
 import { landmarksFor, type LandmarkOverride } from "../landmarks";
 import { MUSCLES } from "../muscles";
@@ -15,11 +16,13 @@ export interface FeedbackReportInput {
   landmarks: readonly LandmarkOverride[];
   experience: Experience | null;
   now: Date;
+  /** The lifter's own exercises. */
+  lookup: ExerciseLookup;
 }
 
 /** What the coach's get_feedback tool returns: the feedback in words, and this week's hard sets against MEV and MRV. */
 export function feedbackReport(i: FeedbackReportInput) {
-  const done = loggedVolume(i.sets, new Date(i.now.getTime() - 7 * 86_400_000).toISOString(), i.now.toISOString());
+  const done = loggedVolume(i.sets, new Date(i.now.getTime() - 7 * 86_400_000).toISOString(), i.now.toISOString(), i.lookup);
   const marks = landmarksFor(i.experience, i.landmarks);
   return {
     feedback: i.feedback.map((f) => ({

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { exerciseLookup } from "../exercises";
 import { COACH_TOOLS } from "./tools";
 import { feedbackReport } from "./feedbackReport";
 
@@ -14,6 +15,7 @@ describe("get_feedback", () => {
       landmarks: [{ muscle: "chest", mev: 9 }],
       experience: "3to5",
       now,
+      lookup: exerciseLookup([]),
     });
     expect(r.feedback).toEqual([{ date: "2026-11-11", muscle: "chest", pump: "low", workload: "too much", performance: undefined, soreness: "a bit" }]);
     expect(r.weekly_sets.find((m) => m.muscle === "chest")).toEqual({ muscle: "chest", sets_last_7_days: 1, mev: 9, mrv: 22 });

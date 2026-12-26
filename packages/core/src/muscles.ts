@@ -1,4 +1,4 @@
-import { exerciseById } from "./exercises";
+import { exerciseById, type ExerciseLookup } from "./exercises";
 import type { LoggedSet } from "./pr";
 import { isWorkSet } from "./setKind";
 
@@ -60,8 +60,8 @@ const STARTER_MUSCLES: Record<string, Muscle[]> = {
 };
 
 /** Muscle groups an exercise trains (its primary muscles), without repeats; empty when unknown. */
-export function musclesOf(exerciseId: string): Muscle[] {
-  const raw = exerciseById(exerciseId)?.muscles;
+export function musclesOf(exerciseId: string, lookup: ExerciseLookup = exerciseById): Muscle[] {
+  const raw = lookup(exerciseId)?.muscles;
   const groups = raw?.length ? raw.map((m) => LIBRARY_GROUP[m.toLowerCase()]) : STARTER_MUSCLES[exerciseId];
   return [...new Set((groups ?? []).filter((m): m is Muscle => !!m))];
 }
