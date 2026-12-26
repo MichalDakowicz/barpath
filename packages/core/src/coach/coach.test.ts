@@ -3,6 +3,7 @@ import { e1rm } from "../e1rm";
 import { exerciseLookup } from "../exercises";
 import type { LoggedSet } from "../pr";
 import { calcE1rm, calcLoad, calcPlates, weeklyVolume } from "./calc";
+import { openStopSigns } from "./healthNote";
 import { COACH_PROMPT_VERSION, coachSystemPrompt } from "./prompt";
 import { BadToolArgs, CALC_TOOLS, runCalcTool } from "./tools";
 
@@ -67,19 +68,27 @@ describe("runCalcTool", () => {
 });
 
 describe("coachSystemPrompt", () => {
+  const day = "2026-12-26";
   it("carries the tone block and the version", () => {
-    expect(coachSystemPrompt("buddy")).toMatch(/training buddy/);
-    expect(coachSystemPrompt("professional")).toMatch(/No hype/);
-    expect(coachSystemPrompt("buddy")).toContain(`v${COACH_PROMPT_VERSION}`);
+    expect(coachSystemPrompt("buddy", day)).toMatch(/training buddy/);
+    expect(coachSystemPrompt("professional", day)).toMatch(/No hype/);
+    expect(coachSystemPrompt("buddy", day)).toContain(`v${COACH_PROMPT_VERSION}`);
+  });
+  // Bug: the chat is cleared and the coach plans on, although a stop sign nobody cleared is in the notes; or it never lets go of one.
+  it("carries the stop signs since the last clearance, whichever provider answers", () => {
+    const notes = ["Stop sign (2026-12-25): tight chest on stairs", "Likes to stop at eight", "Cleared (2026-11-02): knee is fine", "Stop sign (2026-11-01): knee locks"];
+    expect(openStopSigns(notes)).toEqual([notes[0]]);
+    expect(openStopSigns(["Cleared (2026-12-26): doctor said yes", ...notes])).toEqual([]);
+    expect(coachSystemPrompt("buddy", day, openStopSigns(notes))).toContain("tight chest on stairs");
   });
   it("teaches bubbles, interruptions and replies", () => {
-    const p = coachSystemPrompt("buddy");
-    expect(COACH_PROMPT_VERSION).toBe(6);
+    const p = coachSystemPrompt("buddy", day);
+    expect(COACH_PROMPT_VERSION).toBe(7);
     expect(p).toContain("only ||| between bubbles");
     expect(p).toContain("[interrupted by the lifter]");
     expect(p).toContain("(replying to your earlier message");
   });
-  it("tells the model to use tools for numbers", () => expect(coachSystemPrompt("buddy")).toMatch(/calc_load/));
+  it("tells the model to use tools for numbers", () => expect(coachSystemPrompt("buddy", day)).toMatch(/calc_load/));
 });
 
 import { exerciseIdsIn, parseSessions } from "./change";

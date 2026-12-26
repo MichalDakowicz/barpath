@@ -1,5 +1,6 @@
 import { calcE1rm, calcLoad, calcPlates, weeklyVolume } from "./calc";
 import type { ExerciseLookup } from "../exercises";
+import { HEALTH_NOTES } from "./healthNote";
 import type { LoggedSet } from "../pr";
 import type { PlateStock } from "../plates";
 
@@ -62,7 +63,7 @@ export const READ_TOOLS: CoachToolSpec[] = [
     description: "Read the lifter's training readiness score, contributing signals and reason. The client's local day takes precedence over the day argument. Null when there is too little data. Use the verdict to discuss training as planned, taking it lighter or attempting a PR.",
     parameters: obj({ day: str("Fallback calendar day (YYYY-MM-DD) when the client has no valid local day. Defaults to the current UTC day.") }),
   },
-  { name: "get_prs", description: "Records per lift: best e1RM, rep maxes (1 to 12 reps) and the latest PR. Optionally one exercise.", parameters: obj({ exercise_id: str("Exercise id") }) },
+  { name: "get_prs", description: "Records per lift: best e1RM (an estimate) with the set and date behind it, the best sets really done, rep maxes (1 to 12 reps) and the latest PR. Optionally one exercise.", parameters: obj({ exercise_id: str("Exercise id") }) },
   { name: "get_plan", description: "The active plan: training weekdays (1 = Monday) and sessions with exercises and per-set targets. Null when none.", parameters: obj({}) },
   {
     name: "search_exercises",
@@ -96,7 +97,17 @@ export const WRITE_TOOLS: CoachToolSpec[] = [
     description: "Change the lifter's goal (strength, hypertrophy, hybrid), coach tone (buddy, professional) or effort scale (rpe, rir). Only when they asked.",
     parameters: obj({ goal: str("strength | hypertrophy | hybrid", { enum: ["strength", "hypertrophy", "hybrid"] }), tone: str("buddy | professional", { enum: ["buddy", "professional"] }), effort_scale: str("rpe | rir", { enum: ["rpe", "rir"] }) }),
   },
-  { name: "save_note", description: "Remember a lasting fact about the lifter (an injury, a preference, a schedule limit). One short sentence.", parameters: obj({ note: str("The fact", { maxLength: 500 }) }, ["note"]) },
+  {
+    name: "save_note",
+    description: "Remember a lasting fact about the lifter (an injury, a preference, a schedule limit). One short sentence.",
+    parameters: obj(
+      {
+        note: str("The fact", { maxLength: 500 }),
+        health: str("Only for these two. stop_sign: a symptom or condition a doctor has to look at before they train; no plan can be proposed until it is cleared. cleared: they say a doctor cleared them for training, or that the stop sign was a mistake. The date is added for you.", { enum: Object.keys(HEALTH_NOTES) }),
+      },
+      ["note"],
+    ),
+  },
 ];
 
 /** Everything the coach can call. */
@@ -141,4 +152,4 @@ export function runCalcTool(name: string, a: Args, ctx: CalcContext): unknown | 
 }
 
 /** Tools that change data. The lifter's interrupt waits until one of these has finished. */
-export const SAVING_TOOLS: readonly string[] = ["generate_plan", "propose_plan_change", "propose_plan", "update_profile", "save_note"];
+export const SAVING_TOOLS: readonly string[] = ["generate_plan", "propose_plan_change", "propose_plan", "keep_plan", "update_profile", "save_note"];

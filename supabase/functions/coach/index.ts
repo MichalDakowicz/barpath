@@ -11,7 +11,7 @@ import { LlmError } from "../_shared/llm.ts";
 import { mintUserJwt } from "../_shared/mcp.ts";
 import { usageRecorder } from "../_shared/usage.ts";
 import { CLAUDE_PROVIDER, coachSystemPrompt, modelHistory, splitBubbles, withQuote } from "../_shared/core.js";
-import { coachTools, tools, validDay } from "./tools.ts";
+import { coachTools, stopSigns, tools, validDay } from "./tools.ts";
 
 const url = Deno.env.get("SUPABASE_URL")!;
 const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -108,7 +108,8 @@ async function handle(req: Request): Promise<Response> {
 
   // The message the lifter replied to, loaded as them so only their own rows count.
   const quoteId = typeof body.replyTo === "string" && UUID.test(body.replyTo) ? body.replyTo : null;
-  const [profile, past, quoted] = await Promise.all([
+  const [signs, profile, past, quoted] = await Promise.all([
+    stopSigns(db),
     db.from("profile").select("tone").maybeSingle(),
     db.from("chat_message").select("id, role, content, interrupted, reply_to, created_at").order("created_at", { ascending: false }).limit(HISTORY),
     quoteId ? db.from("chat_message").select("id, role, content").eq("id", quoteId).maybeSingle() : Promise.resolve({ data: null }),
@@ -140,18 +141,19 @@ async function handle(req: Request): Promise<Response> {
   if (saved.error || !messageId) return reply(500, { error: "server_error" });
 
   const tone = profile.data?.tone === "professional" ? "professional" : "buddy";
+  const day = validDay(body.day) ? body.day : new Date().toISOString().slice(0, 10);
   const abort = new AbortController();
   const usage = usageRecorder(admin, userId);
   const run: Pick<CoachRun, "history" | "runTool" | "signal"> = {
     history: [...modelHistory([...earlier, ...partialRows]), { role: "user", content: withQuote(message, quote) }],
-    runTool: coachTools(db, undefined, body.day),
+    runTool: coachTools(db, undefined, body.day, claude),
     // A turn on Claude keeps its own time and outlives the connection; see cancel below.
     signal: claude ? abort.signal : AbortSignal.any([abort.signal, req.signal, AbortSignal.timeout(TURN_MS)]),
   };
   const start = (onPlannerTool: (name: string) => void) =>
     client
-      ? runClaude({ client, key, onUsage: usage.onUsage }, { ...run, tone, day: validDay(body.day) ? body.day : new Date().toISOString().slice(0, 10), onPlannerTool })
-      : runCoach({ baseUrl, key, model }, { ...run, system: coachSystemPrompt(tone), tools });
+      ? runClaude({ client, key, onUsage: usage.onUsage }, { ...run, tone, day, stopSigns: signs, onPlannerTool })
+      : runCoach({ baseUrl, key, model }, { ...run, system: coachSystemPrompt(tone, day, signs), tools });
 
   const newest = () => db.from("chat_message").select("id").order("created_at", { ascending: false }).limit(1).maybeSingle();
 

@@ -73,7 +73,7 @@ async function all(events: AsyncGenerator<ClaudeEvent>) {
   return out;
 }
 const shown = (events: ClaudeEvent[]) => events.map((e) => (e.type === "text" ? e.delta : "")).join("");
-const plan = (id: string) => ({ tool: "plan_work", id, json: '{"task":"3 days, strength","lifter_wants":"make me a plan"}' });
+const plan = (id: string) => ({ tool: "plan_work", id, json: '{"task":"3 days, strength","lifter_wants":"make me a plan","health":"sore knee last year"}' });
 
 // Bugs: a thinking block or its signature changed on the way back (the API refuses the turn), or parallel
 // results split over several messages (the model stops asking for things side by side).
@@ -175,7 +175,7 @@ test("plan work goes to the planner and only its summary comes back", async () =
   assert.equal(shown(events), `On it.${BREAK}There you go.`);
   assert.deepEqual(heard, ["propose_plan", "propose_plan"]);
   const brief = t.sent[1].body.messages[0].content as string;
-  for (const part of ["3 days, strength", "Lifter: my knee hurts", "Coach: Noted.", 'get_gym: {"from":"get_gym"}', 'get_plan: {"from":"get_plan"}']) assert.ok(brief.includes(part), part);
+  for (const part of ["3 days, strength", "sore knee last year", "Lifter: my knee hurts", "Coach: Noted.", 'get_gym: {"from":"get_gym"}', 'get_plan: {"from":"get_plan"}']) assert.ok(brief.includes(part), part);
   assert.equal(t.ran.filter(([name]) => name === "propose_plan").length, 1);
   assert.equal(t.sent[2].body.messages.at(-1).content[1].is_error, true);
   assert.deepEqual(JSON.parse(t.sent[3].body.messages.at(-1).content[0].content), { card_saved: true, summary: "secret working\n\nCard saved. Three days." });
@@ -288,12 +288,13 @@ test("a turn that runs out of time after a card points at the card", { timeout: 
   assert.match(done.type === "done" ? done.text : "", /card is ready/);
 });
 
-// Bug: the coach asks and plans in one step, so the question waits for minutes and the plan is made without the answer.
-test("the planner does not run next to a question", async () => {
-  const t = fake([answer("tool_use", { tool: "ask_user", id: "a", json: "{}" }, plan("p"))], { runTool: async (name) => (name === "ask_user" ? { ask: { question: "How many days?", options: ["3", "4"] } } : {}) });
+// Bugs: the coach asks and plans in one step, so the question waits for minutes and the plan is made without the answer;
+// or it asks in text and again as tiles, and the lifter reads the question twice.
+test("the planner does not run next to a question, and the question is there once", async () => {
+  const t = fake([answer("tool_use", { text: "Happy to. How many days a week can you train?" }, { tool: "ask_user", id: "a", json: "{}" }, plan("p"))], { runTool: async (name) => (name === "ask_user" ? { ask: { question: "How many days?", options: ["3", "4"] } } : {}) });
   const events = await all(t.events);
   assert.equal(t.sent.length, 1);
-  assert.deepEqual(events, [{ type: "tool", name: "ask_user" }, { type: "done", text: "How many days?", ask: { question: "How many days?", options: ["3", "4"] } }]);
+  assert.deepEqual(events.filter((e) => e.type !== "text"), [{ type: "tool", name: "ask_user" }, { type: "done", text: `Happy to.${BREAK}How many days?`, ask: { question: "How many days?", options: ["3", "4"] } }]);
 });
 
 // Bug: a blank text block between thinking and a tool call goes back, and the API refuses the rest of the turn.

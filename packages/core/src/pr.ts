@@ -49,13 +49,24 @@ export function repMaxes(sets: LoggedSet[], maxReps = 12): Map<number, number> {
   return best;
 }
 
-/** e1RM only counts sets of 10 reps or fewer; higher-rep estimates are too noisy. */
-export function bestE1rm(sets: LoggedSet[]): number | null {
-  let best: number | null = null;
+/** The set behind the best e1RM, the first one on a tie. Only sets of 10 reps or fewer count; higher-rep estimates are too noisy. */
+export function bestE1rmSet(sets: readonly LoggedSet[]): { set: LoggedSet; e1rm: number } | null {
+  let best: { set: LoggedSet; e1rm: number } | null = null;
   for (const s of sets) {
     if (s.reps > 10 || !isWorkSet(s)) continue;
     const v = e1rm(s.weight, s.reps, s.rpe);
-    if (best === null || v > best) best = v;
+    if (!best || v > best.e1rm || (v === best.e1rm && s.at < best.set.at)) best = { set: s, e1rm: v };
+  }
+  return best;
+}
+
+export const bestE1rm = (sets: readonly LoggedSet[]): number | null => bestE1rmSet(sets)?.e1rm ?? null;
+
+/** The heaviest sets really done, each with more reps than the heavier ones before it; the first one on a tie. */
+export function bestSets(sets: readonly LoggedSet[], limit = 2): LoggedSet[] {
+  const best: LoggedSet[] = [];
+  for (const s of sets.filter(isWorkSet).sort((a, b) => b.weight - a.weight || b.reps - a.reps || a.at.localeCompare(b.at))) {
+    if (best.length < limit && s.reps > (best.at(-1)?.reps ?? 0)) best.push(s);
   }
   return best;
 }

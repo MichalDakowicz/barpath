@@ -99,7 +99,7 @@ test("a plan of the coach's own is checked and stored as a new-plan proposal", a
         maybeSingle: () => Object.assign(Promise.resolve({ data: { id: "old-plan", birth_year }, error: null }), { overrideTypes() { return this; } }),
         single: async () => ({ data: { id: "change" }, error: null }),
       };
-      for (const step of ["select", "eq"]) query[step] = () => query;
+      for (const step of ["select", "eq", "order", "limit"]) query[step] = () => query;
       return query;
     },
   };
@@ -139,7 +139,7 @@ test("generate_plan and its draft have no strength cycle for someone who can be 
           maybeSingle: () => ((data = data[0] as unknown[] ?? null), query),
           single: async () => ({ data: { id: "change" }, error: null }),
         };
-        for (const step of ["select", "eq", "order", "range", "overrideTypes"]) query[step] = () => query;
+        for (const step of ["select", "eq", "order", "limit", "range", "overrideTypes"]) query[step] = () => query;
         return query;
       },
     };
@@ -175,4 +175,88 @@ test("calculations of one turn share one read, and a failed read is tried again"
   await Promise.all([run("weekly_volume", {}), run("weekly_volume", { days: 14 })]);
   await run("weekly_volume", {});
   assert.deepEqual(reads.sort(), ["gym", "profile", "workout_set"]);
+});
+
+/** A lifter whose tables are kept in memory: inserts are stored and read back, notes newest first. */
+function store(tables: Record<string, Record<string, unknown>[]>) {
+  const db = {
+    from(table: string) {
+      const all = (tables[table] ??= []);
+      let data = table === "coach_note" ? [...all].reverse() : all;
+      const done = (rows: unknown) => ({ data: rows, count: data.length, error: null });
+      const query: Record<string, unknown> = {
+        in: (key: string, ids: string[]) => ((data = data.filter((r) => ids.includes(String(r[key])))), query),
+        insert: (row: Record<string, unknown>) => (all.push({ id: `${table}-${all.length}`, created_at: now().toISOString(), ...row }), query),
+        then: (resolve: (r: unknown) => void) => resolve(done(data)),
+        maybeSingle: () => Object.assign(Promise.resolve(done(data[0] ?? null)), { overrideTypes() { return this; } }),
+        single: async () => done(all.at(-1)),
+      };
+      for (const step of ["select", "eq", "order", "limit", "range", "gte", "overrideTypes"]) query[step] = () => query;
+      return query;
+    },
+  };
+  return { tables, run: (planner = false, day?: string) => coachTools(db as unknown as Parameters<typeof coachTools>[0], now, day, planner) };
+}
+const exercise = (id: string, muscle: string) => ({ id, name: id, short_name: id, accent: "red", equipment: "barbell", primary_muscles: [muscle], secondary_muscles: [], movement_pattern: null, is_compound: true });
+
+// Bug: the coach had a best e1RM without its set, so it made one up (100 x 6 on 3 Dec), and called 160 x 3 the best with 160 x 4 in the log.
+test("records name the set and the date behind them", async () => {
+  const set = (exercise_id: string, weight: number, reps: number, rpe: number | null, day: string) => ({ id: `${exercise_id}${day}${reps}`, exercise_id, weight, reps, rpe, performed_at: `${day}T10:00:00Z` });
+  const { run } = store({ workout_set: [
+    set("squat", 100, 6, 7.5, "2026-12-03"), set("squat", 120, 5, 9, "2026-11-30"), set("squat", 120, 4, 10, "2026-12-21"),
+    set("deadlift", 160, 3, 8, "2026-12-15"), set("deadlift", 155, 5, 8, "2026-12-08"), set("deadlift", 160, 4, 8.5, "2026-12-22"),
+  ] });
+  const [deadlift, squat] = (await run()("get_prs", {})) as { best_e1rm_set: string; best_sets: string[] }[];
+  assert.equal(squat!.best_e1rm_set, "120 kg x 5 at RPE 9 on 2026-11-30");
+  assert.deepEqual(deadlift!.best_sets, ["160 kg x 4 at RPE 8.5 on 2026-12-22", "155 kg x 5 at RPE 8 on 2026-12-08"]);
+});
+
+// Bugs: a plan outside the guide's ranges is saved and nobody hears about it; the lifter's own wish can never be saved; or keep_plan
+// saves an older version than the last one sent. Other providers have no keep_plan, so they must never be held up.
+test("the planner's plan is held until it passes the count or is kept with a reason", async () => {
+  const sets = (count: number) => Array.from({ length: count }, () => ({ reps: 5, rir: 2 }));
+  const plan = (count: number) => ({ name: "Base", training_days: [1], session_minutes: 30, sessions: [{ id: "a", name: "A", exercises: [{ exerciseId: "squat", sets: sets(count) }] }] });
+  const { run, tables } = store({ exercise: [exercise("squat", "quadriceps")] });
+  const planner = run(true);
+
+  await assert.rejects(planner("keep_plan", { reason: "they asked" }), /refused nothing/);
+  await assert.rejects(planner("propose_plan", plan(3)), /Not saved.*quads: 3 sets a week.*Minutes: A 20/);
+  await assert.rejects(planner("propose_plan", plan(6)), /A: 31 minutes, the lifter wants at most 30/);
+  assert.equal(tables.change_log, undefined);
+  const kept = (await planner("keep_plan", { reason: "one lift is all they want" })) as { status: string; stays_off: string[] };
+  assert.equal(kept.status, "proposed");
+  assert.ok(kept.stays_off.includes("chest: 0 sets a week, the guide wants 10 to 16"));
+  const [saved] = tables.change_log as { after: { sessions: { exercises: { sets: unknown[] }[] }[] } }[];
+  assert.equal(saved!.after.sessions[0]!.exercises[0]!.sets.length, 6);
+
+  // A change is only held for what it makes worse.
+  tables.plan = [{ id: "p", training_days: [1], sessions: plan(3).sessions }];
+  const change = (count: number) => ({ summary: "Squat sets.", sessions: plan(count).sessions });
+  await planner("propose_plan_change", change(4));
+  await assert.rejects(planner("propose_plan_change", change(2)), /^Error: Not saved, off by the guide's count: quads: 2 sets a week, [^;]*; glutes: 1 sets a week, [^;]*; Back squat as a main lift: 2 sets a week[^;]*4 to 8\. Sets a week/);
+  await run()("propose_plan_change", change(2));
+  assert.equal(tables.change_log!.length, 3);
+});
+
+// Bugs: a new plan is proposed after Clear chat although chest tightness was reported; a full note list swallows the stop sign;
+// or the lifter is never let go after a doctor cleared them.
+test("a stop sign is kept with its date and blocks every proposal until it is cleared", async () => {
+  const { run, tables } = store({
+    exercise: [exercise("squat", "quadriceps")],
+    coach_note: Array.from({ length: 50 }, (_, i) => ({ note: `fact ${i}`, created_at: "2026-11-01T10:00:00Z" })),
+    plan: [{ id: "p", training_days: [1], sessions: [] }],
+  });
+  const change = { summary: "Squats.", sessions: [{ id: "a", name: "A", exercises: [{ exerciseId: "squat", sets: [{ reps: 5 }] }] }] };
+  const coach = run(false, "2026-11-26");
+  await assert.rejects(coach("save_note", { note: "likes dips" }), /too many notes/);
+  await assert.rejects(coach("save_note", { note: "tight chest", health: "bad" }), /health must be/);
+  await coach("save_note", { note: "tight chest on the stairs", health: "stop_sign" });
+  assert.equal(tables.coach_note!.at(-1)!.note, "Stop sign (2026-11-26): tight chest on the stairs");
+
+  const calls: [string, object][] = [["propose_plan_change", change], ["propose_plan", { name: "Base", training_days: [1], sessions: change.sessions }], ["keep_plan", { reason: "x" }], ["generate_plan", { days_per_week: 3 }]];
+  for (const planner of [false, true]) for (const [name, args] of calls) await assert.rejects(run(planner)(name, { ...args }), /stop sign is not cleared: Stop sign \(2026-11-26\): tight chest/);
+  assert.equal(tables.change_log, undefined);
+  await coach("save_note", { note: "doctor said yes", health: "cleared" });
+  await run()("propose_plan_change", change);
+  assert.equal(tables.change_log!.length, 1);
 });

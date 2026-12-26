@@ -7,6 +7,7 @@ export * from "./diff";
 export * from "./client";
 export * from "./planChange";
 export * from "./planCheck";
+export * from "./healthNote";
 export * from "./generate";
 export * from "./bubbles";
 export * from "./history";
