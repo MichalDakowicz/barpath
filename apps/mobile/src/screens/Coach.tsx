@@ -1,4 +1,4 @@
-import { brights, ink, radius, snippet, type ChatItem } from "@barpath/core";
+import { brights, coachToolLabel, ink, radius, snippet, type ChatItem } from "@barpath/core";
 import { useRef } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance, type TextInputInstance } from "react-native";
 import { useAnnounce } from "../lib/useAnnounce";
@@ -8,28 +8,17 @@ import { fonts } from "../theme/fonts";
 import { useTheme } from "../theme/useTheme";
 import { Eyebrow } from "../ui/Bits";
 import { ChangeCard } from "../ui/ChangeCard";
-import { BubbleBox, ChatBubble } from "../ui/ChatBubble";
+import { ChatBubble } from "../ui/ChatBubble";
 import { CoachQuestion } from "../ui/CoachQuestion";
+import { Pills } from "../ui/Pills";
 import { ReplyChip } from "../ui/ReplyChip";
 import { TypingDots } from "../ui/TypingDots";
 import { Body, Label, Title } from "../ui/Type";
 
-const TOOL_LABEL: Record<string, string> = {
-  get_history: "Reading your history",
-  get_prs: "Checking your records",
-  get_plan: "Reading your plan",
-  get_gym: "Checking your gym",
-  get_profile: "Reading your profile",
-  search_exercises: "Searching exercises",
-  propose_plan_change: "Drafting a plan change",
-  save_note: "Saving a note",
-  update_profile: "Updating your profile",
-};
-
 /** Chat with the coach. Replies stream in as separate bubbles; plan changes arrive as cards you accept or reject. */
-export function Coach() {
+export function Coach({ userId }: { userId: string }) {
   const { colors } = useTheme();
-  const chat = useCoachChat();
+  const chat = useCoachChat(userId);
   const { items: messages, bubbles, pending: queued, replying } = chat;
   const list = useRef<ScrollViewInstance>(null);
   const input = useRef<TextInputInstance>(null);
@@ -80,13 +69,7 @@ export function Coach() {
           <ChatBubble key={`live-${i}`} message={{ role: "assistant", content: b }} />
         ))}
         {chat.typing &&
-          (chat.tool ? (
-            <BubbleBox role="assistant">
-              <Label>{TOOL_LABEL[chat.tool] ?? "Working it out"}…</Label>
-            </BubbleBox>
-          ) : (
-            <TypingDots />
-          ))}
+          <TypingDots label={chat.tool ? coachToolLabel(chat.tool) : undefined} />}
         {queued && <ChatBubble message={{ role: "user", content: queued.text }} quote={quoteOf(queued.replyTo)} />}
         {chat.changes.map((c) => (
           <ChangeCard key={c.id} change={c} onDone={() => void chat.chat.load()} />
@@ -105,6 +88,7 @@ export function Coach() {
 
       <View style={[s.bar, { borderColor: colors.edge, backgroundColor: colors.bg }]}>
         {replying && <ReplyChip text={replying.content} onClose={chat.chat.cancelReply} />}
+        {chat.who.options.length > 1 && <Pills label="Who answers" options={chat.who.options} value={chat.who.active ?? ""} onChange={chat.choose} tall />}
         <View style={s.row}>
           <TextInput
             ref={input}

@@ -1,36 +1,25 @@
 import { useEffect, useRef } from "react";
-import { snippet, type ChatItem } from "@barpath/core";
+import { coachToolLabel, snippet, type ChatItem } from "@barpath/core";
 import { useCoachChat } from "../lib/useCoachChat";
 import { ChangeCard } from "../ui/ChangeCard";
 import { ChatBubble, TypingBubble, WorkingBubble } from "../ui/ChatBubble";
+import { Pills } from "../ui/Pills";
 import "./coach.css";
 
-const TOOL_LABEL: Record<string, string> = {
-  get_history: "Reading your history",
-  get_prs: "Checking your records",
-  get_plan: "Reading your plan",
-  get_gym: "Checking your gym",
-  get_profile: "Reading your profile",
-  search_exercises: "Searching exercises",
-  propose_plan_change: "Drafting a plan change",
-  save_note: "Saving a note",
-  update_profile: "Updating your profile",
-};
-
 /** Chat with the coach. Replies stream in as separate bubbles; plan changes arrive as cards you accept or reject. */
-export function Coach({ signedIn }: { signedIn: boolean }) {
-  if (!signedIn) {
+export function Coach({ userId }: { userId: string | undefined }) {
+  if (!userId) {
     return (
       <div className="empty">
         <p>Sign in with Google to talk to the coach.</p>
       </div>
     );
   }
-  return <CoachChat />;
+  return <CoachChat userId={userId} />;
 }
 
-function CoachChat() {
-  const chat = useCoachChat();
+function CoachChat({ userId }: { userId: string }) {
+  const chat = useCoachChat(userId);
   const { items: messages, bubbles, pending: queued, replying } = chat;
   const end = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -90,7 +79,7 @@ function CoachChat() {
         {bubbles.map((b, i) => (
           <ChatBubble key={`live-${i}`} message={{ role: "assistant", content: b }} />
         ))}
-        {chat.typing && (chat.tool ? <WorkingBubble label={TOOL_LABEL[chat.tool] ?? "Working it out"} /> : <TypingBubble />)}
+        {chat.typing && (chat.tool ? <WorkingBubble label={coachToolLabel(chat.tool)} /> : <TypingBubble />)}
         {queued && <ChatBubble message={{ role: "user", content: queued.text }} quote={quotedByQueue} />}
         {chat.changes.map((c) => (
           <ChangeCard key={c.id} change={c} onDone={() => void chat.chat.load()} />
@@ -112,6 +101,11 @@ function CoachChat() {
               ×
             </button>
           </p>
+        )}
+        {chat.who.options.length > 1 && (
+          <div className="chat-who">
+            <Pills label="Who answers" options={chat.who.options} value={chat.who.active ?? ""} onChange={chat.choose} />
+          </div>
         )}
         <form
           className="chat-form"

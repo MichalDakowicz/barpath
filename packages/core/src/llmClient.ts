@@ -1,4 +1,6 @@
+import { parseClaudeUsage, type ClaudeUsage } from "./claudeUsage";
 import type { LlmKeyInfo, LlmTestResult } from "./llm";
+import type { LlmModelsResult } from "./llmModels";
 
 /** The slice of a Supabase client these calls use, so core does not depend on the library. */
 export interface LlmBackend {
@@ -50,7 +52,31 @@ export function createLlmClient(backend: LlmBackend | null) {
       await invoke({ action: "save", provider: f.provider, base_url: f.baseUrl, model: f.model.trim(), key: f.key.trim() });
     },
 
+    /** This month's Claude cost and limit. Null when there is nothing to show: the server has no usage function yet. */
+    async usage(): Promise<ClaudeUsage | null> {
+      if (!backend) return null;
+      const { data, error } = await backend.rpc("my_llm_usage");
+      // PostgREST's code for a function it does not know.
+      if ((error as { code?: unknown } | null)?.code === "PGRST202") return null;
+      if (error) throw new LlmCallError();
+      return parseClaudeUsage(data);
+    },
+
+    async setLimit(usd: number): Promise<void> {
+      if (!backend) throw new LlmCallError("not_signed_in");
+      const { error } = await backend.rpc("set_llm_limit", { p_monthly_usd: usd });
+      if (error) throw new LlmCallError();
+    },
+
     test: (provider: string) => invoke<LlmTestResult>({ action: "test", provider }),
+
+    /** The provider's current models, asked with the saved key. */
+    models: (provider: string) => invoke<LlmModelsResult>({ action: "models", provider }),
+
+    /** Changes the model of a saved key; the key stays. */
+    async setModel(provider: string, model: string): Promise<void> {
+      await invoke({ action: "set_model", provider, model: model.trim() });
+    },
 
     async remove(provider: string): Promise<void> {
       if (!backend) return;

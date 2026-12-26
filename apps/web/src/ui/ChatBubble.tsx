@@ -57,7 +57,14 @@ export function TypingBubble() {
 export function WorkingBubble({ label }: { label: string }) {
   return (
     <div className="msg assistant">
-      <p className="bubble assistant working">{label}…</p>
+      <p className="bubble assistant working" role="status">
+        {label}…
+        <span className="typing" aria-hidden="true">
+          <span />
+          <span />
+          <span />
+        </span>
+      </p>
     </div>
   );
 }

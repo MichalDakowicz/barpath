@@ -1739,6 +1739,20 @@ td.hot {
   color: var(--muted);
 }
 
+@media (max-width: 640px) {
+  .llm-key-head .row {
+    width: 100%;
+    gap: 12px;
+  }
+  .llm-key-head .btn {
+    flex: 1 1 0;
+  }
+  /* Change model gets its own line; three do not fit next to each other. */
+  .llm-key-head .btn:nth-last-child(3) {
+    flex-basis: 100%;
+  }
+}
+
 .llm-ok {
   margin: 0;
   padding-left: 10px;
@@ -1748,6 +1762,114 @@ td.hot {
 
 .llm-note {
   color: var(--muted);
+}
+
+.llm-models {
+  margin: 0;
+}
+
+.llm-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.llm-picker .text-input {
+  max-width: none;
+}
+
+.llm-picker .log-pr-error {
+  flex: 1 1 220px;
+  overflow-wrap: anywhere;
+}
+
+.llm-picker [role="option"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
+  gap: 0 10px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.llm-picker [role="option"]:hover,
+.llm-picker [role="option"].on {
+  background: var(--line);
+}
+
+.llm-picker [role="option"].on {
+  outline: 2px solid var(--fg);
+  outline-offset: -2px;
+}
+
+.llm-picker strong {
+  min-width: 0;
+}
+
+.llm-picker [role="option"] small {
+  flex-basis: 100%;
+  color: var(--muted);
+}
+
+.llm-current {
+  padding: 0 8px;
+  border: 1.5px solid #111;
+  border-radius: 6px;
+  background: var(--yellow);
+  color: var(--on-bright);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.llm-cost {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1.5px solid var(--line);
+}
+
+.llm-cost.row {
+  flex-direction: row;
+}
+
+.llm-cost .alert,
+.llm-cost .log-pr-error {
+  margin: 0;
+}
+
+.llm-bar {
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--line);
+}
+
+.llm-bar span {
+  display: block;
+  height: 100%;
+  background: var(--orange);
+}
+
+.llm-bar.full span {
+  background: var(--red);
+}
+
+.llm-limit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.llm-limit .text-input {
+  width: 110px;
 }
 
 /* One-time reveal sits straight on the panel between two rules, not in a card. */

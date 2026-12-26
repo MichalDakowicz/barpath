@@ -1,5 +1,7 @@
 import { interruptedReply, splitBubbles } from "./bubbles";
-import { coachEventMessage, type ChatMessage, type CoachChange, type CoachEvent } from "./client";
+import { anotherMayAnswer, coachEventMessage, type ChatMessage, type CoachChange, type CoachEvent } from "./client";
+import { llmProviderLabel } from "../llm";
+import type { ProviderChoice } from "./providers";
 import { SAVING_TOOLS } from "./tools";
 import { bubbleCount, lastReply, local, readOfOpen, visibleBubbles, type ChatItem, type Live, type Pending } from "./turn";
 
@@ -8,7 +10,7 @@ export interface ChatClient {
   history(): Promise<ChatMessage[]>;
   changes(): Promise<CoachChange[]>;
   clear(): Promise<void>;
-  send(message: string, onEvent: (e: CoachEvent) => void, opts?: { signal?: AbortSignal; replyTo?: string; partial?: string; onAccepted?: () => void }): Promise<void>;
+  send(message: string, onEvent: (e: CoachEvent) => void, opts?: { provider?: string; signal?: AbortSignal; replyTo?: string; partial?: string; onAccepted?: () => void }): Promise<void>;
 }
 
 /** Everything a screen shows. Each change makes a new object. */
@@ -39,15 +41,24 @@ export interface CoachChatOptions {
   revealMs?: number;
   /** How long after opening the chat to look again when the last saved message is the lifter's. */
   lateReloadMs?: number;
+  /** Who answers. Without it the server picks. */
+  providers?: Pick<ProviderChoice, "current" | "keep" | "others" | "refresh">;
 }
 
-type Reply = { replyTo?: string; partial?: string };
+type Reply = { replyTo?: string; partial?: string; provider?: string };
+
+/** An error's words, naming who else could answer when the fault is the provider's. */
+function errorText(e: Extract<CoachEvent, { type: "error" }>, others: string[], retry: boolean, provider?: string): string {
+  const message = coachEventMessage(e, provider);
+  if (!others.length || !anotherMayAnswer(e)) return message;
+  return `${message} ${others.join(" or ")} can answer too: switch below and ${retry ? "press Retry" : "send again"}.`;
+}
 
 /**
  * The coach chat without a screen: saved messages, the reply as it streams in bubbles, interrupting it
  * and replying to a message. It lives for the whole session, so leaving the screen loses nothing.
  */
-export function createCoachChat({ client, loadErrorText, revealMs = 700, lateReloadMs = 3000 }: CoachChatOptions) {
+export function createCoachChat({ client, loadErrorText, revealMs = 700, lateReloadMs = 3000, providers }: CoachChatOptions) {
   let state: ChatState = { items: [], changes: [], live: null, pending: null, replying: null, tool: null, error: null, said: "" };
   const subs = new Set<() => void>();
   let turn = 0;
@@ -93,10 +104,20 @@ export function createCoachChat({ client, loadErrorText, revealMs = 700, lateRel
     return true;
   }
 
+  /** The provider that was asked has no key any more (removed on another device): says so, and who answers instead. */
+  async function keyGone(id: number, asked: string) {
+    const gone = `Your ${llmProviderLabel(asked)} key is no longer saved.`;
+    set({ error: `${gone} Connect it again on Profile → Coach.` });
+    await providers?.refresh();
+    const next = providers?.current();
+    if (id === turn && next && next !== asked) set({ error: `${gone} ${llmProviderLabel(next)} answers now: press Retry, or connect it again on Profile → Coach.` });
+  }
+
   async function start(text: string, opts: Reply = {}) {
     const id = ++turn;
     const ac = new AbortController();
     abort = ac;
+    const provider = providers?.keep(opts.provider);
     const mine = local("user", text, opts.replyTo);
     let failed = false;
     let accepted = false;
@@ -111,10 +132,12 @@ export function createCoachChat({ client, loadErrorText, revealMs = 700, lateRel
         } else if (e.type === "tool") set({ tool: e.name });
         else if (e.type === "error") {
           failed = true;
-          set({ error: coachEventMessage(e) });
+          if (e.detail === "no_key" && provider) return void keyGone(id, provider);
+          set({ error: errorText(e, providers?.others(provider) ?? [], !accepted, provider) });
         }
       },
       {
+        provider,
         signal: ac.signal,
         replyTo: opts.replyTo,
         partial: opts.partial,
@@ -172,7 +195,7 @@ export function createCoachChat({ client, loadErrorText, revealMs = 700, lateRel
       set({ pending: null });
       settling = id;
       void (live ? settle(id) : Promise.resolve(true)).then((ok) => {
-        if (ok) void start(pending.text, { replyTo: pending.replyTo });
+        if (ok) void start(pending.text, { replyTo: pending.replyTo, provider: pending.provider });
       });
       return;
     }
@@ -181,7 +204,7 @@ export function createCoachChat({ client, loadErrorText, revealMs = 700, lateRel
     if (kept === null) return;
     abort?.abort();
     set((s) => ({ pending: null, items: [...s.items, ...splitBubbles(kept).map((b) => local("assistant", b))] }));
-    void start(pending.text, { replyTo: pending.replyTo, partial: kept });
+    void start(pending.text, { replyTo: pending.replyTo, provider: pending.provider, partial: kept });
   }
 
   function step() {
@@ -227,10 +250,12 @@ export function createCoachChat({ client, loadErrorText, revealMs = 700, lateRel
       const text = raw.trim();
       if (!text || state.pending) return false;
       const replyTo = withReply ? state.replying?.id : undefined;
-      if (state.live) set({ pending: { text, replyTo, from: readOfOpen(state.live) }, replying: null });
+      // Who answers is decided now, at the press, even when the message has to wait.
+      const provider = providers?.current();
+      if (state.live) set({ pending: { text, replyTo, provider, from: readOfOpen(state.live) }, replying: null });
       else {
         set({ replying: null });
-        void start(text, { replyTo });
+        void start(text, { replyTo, provider });
       }
       return true;
     },
@@ -239,7 +264,8 @@ export function createCoachChat({ client, loadErrorText, revealMs = 700, lateRel
       const m = state.items.find((x) => x.id === id);
       if (!m?.unsent || state.live) return;
       set((s) => ({ items: s.items.filter((x) => x.id !== id) }));
-      void start(m.content, m.unsent);
+      // A retry is a new press: it goes to whoever is on now.
+      void start(m.content, { ...m.unsent, provider: providers?.current() });
     },
 
     startReply: (m: ChatItem) => set({ replying: m }),

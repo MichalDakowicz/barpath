@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createCoachClient, coachErrorMessage, sseEvents, type CoachBackend, type CoachEvent } from "./client";
+import { anotherMayAnswer, createCoachClient, coachErrorMessage, sseEvents, type CoachBackend, type CoachEvent } from "./client";
 import { diffSessions, setsText } from "./diff";
 import type { PlanSession } from "../plan";
 
@@ -48,7 +48,17 @@ describe("send", () => {
   it("turns failures into error events with the server's code", async () => {
     expect(await run(backend(Response.json({ error: "no_key" }, { status: 409 })))).toEqual([{ type: "error", status: 409, detail: "no_key" }]);
     expect(await run(backend(new Error("offline")))).toEqual([{ type: "error", status: 0 }]);
-    expect(await run(null)).toEqual([{ type: "error", status: 401 }]);
+    expect(await run(null)).toEqual([{ type: "error", status: 401, detail: "not_signed_in" }]);
+  });
+  // Bug: a session that ran out reads as "the provider rejected your key" and "another one can answer".
+  it("says sign in when there is no session, whoever notices", async () => {
+    const noToken = { ...backend(new Response("")), accessToken: async () => null };
+    const gateway = backend(Response.json({ message: "Unauthorized" }, { status: 401 }));
+    for (const b of [noToken, gateway]) {
+      const [e] = (await run(b)) as Extract<CoachEvent, { type: "error" }>[];
+      expect(coachEventMessage(e!, "gemini")).toMatch(/Sign in/);
+      expect(anotherMayAnswer(e!)).toBe(false);
+    }
   });
   it("sends the quoted message and the partial reply, and stays quiet when aborted", async () => {
     const b = backend(new Response('data: {"type":"done"}\n\n'));
@@ -105,6 +115,54 @@ describe("coachEventMessage", () => {
     expect(coachEventMessage(err(500, "cannot_use_key"))).toMatch(/saved key/);
     expect(coachEventMessage(err(402, "monthly_limit"))).toMatch(/limit/);
     expect(coachEventMessage(err(400, "Request contains an invalid argument"))).toMatch(/couldn't answer/);
+  });
+});
+
+describe("coachEventMessage about the model", () => {
+  const say = (status: number, detail: string, provider?: string) => coachEventMessage({ type: "error", status, detail }, provider);
+
+  // Bug: a retired model reads as "check your key", so the lifter replaces a good key and nothing changes.
+  it("points to Change model when the provider no longer serves it, in each provider's words", () => {
+    for (const [status, detail] of [
+      [404, "models/gemini-1.5-pro is not found for API version v1main, or is not supported for generateContent."],
+      [404, "This model models/gemini-2.0-flash is no longer available to new users."],
+      [404, "No endpoints found for google/gemini-2.5-flash."],
+      [400, "foo/bar is not a valid model ID"],
+      [400, "The model `llama-3.3-70b-versatile` has been decommissioned and is no longer supported."],
+      [404, "The model `x` does not exist or you do not have access to it."],
+      [404, 'model "qwen3" not found, try pulling it first'],
+    ] as const)
+      expect(say(status, detail), detail).toMatch(/Change model on Profile/);
+    for (const [status, detail] of [[400, "Please pass a valid API key"], [404, "Not Found"], [400, "Function call `FC1` is missing a `thought_signature`."], [500, "model not found"]] as const)
+      expect(say(status, detail), detail).not.toMatch(/Change model/);
+  });
+
+  // Bug: no credit left reads as a bad key or as "busy", so the lifter replaces a good key or waits for nothing.
+  it("points to the provider's billing page when the money there is used up", () => {
+    for (const [status, detail] of [
+      [400, "You have reached your specified API usage limits. You will regain access on 2027-01-01 at 00:00 UTC."],
+      [400, "You have reached your specified workspace API usage limits. You will regain access on 2027-01-01 at 00:00 UTC."],
+      [429, "You have reached your API usage limits: your organization has crossed its monthly API usage threshold"],
+      [400, "Your credit balance is too low to access the Anthropic API."],
+      [402, "There is an issue with your billing"],
+    ] as const)
+      expect(say(status, detail, "anthropic"), detail).toMatch(/run out.*platform\.claude\.com\/spending\/billing/);
+    expect(say(402, "This request requires more credits", "openrouter")).toMatch(/openrouter\.ai\/settings\/credits/);
+    expect(say(403, "Key limit exceeded (monthly limit)", "openrouter")).toMatch(/run out/);
+    // Barpath's own limit, a quota, a busy provider and a bad key stay what they are.
+    expect(say(402, "monthly_limit", "anthropic")).toMatch(/this month's AI limit/);
+    expect(say(429, "You exceeded your current quota, please check your plan and billing details.", "gemini")).toMatch(/quota is used up/);
+    expect(say(429, "Number of requests has exceeded your rate limit", "anthropic")).toMatch(/busy/);
+    expect(say(403, "Permission denied", "gemini")).toMatch(/rejected your key/);
+  });
+
+  // Bug: "try again in a moment" on a daily limit, so the lifter retries all evening instead of switching.
+  it("says a quota is used up, apart from a provider that is only busy, and never offers Claude another model", () => {
+    const groq = "Request too large for model `openai/gpt-oss-120b` on tokens per minute (TPM): Limit 8000, Requested 12000";
+    for (const [status, detail] of [[429, "You exceeded your current quota, please check your plan"], [429, "Rate limit exceeded: free-models-per-day"], [429, "Rate limit reached for model `x` on tokens per day (TPD)"], [413, groq]] as const)
+      expect(say(status, detail, "groq"), detail).toMatch(/quota is used up.*Change model/);
+    expect(say(429, "Provider returned error", "openrouter")).toMatch(/busy/);
+    expect(say(429, "This request would exceed your organization's rate limit of 50,000 input tokens per minute", "anthropic")).toMatch(/busy/);
   });
 });
 

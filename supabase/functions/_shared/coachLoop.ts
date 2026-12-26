@@ -71,6 +71,7 @@ export async function* runCoach(p: Provider, run: CoachRun, fetchImpl: typeof fe
       role: "assistant",
       content: result.text || null,
       tool_calls: result.toolCalls.map((c) => ({ id: c.id, type: "function", function: { name: c.name, arguments: c.rawArguments || "{}" }, ...(c.extra !== undefined && { extra_content: c.extra }) })),
+      ...(result.reasoningDetails && { reasoning_details: result.reasoningDetails }),
     });
     let asked: Ask | undefined;
     for (const call of result.toolCalls) {

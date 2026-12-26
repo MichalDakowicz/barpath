@@ -1,3 +1,5 @@
+import { CLAUDE_PROVIDER } from "../claude";
+import { modelNotServed, outOfMoney, outOfMoneyMessage } from "../llm";
 import { localDay } from "../prEntry";
 import { alreadyWritten, writePlanChange } from "./planChange";
 
@@ -73,10 +75,27 @@ export function coachErrorMessage(code: string | number | undefined): string {
   }
 }
 
-/** The message for an error event: the function's own code when it sent one, else what the provider's status says. */
-export function coachEventMessage(e: Extract<CoachEvent, { type: "error" }>): string {
-  const codes = ["no_key", "rate_limited", "not_signed_in", "not_configured", "bad_message", "server_error", "cannot_use_key", "monthly_limit"];
-  if (e.detail && codes.includes(e.detail)) return coachErrorMessage(e.detail);
+const FUNCTION_CODES = ["no_key", "rate_limited", "not_signed_in", "not_configured", "bad_message", "server_error", "cannot_use_key", "monthly_limit"];
+
+/** True when the failure is this provider's (its limit, key or service), so another connected one may answer. */
+export function anotherMayAnswer(e: Extract<CoachEvent, { type: "error" }>): boolean {
+  if (e.detail === "monthly_limit" || e.detail === "cannot_use_key") return true;
+  return e.status !== 0 && !(e.detail && (FUNCTION_CODES.includes(e.detail) || e.detail === "too_large"));
+}
+
+// A used-up allowance, unlike a provider that is only busy. Groq answers 413 when one message is over the minute's tokens.
+const quotaUsedUp = (e: { status: number; detail?: string }) =>
+  (e.status === 429 || e.status === 413) && /quota|per[ -](day|minute)|rate limit (reached|exceeded)|resource .*exhausted/i.test(e.detail ?? "");
+
+/** The message for an error event: the function's own code when it sent one, else what the provider's status says. `provider` is who was asked. */
+export function coachEventMessage(e: Extract<CoachEvent, { type: "error" }>, provider?: string): string {
+  if (e.detail && FUNCTION_CODES.includes(e.detail)) return coachErrorMessage(e.detail);
+  if (outOfMoney(e.status, e.detail)) return outOfMoneyMessage(provider);
+  // Claude's models are fixed, so there is no other to choose.
+  if (provider !== CLAUDE_PROVIDER) {
+    if (modelNotServed(e.status, e.detail)) return "The AI provider doesn't offer the model you saved. Choose another with Change model on Profile → Coach.";
+    if (quotaUsedUp(e)) return "This model's daily or per-minute quota is used up. Another model may still answer: choose one with Change model on Profile → Coach.";
+  }
   if (e.status === 0) return "Couldn't reach the coach. Check your connection and try again.";
   if (e.status === 503 || e.status === 429 || e.status === 529) return "The AI provider is busy right now. Try again in a moment.";
   if (e.status === 401 || e.status === 403) return "The AI provider rejected your key. Check it on Profile → Coach.";
@@ -142,9 +161,11 @@ export function createCoachClient(backend: CoachBackend | null) {
       onEvent: (e: CoachEvent) => void,
       opts: { provider?: string; signal?: AbortSignal; replyTo?: string; partial?: string; onAccepted?: () => void } = {},
     ): Promise<void> {
-      if (!db) return onEvent({ type: "error", status: 401 });
+      // The code tells it apart from a provider that refuses the key.
+      const signedOut = { type: "error", status: 401, detail: "not_signed_in" } as const;
+      if (!db) return onEvent(signedOut);
       const token = await db.accessToken();
-      if (!token) return onEvent({ type: "error", status: 401 });
+      if (!token) return onEvent(signedOut);
       let res: Response;
       try {
         res = await db.fetch(`${db.url}/functions/v1/coach`, {
@@ -163,6 +184,8 @@ export function createCoachClient(backend: CoachBackend | null) {
         } catch {
           // keep the status
         }
+        // Before the reply starts, a 401 is about the session, also from the gateway, which sends no code.
+        if (res.status === 401) return onEvent(signedOut);
         return onEvent({ type: "error", status: res.status, detail: code });
       }
       opts.onAccepted?.();

@@ -1,4 +1,4 @@
-import { checkLlmForm, DEFAULT_LLM_PROVIDER, llmErrorMessage, llmProvider, LLM_PROVIDERS, type LlmKeyInfo } from "@barpath/core";
+import { checkLlmForm, CLAUDE_MODELS_LINE, CLAUDE_PROVIDER, DEFAULT_LLM_PROVIDER, llmErrorMessage, llmProvider, LLM_PROVIDERS, type LlmKeyInfo } from "@barpath/core";
 import { useState } from "react";
 import { LlmCallError, saveLlmKey } from "../lib/llm";
 import { Pills } from "./Pills";
@@ -8,19 +8,21 @@ const PROVIDER_OPTIONS = LLM_PROVIDERS.map((p) => ({ id: p.id, label: p.label })
 /** Pick a provider, follow its steps, paste the key. The key lives in this form only until it is saved. */
 export function LlmKeyForm({ saved, onSaved }: { saved: LlmKeyInfo[]; onSaved: (provider: string) => void }) {
   const [provider, setProvider] = useState(DEFAULT_LLM_PROVIDER);
-  const [model, setModel] = useState(llmProvider(DEFAULT_LLM_PROVIDER)!.model);
+  // Null until typed in: then the field follows the saved key's model, which can change above.
+  const [typed, setTyped] = useState<string | null>(null);
   const [baseUrl, setBaseUrl] = useState("");
   const [key, setKey] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const preset = llmProvider(provider)!;
+  const claude = provider === CLAUDE_PROVIDER;
   const existing = saved.find((k) => k.provider === provider);
+  const model = typed ?? (claude ? preset.model : (existing?.model ?? preset.model));
 
   function pick(id: string) {
-    const next = llmProvider(id)!;
     const had = saved.find((k) => k.provider === id);
     setProvider(id);
-    setModel(had?.model ?? next.model);
+    setTyped(null);
     setBaseUrl(had?.base_url ?? "");
     setKey("");
     setError(null);
@@ -34,6 +36,7 @@ export function LlmKeyForm({ saved, onSaved }: { saved: LlmKeyInfo[]; onSaved: (
     try {
       await saveLlmKey({ provider, baseUrl: preset.baseUrl ?? baseUrl.trim(), model, key });
       setKey("");
+      setTyped(null);
       onSaved(provider);
     } catch (e) {
       setError(llmErrorMessage(e instanceof LlmCallError ? e.code : undefined));
@@ -80,10 +83,14 @@ export function LlmKeyForm({ saved, onSaved }: { saved: LlmKeyInfo[]; onSaved: (
           <input className="text-input" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder="https://api.example.com/v1" autoComplete="off" spellCheck={false} />
         </label>
       )}
-      <label className="setting">
-        <span className="setting-label">Model</span>
-        <input className="text-input" value={model} onChange={(e) => setModel(e.target.value)} autoComplete="off" spellCheck={false} />
-      </label>
+      {claude ? (
+        <p className="llm-note llm-models">{CLAUDE_MODELS_LINE}</p>
+      ) : (
+        <label className="setting">
+          <span className="setting-label">Model</span>
+          <input className="text-input" value={model} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} />
+        </label>
+      )}
       <label className="setting">
         <span className="setting-label">{existing ? "New key" : "API key"}</span>
         <input

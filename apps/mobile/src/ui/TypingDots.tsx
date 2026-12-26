@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, Animated, StyleSheet, View } from "react-native";
 import { useTheme } from "../theme/useTheme";
 import { BubbleBox } from "./ChatBubble";
+import { Label } from "./Type";
 
 const DOTS = [0, 1, 2];
 const STEP_MS = 160;
@@ -32,8 +33,8 @@ function useReduceMotion(): boolean | null {
   return value;
 }
 
-/** The coach is typing: three dots that rise in turn, or sit still when the phone asks for less motion. */
-export function TypingDots() {
+/** The coach is typing or working on `label`: three dots that rise in turn, or sit still when the phone asks for less motion. */
+export function TypingDots({ label }: { label?: string }) {
   const { colors } = useTheme();
   const reduce = useReduceMotion();
   const phase = useRef(new Animated.Value(0)).current;
@@ -50,7 +51,8 @@ export function TypingDots() {
 
   return (
     <BubbleBox role="assistant">
-      <View accessible accessibilityLabel="Coach is typing" accessibilityLiveRegion="polite" style={s.row}>
+      {label && <Label>{label}…</Label>}
+      <View accessible accessibilityLabel={label ?? "Coach is typing"} accessibilityLiveRegion="polite" style={s.row}>
         {DOTS.map((i) => {
           const at = i / 6;
           const dot = reduce !== false

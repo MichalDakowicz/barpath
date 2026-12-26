@@ -11,5 +11,7 @@ export * from "./bubbles";
 export * from "./history";
 export * from "./turn";
 export * from "./chat";
+export * from "./providers";
 export * from "./feedbackReport";
 export * from "./claude";
+export * from "./toolLabels";

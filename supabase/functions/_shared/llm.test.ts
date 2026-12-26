@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { assertPublicUrl, UnsafeUrl } from "./hosts.ts";
-import { chat, chatStream, LlmError, type Provider, type StreamEvent } from "./llm.ts";
+import { chat, chatStream, listModels, LlmError, type Provider, type StreamEvent } from "./llm.ts";
 
 const provider: Provider = { baseUrl: "https://llm.example.com/v1", key: "sk-secret-1234", model: "m1" };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -195,4 +195,70 @@ test("provider extras on a tool call (Gemini thought signatures) are kept, strea
   let last: StreamEvent | undefined;
   for await (const e of chatStream(provider, { messages: [] }, async () => sse([{ choices: [{ delta: { tool_calls: [{ index: 0, ...call }] } }] }, "[DONE]"]))) last = e;
   assert.deepEqual((last as Extract<StreamEvent, { type: "done" }>).result.toolCalls[0]?.extra, extra);
+});
+
+// Bug: OpenRouter passes Gemini's thought signatures as reasoning_details; a piece lost or merged wrongly
+// makes the next step of a tool loop fail with a 400.
+test("streamed reasoning details are put together as the model made them", async () => {
+  const piece = (...reasoning_details: unknown[]) => ({ choices: [{ delta: { reasoning_details } }] });
+  let last: StreamEvent | undefined;
+  for await (const e of chatStream(provider, { messages: [] }, async () =>
+    sse([
+      piece({ type: "reasoning.text", text: "Look ", signature: null, index: 0 }),
+      piece({ type: "reasoning.text", text: "up.", index: 0 }),
+      piece({ type: "reasoning.text", text: "", signature: "sig-1", index: 0 }),
+      piece({ type: "reasoning.text", text: "Next", index: 0 }, { type: "reasoning.encrypted", data: "aaa", id: "c1", index: 0 }),
+      piece({ type: "reasoning.encrypted", data: "bbb", id: "c2", index: 0 }),
+      "[DONE]",
+    ]),
+  ))
+    last = e;
+  assert.deepEqual((last as Extract<StreamEvent, { type: "done" }>).result.reasoningDetails, [
+    { type: "reasoning.text", text: "Look up.", signature: "sig-1", index: 0 },
+    { type: "reasoning.text", text: "Next", index: 0 },
+    { type: "reasoning.encrypted", data: "aaa", id: "c1", index: 0 },
+    { type: "reasoning.encrypted", data: "bbb", id: "c2", index: 0 },
+  ]);
+});
+
+// Bug: Groq's spend limit is a 400 like any bad request, so it reads as a bad key.
+test("Groq's blocked access over the spend limit counts as a payment problem", async () => {
+  await assert.rejects(chat(provider, { messages: [] }, async () => json({ error: { message: "API access is blocked", code: "blocked_api_access" } }, 400)), (e: unknown) => e instanceof LlmError && e.status === 402);
+});
+
+// Bug: OpenRouter reports an error in the body of a 200: Test says "Works", and a used-up quota reads as a broken provider.
+test("an error inside a 200 answer is an error, with the provider's status", async () => {
+  const error = { code: 429, message: "Rate limit exceeded: free-models-per-day sk-secret-1234" };
+  const is429 = (e: unknown) => e instanceof LlmError && e.status === 429 && e.detail === "Rate limit exceeded: free-models-per-day [key]";
+  await assert.rejects(chat(provider, { messages: [] }, async () => json({ error })), is429);
+  await assert.rejects(async () => {
+    for await (const _ of chatStream(provider, { messages: [] }, async () => sse([{ error }]))) {
+      // drain
+    }
+  }, is429);
+});
+
+test("the model list is asked with the key, without redirects, and bounded", async () => {
+  const signal = AbortSignal.timeout(5000);
+  let seen: { url: string; init: RequestInit } | undefined;
+  const models = await listModels(provider, "custom", signal, async (url, init) => {
+    seen = { url: String(url), init: init! };
+    return json({ data: [{ id: "a" }] });
+  });
+  assert.deepEqual(models, [{ id: "a" }]);
+  assert.equal(seen!.url, "https://llm.example.com/v1/models");
+  assert.equal((seen!.init.headers as Record<string, string>).Authorization, "Bearer sk-secret-1234");
+  assert.deepEqual([seen!.init.redirect, seen!.init.signal], ["error", signal]);
+
+  // Bug: a server that never stops sending fills the worker's memory.
+  let sent = 0;
+  const endless = new ReadableStream<Uint8Array>({ pull: (c) => (sent++, c.enqueue(new Uint8Array(1024 * 1024).fill(32))) });
+  await assert.rejects(listModels(provider, "custom", signal, async () => new Response(endless)), (e: unknown) => e instanceof LlmError && e.status === 502);
+  assert.ok(sent < 10, `${sent} MB read`);
+  // The same for the answer to Test.
+  sent = 0;
+  const answer = new ReadableStream<Uint8Array>({ pull: (c) => (sent++, c.enqueue(new Uint8Array(1024 * 1024).fill(32))) });
+  await assert.rejects(chat(provider, { messages: [] }, async () => new Response(answer)), (e: unknown) => e instanceof LlmError && e.status === 502);
+  assert.ok(sent < 10, `${sent} MB read`);
+  await assert.rejects(listModels(provider, "custom", signal, async () => new Response("<html>hello</html>")), (e: unknown) => e instanceof LlmError && /not a list/.test(e.detail));
 });
