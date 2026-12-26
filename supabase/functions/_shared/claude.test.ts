@@ -193,20 +193,76 @@ test("every way to stop ends in a sentence, and tools run only when the model as
 test("an interrupted or dropped answer fails and is still counted", async () => {
   const [start, open, delta] = answer("end_turn", { text: "x".repeat(120) });
   const abort = new AbortController();
-  const hanging = (init: RequestInit) =>
-    new Response(new ReadableStream({
-      start(controller) {
-        for (const e of [start, open, delta]) controller.enqueue(new TextEncoder().encode(`event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`));
-        init.signal!.addEventListener("abort", () => controller.error(init.signal!.reason));
-      },
-    }), { headers: { "content-type": "text/event-stream" } });
-  const cut = fake([hanging], { signal: abort.signal });
+  const cut = fake([openStream([start, open, delta])], { signal: abort.signal });
   await assert.rejects(async () => {
     for await (const e of cut.events) if (e.type === "text") abort.abort();
   }, LlmError);
   const dropped = fake([[start, open, delta]]);
   await assert.rejects(all(dropped.events), LlmError);
   for (const t of [cut, dropped]) assert.deepEqual(t.used, [["claude-haiku-5-5", { input: 10, cacheWrite: 20, cacheRead: 30, output: 20 }]]);
+});
+
+/** Answers like `events`, then stays open until the request is given up. */
+const openStream = (events: Ev[]) => (init: RequestInit) =>
+  new Response(new ReadableStream({
+    start(controller) {
+      for (const e of events) controller.enqueue(new TextEncoder().encode(`event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`));
+      init.signal!.addEventListener("abort", () => controller.error(init.signal!.reason));
+    },
+  }), { headers: { "content-type": "text/event-stream" } });
+
+// Bug: an interrupted request that was still thinking out of sight is counted as one token, so the month reads low.
+test("hidden thinking of an unfinished request is counted by the time it took", { timeout: 10_000 }, async (t) => {
+  let now = 0;
+  t.mock.method(performance, "now", () => now);
+  const [start] = answer("end_turn");
+  const thinking = { type: "content_block_start", index: 0, content_block: { type: "thinking", thinking: "", signature: "" } };
+  for (const [seconds, output] of [[20, 5000], [600, 16_000]]) {
+    const abort = new AbortController();
+    now = 0;
+    const cut = fake([openStream([start, thinking])], { signal: abort.signal });
+    setTimeout(() => ((now = seconds * 1000), abort.abort()), 20);
+    await assert.rejects(all(cut.events), LlmError);
+    assert.equal(cut.used[0][1].output, output);
+  }
+});
+
+// Bugs: the coach starts a second planner run that the turn cannot finish, or a turn that ran out of time ends in a connection error.
+test("a turn short of time starts no planner and always ends in a sentence", { timeout: 10_000 }, async () => {
+  const [start, open, delta] = answer("end_turn", { text: "Let me " });
+  const up = new AbortController();
+  let left = 300_000;
+  const clock = { up: up.signal, left: () => left };
+  const late = fake([answer("tool_use", plan("p1")), () => ((left = 100_000), stream([overloaded])), answer("tool_use", plan("p2")), openStream([start, open, delta])], { clock });
+  setTimeout(() => up.abort(), 50);
+  const done = (await all(late.events)).at(-1)!;
+  assert.deepEqual(late.sent.map((s) => s.body.model), ["claude-haiku-5-5", "claude-sonnet-5-6", "claude-haiku-5-5", "claude-haiku-5-5"]);
+  assert.match(late.sent[3].body.messages.at(-1).content[0].content, /not enough time/);
+  assert.equal(done.type === "done" && done.text, `Let${BREAK}I ran out of time before I could finish that. Ask me again, or for a smaller part.`);
+});
+
+// Bug: the planner saved its card, the turn ran out of time, and the lifter hears nothing about the card.
+test("a turn that runs out of time after a card points at the card", { timeout: 10_000 }, async () => {
+  const up = new AbortController();
+  const t = fake([answer("tool_use", plan("p")), answer("tool_use", { tool: "propose_plan", id: "c", json: "{}" }), openStream([answer("end_turn")[0]])], { clock: { up: up.signal, left: () => 300_000 } });
+  setTimeout(() => up.abort(), 50);
+  const done = (await all(t.events)).at(-1)!;
+  assert.match(done.type === "done" ? done.text : "", /card is ready/);
+});
+
+// Bug: the coach asks and plans in one step, so the question waits for minutes and the plan is made without the answer.
+test("the planner does not run next to a question", async () => {
+  const t = fake([answer("tool_use", { tool: "ask_user", id: "a", json: "{}" }, plan("p"))], { runTool: async (name) => (name === "ask_user" ? { ask: { question: "How many days?", options: ["3", "4"] } } : {}) });
+  const events = await all(t.events);
+  assert.equal(t.sent.length, 1);
+  assert.deepEqual(events, [{ type: "tool", name: "ask_user" }, { type: "done", text: "How many days?", ask: { question: "How many days?", options: ["3", "4"] } }]);
+});
+
+// Bug: a blank text block between thinking and a tool call goes back, and the API refuses the rest of the turn.
+test("blank text is left out of what goes back, thinking is not", async () => {
+  const t = fake([answer("tool_use", { thinking: "", signature: "s" }, { text: "\n\n" }, { tool: "get_prs", id: "t", json: "" }), answer("end_turn", { text: "Hi." })]);
+  await all(t.events);
+  assert.deepEqual(t.sent[1].body.messages[1].content.map((b: Ev) => b.type), ["thinking", "tool_use"]);
 });
 
 // Bugs: the key in an error text, a provider's status lost inside a stream, or the lifter waiting out a long rate limit.
