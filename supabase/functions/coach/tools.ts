@@ -17,6 +17,7 @@ const validDay = (v: unknown): v is string => {
   const parsed = Date.parse(v);
   return Number.isFinite(parsed) && day(new Date(parsed).toISOString()) === v;
 };
+const blockLabel = (kind: string) => BLOCK_LABEL[kind as keyof typeof BLOCK_LABEL];
 const must = <T>(r: { data: T; error: unknown }): T => {
   if (r.error) throw new Error("could not read your data");
   return r.data;
@@ -31,7 +32,10 @@ const PROFILE_PATCH = [
 
 /** Returns `run(toolName, args)` for one lifter. */
 export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(), clientDay?: unknown) {
-  const profile = async () => ({ ...PROFILE_DEFAULTS, ...(must(await db.from("profile").select(PROFILE_COLUMNS).maybeSingle()) ?? {}) });
+  const profile = async () => {
+    const row = must(await db.from("profile").select(PROFILE_COLUMNS).maybeSingle().overrideTypes<typeof PROFILE_DEFAULTS, { merge: false }>());
+    return { ...PROFILE_DEFAULTS, ...row };
+  };
 
   async function activeGym() {
     const row = must(await db.from("gym").select(GYM_COLUMNS).eq("active", true).maybeSingle());
@@ -108,7 +112,7 @@ export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(
         if (plan.cycleStart) q = q.gte("started_at", plan.cycleStart);
         const done = (must(await q) as Parameters<typeof workoutFromRow>[0][]).map((r) => workoutFromRow({ ...r, exercises: [] }));
         const at = cyclePosition(plan, done, new Date());
-        return { ...plan, position: at && { block: BLOCK_LABEL[at.block.kind], block_week: at.week + 1, block_weeks: at.weeks, cycle_week: at.cycleWeek + 1, cycle_weeks: at.totalWeeks, cycle: at.cycle } };
+        return { ...plan, position: at && { block: blockLabel(at.block.kind), block_week: at.week + 1, block_weeks: at.weeks, cycle_week: at.cycleWeek + 1, cycle_weeks: at.totalWeeks, cycle: at.cycle } };
       }
       case "search_exercises": {
         const words = (typeof args.query === "string" ? args.query : "").replace(/[%_,()\\]/g, " ").trim().slice(0, 60).split(/\s+/).filter(Boolean);
@@ -140,6 +144,7 @@ export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(
         }
         return { ask: { question, options }, note: "Shown to the lifter as tiles. Stop here and wait for their tap; do not write more." };
       }
+      case "generate_plan_draft":
       case "generate_plan": {
         const days = args.days_per_week;
         if (typeof days !== "number") throw new BadToolArgs("days_per_week is required");
@@ -162,6 +167,7 @@ export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(
         const names = new Map((must(await db.from("exercise").select("id, name").in("id", ids)) as { id: string; name: string }[]).map((r) => [r.id, r.name]));
         const missing = ids.filter((i) => !names.has(i));
         if (missing.length) throw new Error(`generator used unknown exercises: ${missing.join(", ")}`);
+        if (name === "generate_plan_draft") return made;
         const current = must(await db.from("plan").select("id").eq("active", true).maybeSingle()) as { id: string } | null;
         const summary = `New plan: ${made.name}, ${made.sessions.length} sessions a week`;
         const row = must(await db.from("change_log").insert({ kind: "plan", status: "proposed", summary, plan_id: null, before: { activePlanId: current?.id ?? null }, after: { name: made.name, trainingDays: made.trainingDays, sessions: made.sessions, blocks: made.blocks } }).select("id").single()) as { id: string };
@@ -171,7 +177,7 @@ export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(
           name: made.name,
           training_weekdays: made.trainingDays,
           sessions: made.sessions.map((s: { name: string; exercises: { exerciseId: string; sets: never[] }[] }) => ({ name: s.name, exercises: s.exercises.map((e) => `${names.get(e.exerciseId)}: ${setsText(e.sets)}`) })),
-          blocks: made.blocks.map((b: { kind: keyof typeof BLOCK_LABEL; weeks: number }) => `${BLOCK_LABEL[b.kind]} ${b.weeks}w`),
+          blocks: made.blocks.map((b) => `${blockLabel(b.kind)} ${b.weeks}w`),
           notes: made.notes,
           note: "The lifter sees a card and decides. Do not say it is applied.",
         };
