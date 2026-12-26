@@ -1,6 +1,6 @@
 import { CLAUDE_MODELS_LINE, CLAUDE_PROVIDER, llmErrorMessage, llmProviderLabel, llmTestMessage, type LlmKeyInfo } from "@barpath/core";
 import { useCallback, useEffect, useState } from "react";
-import { sessionProviders } from "../lib/useCoachChat";
+import { tellProviders } from "../lib/useCoachChat";
 import { listLlmKeys, LlmCallError, removeLlmKey, setLlmModel, testLlmKey } from "../lib/llm";
 import { ClaudeCost } from "./ClaudeCost";
 import { LlmKeyForm } from "./LlmKeyForm";
@@ -20,7 +20,7 @@ export function LlmKeys() {
     try {
       const list = await listLlmKeys();
       setKeys(list);
-      sessionProviders().setKeys(list);
+      tellProviders(list);
       setLoadError(false);
     } catch {
       setLoadError(true);
@@ -38,7 +38,7 @@ export function LlmKeys() {
     note(provider, undefined);
     try {
       const r = await testLlmKey(provider);
-      note(provider, { text: llmTestMessage(r), good: r.ok });
+      note(provider, { text: llmTestMessage(r, provider), good: r.ok });
     } catch (e) {
       note(provider, { text: llmErrorMessage(e instanceof LlmCallError ? e.code : undefined), good: false });
     } finally {

@@ -1,4 +1,4 @@
-import { llmErrorMessage, llmTestMessage, modelNote, searchModels, typedModel, type LlmKeyInfo, type LlmModel } from "@barpath/core";
+import { enterPick, llmErrorMessage, llmTestMessage, modelListLine, modelNote, searchModels, typedModel, withCurrent, type LlmKeyInfo, type LlmModel } from "@barpath/core";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { LlmCallError, llmModels } from "../lib/llm";
 
@@ -12,6 +12,7 @@ interface LlmModelPickerProps {
 /** The provider's current models, searchable; what is typed can also be used as it is. */
 export function LlmModelPicker({ saved, busy, onPick, onClose }: LlmModelPickerProps) {
   const [models, setModels] = useState<LlmModel[] | null>(null);
+  const [cut, setCut] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [tries, setTries] = useState(0);
   const [query, setQuery] = useState("");
@@ -23,7 +24,12 @@ export function LlmModelPicker({ saved, busy, onPick, onClose }: LlmModelPickerP
     let open = true;
     setProblem(null);
     llmModels(saved.provider).then(
-      (r) => open && (r.ok ? setModels(r.models) : setProblem(llmTestMessage(r))),
+      (r) => {
+        if (!open) return;
+        if (!r.ok) return setProblem(llmTestMessage(r, saved.provider));
+        setModels(r.models);
+        setCut(!!r.cut);
+      },
       (e) => open && setProblem(llmErrorMessage(e instanceof LlmCallError ? e.code : undefined)),
     );
     return () => void (open = false);
@@ -36,8 +42,9 @@ export function LlmModelPicker({ saved, busy, onPick, onClose }: LlmModelPickerP
     return () => opener?.focus();
   }, []);
 
-  const hits = searchModels(models ?? [], query, saved.model);
-  const typed = typedModel(models ?? [], query);
+  const all = models && withCurrent(models, saved.model);
+  const hits = searchModels(all ?? [], query);
+  const typed = typedModel(all ?? [], query);
   const options = [...hits.map((m) => m.id), ...(typed ? [typed] : [])];
   const optionId = (i: number) => `${listId}-${i}`;
 
@@ -51,8 +58,7 @@ export function LlmModelPicker({ saved, busy, onPick, onClose }: LlmModelPickerP
     else if (e.key === "ArrowDown" && options.length) move(Math.min(active + 1, options.length - 1));
     else if (e.key === "ArrowUp" && options.length) move(Math.max(active - 1, 0));
     else if (e.key === "Enter") {
-      // Without a marked row, Enter only takes what cannot be meant otherwise.
-      const id = options[active] ?? options.find((o) => o === query.trim() && (o !== typed || !hits.length));
+      const id = enterPick(options, active, hits, query);
       if (id && !busy) onPick(id);
     } else return;
     e.preventDefault();
@@ -104,7 +110,7 @@ export function LlmModelPicker({ saved, busy, onPick, onClose }: LlmModelPickerP
         </div>
       ) : (
         <small className="llm-note" role="status">
-          {!models ? "Loading models…" : !models.length ? "The provider lists no models. Type a model id." : !hits.length ? "No match." : `${hits.length} ${hits.length === 1 ? "model" : "models"}`}
+          {modelListLine(all, hits, cut)}
         </small>
       )}
 

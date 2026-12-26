@@ -83,6 +83,7 @@ const DEFAULT_TIMEOUT_MS = 120_000;
 // OpenRouter's list of about 400 models is 1 MB.
 const MAX_LIST = 5 * 1024 * 1024;
 const MAX_ERROR = 64 * 1024;
+const MAX_ANSWER = 1024 * 1024;
 
 function requestInit(p: Provider, req: ChatRequest, stream: boolean): RequestInit {
   const body: Record<string, unknown> = { model: p.model, messages: req.messages, stream };
@@ -127,14 +128,17 @@ async function failure(res: Response, key: string): Promise<LlmError> {
     // the status is enough
   }
   let message = text;
+  let status = res.status;
   try {
     const parsed = JSON.parse(text);
     const err = Array.isArray(parsed) ? parsed[0]?.error : parsed?.error;
     message = typeof err === "string" ? err : (err?.message ?? text);
+    // Groq's spend limit is a 400 that only this code tells apart.
+    if (err?.code === "blocked_api_access") status = 402;
   } catch {
     // not JSON: keep the text
   }
-  return new LlmError(res.status, redacted(message, key));
+  return new LlmError(status, redacted(message, key));
 }
 
 /** The models the provider offers now that can chat with tools, as far as its list tells. */
@@ -184,7 +188,7 @@ function addDetail(details: ReasoningDetail[], piece: ReasoningDetail) {
 export async function chat(p: Provider, req: ChatRequest, fetchImpl: Fetch = fetch): Promise<ChatResult> {
   const res = await fetchImpl(`${p.baseUrl}/chat/completions`, requestInit(p, req, false));
   if (!res.ok) throw await failure(res, p.key);
-  const data = await res.json();
+  const data = JSON.parse(await textUpTo(res, MAX_ANSWER));
   if (data.error) throw bodyError(data.error, p.key);
   const choice = data.choices?.[0];
   return {

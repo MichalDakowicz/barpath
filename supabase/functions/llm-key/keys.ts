@@ -2,7 +2,7 @@
 // models, change its model.
 
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
-import { CLAUDE_PROVIDER, MODEL_ID_MAX } from "../_shared/core.js";
+import { capModels, CLAUDE_PROVIDER, MODEL_ID_MAX } from "../_shared/core.js";
 import { decryptKey, rowId } from "../_shared/crypto.ts";
 import { listModels, LlmError } from "../_shared/llm.ts";
 
@@ -42,7 +42,8 @@ export async function models(db: Db, secret: CryptoKey, userId: string, provider
     return refuse(400, "bad_base_url");
   }
   try {
-    return { status: 200, body: { ok: true, models: await listModels({ ...saved, baseUrl }, provider, AbortSignal.timeout(LIST_MS), fetchImpl) } };
+    const list = await listModels({ ...saved, baseUrl }, provider, AbortSignal.timeout(LIST_MS), fetchImpl);
+    return { status: 200, body: { ok: true, ...capModels(list, saved.model) } };
   } catch (e) {
     return { status: 200, body: refused(e) };
   }

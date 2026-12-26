@@ -1,4 +1,4 @@
-import { brights, ink, llmErrorMessage, llmTestMessage, modelNote, searchModels, typedModel, type LlmKeyInfo, type LlmModel } from "@barpath/core";
+import { brights, ink, llmErrorMessage, llmTestMessage, modelListLine, modelNote, searchModels, typedModel, withCurrent, type LlmKeyInfo, type LlmModel } from "@barpath/core";
 import { FlashList } from "@shopify/flash-list";
 import { useEffect, useMemo, useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
@@ -23,8 +23,10 @@ interface LlmModelSheetProps {
 export function LlmModelSheet({ saved, busy, error, onPick, onClose }: LlmModelSheetProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  // Counted from the navigation bar up, and the sheet reaches below that bar: both are padded.
   const keyboard = useKeyboardHeight();
   const [models, setModels] = useState<LlmModel[] | null>(null);
+  const [cut, setCut] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [tries, setTries] = useState(0);
   const [query, setQuery] = useState("");
@@ -33,20 +35,25 @@ export function LlmModelSheet({ saved, busy, error, onPick, onClose }: LlmModelS
     let open = true;
     setProblem(null);
     llmModels(saved.provider).then(
-      (r) => open && (r.ok ? setModels(r.models) : setProblem(llmTestMessage(r))),
+      (r) => {
+        if (!open) return;
+        if (!r.ok) return setProblem(llmTestMessage(r, saved.provider));
+        setModels(r.models);
+        setCut(!!r.cut);
+      },
       (e) => open && setProblem(llmErrorMessage(e instanceof LlmCallError ? e.code : undefined)),
     );
     return () => void (open = false);
   }, [saved.provider, tries]);
 
-  const hits = useMemo(() => searchModels(models ?? [], query, saved.model), [models, query, saved.model]);
-  const typed = typedModel(models ?? [], query);
-  const count = !models ? "Loading models…" : !models.length ? "The provider lists no models. Type a model id." : !hits.length ? "No match." : `${hits.length} ${hits.length === 1 ? "model" : "models"}`;
+  const all = useMemo(() => models && withCurrent(models, saved.model), [models, saved.model]);
+  const hits = useMemo(() => searchModels(all ?? [], query), [all, query]);
+  const typed = typedModel(all ?? [], query);
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <Pressable accessibilityLabel="Close" style={[s.backdrop, { minHeight: insets.top + 24 }]} onPress={onClose} />
-      <View style={[s.sheet, { backgroundColor: colors.surface, borderColor: colors.edge, paddingBottom: Math.max(keyboard, insets.bottom) + 8 }]}>
+      <View style={[s.sheet, { backgroundColor: colors.surface, borderColor: colors.edge, paddingBottom: keyboard + insets.bottom + 8 }]}>
         <Label>Change model</Label>
         <TextInput
           accessibilityLabel="Search models or type a model id"
@@ -74,7 +81,7 @@ export function LlmModelSheet({ saved, busy, error, onPick, onClose }: LlmModelS
           </>
         ) : (
           <View accessibilityLiveRegion="polite">
-            <Label>{count}</Label>
+            <Label>{modelListLine(all, hits, cut)}</Label>
           </View>
         )}
         {typed && (

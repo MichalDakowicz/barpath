@@ -8,7 +8,7 @@ const keys = [key("gemini", "2026-12-01T10:00:00+00:00"), key("anthropic", "2026
 
 function make(store = new Map<string, string>(), user = "u1", saved = keys) {
   const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
-  return createProviderChoice({ list: async () => saved, userId: async () => user, storage });
+  return createProviderChoice({ list: async () => saved, userId: user, storage });
 }
 
 describe("who answers", () => {
@@ -31,6 +31,13 @@ describe("who answers", () => {
     const other = make(store, "u2");
     await other.refresh();
     expect(other.current()).toBe("anthropic");
+  });
+
+  // Bug: a message sent before the keys are in goes out without a provider, and the newest key answers: the one that costs money.
+  it("knows the remembered choice at once, before the keys are read", () => {
+    const p = make(new Map([["barpath.coach.provider.u1", "gemini"]]));
+    expect(p.current()).toBe("gemini");
+    expect(p.getState().active).toBe("gemini");
   });
 
   it("falls back to the server's rule when the chosen key is gone, also for a message picked before", async () => {

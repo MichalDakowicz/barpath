@@ -16,9 +16,9 @@ import { TypingDots } from "../ui/TypingDots";
 import { Body, Label, Title } from "../ui/Type";
 
 /** Chat with the coach. Replies stream in as separate bubbles; plan changes arrive as cards you accept or reject. */
-export function Coach() {
+export function Coach({ userId }: { userId: string }) {
   const { colors } = useTheme();
-  const chat = useCoachChat();
+  const chat = useCoachChat(userId);
   const { items: messages, bubbles, pending: queued, replying } = chat;
   const list = useRef<ScrollViewInstance>(null);
   const input = useRef<TextInputInstance>(null);

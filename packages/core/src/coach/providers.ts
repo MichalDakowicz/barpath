@@ -13,8 +13,8 @@ export interface ProviderState {
 
 export interface ProviderChoiceOptions {
   list(): Promise<LlmKeyInfo[]>;
-  userId(): Promise<string | undefined>;
-  /** Where the choice is remembered on this device. */
+  userId: string;
+  /** Where the choice is remembered on this device, for each user apart. */
   storage: { getItem(key: string): string | null; setItem(key: string, value: string): void };
 }
 
@@ -26,10 +26,19 @@ const rank = (id: string) => {
 /** Who answers in the chat: the lifter's choice while its key is saved, else the server's own rule. */
 export function createProviderChoice({ list, userId, storage }: ProviderChoiceOptions) {
   let keys: LlmKeyInfo[] | null = null;
-  let chosen: string | undefined;
-  let slot: string | undefined;
-  let state: ProviderState = { options: [], active: undefined };
+  const slot = `barpath.coach.provider.${userId}`;
+  // Read at once: a message sent before the keys are in must not go to another provider.
+  let chosen = remembered();
+  let state: ProviderState = { options: [], active: chosen };
   const subs = new Set<() => void>();
+
+  function remembered(): string | undefined {
+    try {
+      return storage.getItem(slot) ?? undefined;
+    } catch {
+      return undefined; // storage blocked
+    }
+  }
 
   const has = (id: string) => !!keys?.some((k) => k.provider === id);
   // Before the keys are in, the remembered choice still counts: nothing may switch by itself.
@@ -61,11 +70,6 @@ export function createProviderChoice({ list, userId, storage }: ProviderChoiceOp
 
     async refresh() {
       try {
-        const id = await userId();
-        if (!id) return;
-        slot = `barpath.coach.provider.${id}`;
-        chosen ??= storage.getItem(slot) ?? undefined;
-        emit();
         keys = await list();
         emit();
       } catch {
@@ -76,7 +80,7 @@ export function createProviderChoice({ list, userId, storage }: ProviderChoiceOp
     choose(id: string) {
       chosen = id;
       try {
-        if (slot) storage.setItem(slot, id);
+        storage.setItem(slot, id);
       } catch {
         // storage blocked: kept until the app closes
       }

@@ -221,6 +221,11 @@ test("streamed reasoning details are put together as the model made them", async
   ]);
 });
 
+// Bug: Groq's spend limit is a 400 like any bad request, so it reads as a bad key.
+test("Groq's blocked access over the spend limit counts as a payment problem", async () => {
+  await assert.rejects(chat(provider, { messages: [] }, async () => json({ error: { message: "API access is blocked", code: "blocked_api_access" } }, 400)), (e: unknown) => e instanceof LlmError && e.status === 402);
+});
+
 // Bug: OpenRouter reports an error in the body of a 200: Test says "Works", and a used-up quota reads as a broken provider.
 test("an error inside a 200 answer is an error, with the provider's status", async () => {
   const error = { code: 429, message: "Rate limit exceeded: free-models-per-day sk-secret-1234" };
@@ -249,6 +254,11 @@ test("the model list is asked with the key, without redirects, and bounded", asy
   let sent = 0;
   const endless = new ReadableStream<Uint8Array>({ pull: (c) => (sent++, c.enqueue(new Uint8Array(1024 * 1024).fill(32))) });
   await assert.rejects(listModels(provider, "custom", signal, async () => new Response(endless)), (e: unknown) => e instanceof LlmError && e.status === 502);
+  assert.ok(sent < 10, `${sent} MB read`);
+  // The same for the answer to Test.
+  sent = 0;
+  const answer = new ReadableStream<Uint8Array>({ pull: (c) => (sent++, c.enqueue(new Uint8Array(1024 * 1024).fill(32))) });
+  await assert.rejects(chat(provider, { messages: [] }, async () => new Response(answer)), (e: unknown) => e instanceof LlmError && e.status === 502);
   assert.ok(sent < 10, `${sent} MB read`);
   await assert.rejects(listModels(provider, "custom", signal, async () => new Response("<html>hello</html>")), (e: unknown) => e instanceof LlmError && /not a list/.test(e.detail));
 });

@@ -1,7 +1,7 @@
 import { CLAUDE_MODELS_LINE, CLAUDE_PROVIDER, brights, llmErrorMessage, llmProviderLabel, llmTestMessage, type LlmKeyInfo } from "@barpath/core";
 import { useCallback, useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { sessionProviders } from "../lib/useCoachChat";
+import { tellProviders } from "../lib/useCoachChat";
 import { listLlmKeys, LlmCallError, removeLlmKey, setLlmModel, testLlmKey } from "../lib/llm";
 import { fonts } from "../theme/fonts";
 import { useTheme } from "../theme/useTheme";
@@ -26,7 +26,7 @@ export function LlmKeys({ onLoaded }: { onLoaded?: (keys: LlmKeyInfo[]) => void 
     try {
       const list = await listLlmKeys();
       setKeys(list);
-      sessionProviders().setKeys(list);
+      tellProviders(list);
       onLoaded?.(list);
       setLoadError(false);
     } catch {
@@ -45,7 +45,7 @@ export function LlmKeys({ onLoaded }: { onLoaded?: (keys: LlmKeyInfo[]) => void 
     note(provider, undefined);
     try {
       const r = await testLlmKey(provider);
-      note(provider, { text: llmTestMessage(r), good: r.ok });
+      note(provider, { text: llmTestMessage(r, provider), good: r.ok });
     } catch (e) {
       note(provider, { text: llmErrorMessage(e instanceof LlmCallError ? e.code : undefined), good: false });
     } finally {

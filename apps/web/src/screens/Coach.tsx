@@ -7,19 +7,19 @@ import { Pills } from "../ui/Pills";
 import "./coach.css";
 
 /** Chat with the coach. Replies stream in as separate bubbles; plan changes arrive as cards you accept or reject. */
-export function Coach({ signedIn }: { signedIn: boolean }) {
-  if (!signedIn) {
+export function Coach({ userId }: { userId: string | undefined }) {
+  if (!userId) {
     return (
       <div className="empty">
         <p>Sign in with Google to talk to the coach.</p>
       </div>
     );
   }
-  return <CoachChat />;
+  return <CoachChat userId={userId} />;
 }
 
-function CoachChat() {
-  const chat = useCoachChat();
+function CoachChat({ userId }: { userId: string }) {
+  const chat = useCoachChat(userId);
   const { items: messages, bubbles, pending: queued, replying } = chat;
   const end = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);

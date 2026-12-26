@@ -51,6 +51,15 @@ test("models: the stored key asks its own provider, and gets the parsed list", a
   assert.deepEqual(asked, ["https://api.groq.com/openai/v1/models", `Bearer ${KEY}`]);
 });
 
+// Bug: thousands of ids reach the phone, or the cut loses the model in use.
+test("models: a very long list is cut, without losing the model in use", async () => {
+  const data = [...Array.from({ length: 5000 }, (_, i) => ({ id: `m${i}` })), { id: "old" }];
+  const { body } = await list("a", "groq", answer({ data }));
+  assert.equal((body.models as { id: string }[]).length, 1000);
+  assert.equal(body.cut, true);
+  assert.ok((body.models as { id: string }[]).some((m) => m.id === "old"));
+});
+
 // Bug: the provider quotes the key in its refusal and the app shows it.
 test("models: a refusal carries the provider's status and words, never the key", async () => {
   const out = await list("a", "groq", answer({ error: { message: `Invalid API Key ${KEY}` } }, 401));

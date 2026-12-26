@@ -6,10 +6,12 @@ export interface LlmModel {
   free?: true;
   /** The day the provider stops serving it, YYYY-MM-DD. */
   ends?: string;
+  /** The model in use, which the list does not have. */
+  missing?: true;
 }
 
 /** What the `llm-key` function answers to `models`: the list, or why the provider gave none. */
-export type LlmModelsResult = { ok: true; models: LlmModel[] } | { ok: false; status: number; detail?: string };
+export type LlmModelsResult = { ok: true; models: LlmModel[]; cut?: true } | { ok: false; status: number; detail?: string };
 
 /** The same bounds as `llm_credential.model`. */
 export const MODEL_ID_MAX = 100;
@@ -49,14 +51,43 @@ export function parseModelList(data: unknown, provider: string): LlmModel[] | nu
   return [...models.values()];
 }
 
-/** Models with every typed word in their id or name, the one in use first. */
-export function searchModels(models: readonly LlmModel[], query: string, current: string): LlmModel[] {
+/** At most this many models go to the apps; the longest list known has about 500. */
+export const MODEL_LIST_MAX = 1000;
+
+/** The list, cut when it is too long, but never without the model in use. */
+export function capModels(models: LlmModel[], current: string): { models: LlmModel[]; cut?: true } {
+  if (models.length <= MODEL_LIST_MAX) return { models };
+  const kept = models.slice(0, MODEL_LIST_MAX);
+  const used = models.find((m) => m.id === current);
+  if (used && !kept.includes(used)) kept[MODEL_LIST_MAX - 1] = used;
+  return { models: kept, cut: true };
+}
+
+/** The list with the model in use on top, also when the provider does not list it. */
+export const withCurrent = (models: readonly LlmModel[], current: string): LlmModel[] => [
+  models.find((m) => m.id === current) ?? { id: current, missing: true },
+  ...models.filter((m) => m.id !== current),
+];
+
+/** Models with every typed word in their id or name. */
+export function searchModels(models: readonly LlmModel[], query: string): LlmModel[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  const hits = models.filter((m) => {
+  return models.filter((m) => {
     const text = `${m.id} ${m.name ?? ""}`.toLowerCase();
     return words.every((w) => text.includes(w));
   });
-  return [...hits.filter((m) => m.id === current), ...hits.filter((m) => m.id !== current)];
+}
+
+/** What Enter in the search takes: the marked row, else a listed id typed in full. Search words are never taken as a model. */
+export const enterPick = (options: readonly string[], active: number, hits: readonly LlmModel[], query: string): string | undefined => options[active] ?? hits.find((m) => m.id === query.trim())?.id;
+
+/** The line over the list. `models` is null while it loads. */
+export function modelListLine(models: readonly LlmModel[] | null, hits: readonly LlmModel[], cut: boolean): string {
+  if (!models) return "Loading models…";
+  const listed = hits.filter((m) => !m.missing).length;
+  if (!models.some((m) => !m.missing)) return "The provider lists no models. Type a model id.";
+  const count = !hits.length ? "No match." : `${listed} ${listed === 1 ? "model" : "models"}`;
+  return cut ? `${count}${hits.length ? "." : ""} The provider has more than fit here: type the id of one that is missing.` : count;
 }
 
 /** What was typed, when it could be a model id the list does not have: the list can fail or be incomplete. */
@@ -66,4 +97,4 @@ export function typedModel(models: readonly LlmModel[], query: string): string |
 }
 
 /** The line under a model's id: its name, and what the provider says about price and end. */
-export const modelNote = (m: LlmModel) => [m.name, m.free && "Free", m.ends && `Ends ${m.ends}`].filter(Boolean).join(" · ");
+export const modelNote = (m: LlmModel) => [m.missing && "Not in the provider's list of chat models", m.name, m.free && "Free", m.ends && `Ends ${m.ends}`].filter(Boolean).join(" · ");
