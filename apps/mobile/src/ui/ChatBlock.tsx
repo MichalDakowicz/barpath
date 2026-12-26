@@ -11,14 +11,15 @@ import { TextButton } from "./TextButton";
 import { TREND_BOX, TrendChart } from "./TrendChart";
 import { Body } from "./Type";
 
-interface Props {
+export interface ChatBlockProps {
   block: Block;
   onLift: (id: string) => void;
-  onSession: (planId: string, sessionId: string) => void;
+  /** `week` of the cycle, from 0. */
+  onSession: (planId: string, sessionId: string, week?: number) => void;
 }
 
 /** A picture the coach put under its answer, drawn from the numbers saved with it. */
-export const ChatBlock = memo(function ChatBlock({ block, onLift, onSession }: Props) {
+export const ChatBlock = memo(function ChatBlock({ block, onLift, onSession }: ChatBlockProps) {
   const { colors } = useTheme();
   const drawn = drawnBlock(block);
   if (!drawn) return <Body style={[s.text, { backgroundColor: colors.tint }]}>{block.text}</Body>;
@@ -100,12 +101,15 @@ function Volume({ block }: { block: VolumeBlock }) {
       <View style={s.rows}>
         {volumeRows(block).map((m) => (
           <View key={m.muscle} style={large ? s.stacked : s.row}>
-            <Body style={large ? undefined : s.muscle}>{m.label}</Body>
+            <Body style={large ? undefined : s.muscle}>
+              {m.label}
+              {large && <Text style={s.bold}> {m.sets}</Text>}
+            </Body>
             <View style={[s.track, large ? s.wide : s.fill, { backgroundColor: colors.line }]}>
               <View style={[s.range, { left: `${m.from}%`, right: `${100 - m.to}%`, borderColor: colors.muted }]} />
               <View style={[s.done, { width: `${m.done}%`, backgroundColor: STATE_COLOR[m.state] }]} />
             </View>
-            <Body style={[s.bold, s.sets]}>{m.sets}</Body>
+            {!large && <Body style={[s.bold, s.sets]}>{m.sets}</Body>}
           </View>
         ))}
       </View>
@@ -117,7 +121,7 @@ function Volume({ block }: { block: VolumeBlock }) {
   );
 }
 
-function Session({ block, onSession }: { block: SessionBlock; onSession: Props["onSession"] }) {
+function Session({ block, onSession }: { block: SessionBlock; onSession: ChatBlockProps["onSession"] }) {
   // The chat is older than the plan can be by now.
   const there = usePlans().some((p) => p.id === block.planId && p.sessions.some((x) => x.id === block.sessionId));
   return (
@@ -129,7 +133,7 @@ function Session({ block, onSession }: { block: SessionBlock; onSession: Props["
       </View>
       {there && (
         <View style={s.link}>
-          <TextButton label="Open the session" onPress={() => onSession(block.planId, block.sessionId)} />
+          <TextButton label="Open the session" onPress={() => onSession(block.planId, block.sessionId, block.week ?? undefined)} />
         </View>
       )}
     </>

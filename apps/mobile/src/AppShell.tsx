@@ -74,8 +74,8 @@ export function AppShell({ user }: { user: User }) {
   }, [page, planRoute, setup.open]);
 
   const meta = user.user_metadata as { full_name?: string; avatar_url?: string };
-  const openPlan = (id: string, sessionId?: string) => {
-    setPlanRoute({ planId: id, sessionId });
+  const openPlan = (planId: string, sessionId?: string, week?: number) => {
+    setPlanRoute({ planId, sessionId, week });
     setPage("plan");
   };
   const openLift = (id: string) => {

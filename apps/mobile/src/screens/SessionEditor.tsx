@@ -20,6 +20,8 @@ import { WeekPreview } from "../ui/WeekPreview";
 interface SessionEditorProps {
   planId: string;
   sessionId: string;
+  /** The week of the cycle it opens at, from 0; without it, the template. */
+  startWeek?: number;
   onAddExercise: () => void;
   onDone: () => void;
   bar: number;
@@ -27,11 +29,11 @@ interface SessionEditorProps {
 }
 
 /** One session's page: every exercise with its planned sets and last time beside them. */
-export function SessionEditor({ planId, sessionId, onAddExercise, onDone, bar, plates }: SessionEditorProps) {
+export function SessionEditor({ planId, sessionId, startWeek, onAddExercise, onDone, bar, plates }: SessionEditorProps) {
   const { colors } = useTheme();
   const sets = useSets();
   const round = useRound(bar, plates);
-  const [picked, setWeek] = useState<number | null>(null);
+  const [picked, setWeek] = useState<number | null>(startWeek ?? null);
   const lookups = useMemo(() => liftLookups(sets), [sets]);
   const plan = usePlans().find((p) => p.id === planId);
   const session = plan?.sessions.find((x) => x.id === sessionId);

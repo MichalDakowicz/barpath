@@ -5,7 +5,7 @@ import { fonts } from "../theme/fonts";
 import { useTheme } from "../theme/useTheme";
 import { Button } from "./Button";
 import { ChangeCard } from "./ChangeCard";
-import { ChatBlock } from "./ChatBlock";
+import { ChatBlock, type ChatBlockProps } from "./ChatBlock";
 import { ChatBubble } from "./ChatBubble";
 import { ChatChips } from "./ChatChips";
 import { CoachRow } from "./CoachRow";
@@ -13,7 +13,7 @@ import { TextButton } from "./TextButton";
 import { Body } from "./Type";
 import { TypingDots } from "./TypingDots";
 
-interface Props {
+interface Props extends Pick<ChatBlockProps, "onLift" | "onSession"> {
   rows: readonly ChatRow[];
   onPick: (text: string) => void;
   onReply: (id: string) => void;
@@ -22,8 +22,6 @@ interface Props {
   onDecided: () => void;
   /** Where a change's card lies in the thread. */
   onPlace: (id: string, e: LayoutChangeEvent) => void;
-  onLift: (id: string) => void;
-  onSession: (planId: string, sessionId: string) => void;
 }
 
 /** The thread, row by row. */
