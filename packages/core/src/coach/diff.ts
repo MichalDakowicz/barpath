@@ -4,17 +4,23 @@ import type { PlanExercise, PlanSession, PlanSet } from "../plan";
 
 const kg = (n: number) => `${Math.round(n * 100) / 100}`;
 
-/** "3×5 @ 100 kg" for runs of identical sets, joined by commas: "1×8 @ 60 kg, 3×5 @ 100 kg". */
-export function setsText(sets: readonly PlanSet[]): string {
+/** Sets that read the same and follow each other, counted. */
+export function runsOf<S>(sets: readonly S[], textOf: (s: S) => string): { text: string; n: number }[] {
   const runs: { text: string; n: number }[] = [];
   for (const s of sets) {
-    const text = `${s.reps}${s.weight !== undefined ? ` @ ${kg(s.weight)} kg` : ""}${s.rir !== undefined ? ` RIR ${s.rir}` : ""}${s.kind && s.kind !== "normal" ? ` (${s.kind})` : ""}`;
+    const text = textOf(s);
     const last = runs[runs.length - 1];
     if (last && last.text === text) last.n++;
     else runs.push({ text, n: 1 });
   }
-  return runs.map((r) => `${r.n}×${r.text}`).join(", ");
+  return runs;
 }
+
+/** "3×5 @ 100 kg" for runs of identical sets, joined by commas: "1×8 @ 60 kg, 3×5 @ 100 kg". */
+export const setsText = (sets: readonly PlanSet[]): string =>
+  runsOf(sets, (s) => `${s.reps}${s.weight !== undefined ? ` @ ${kg(s.weight)} kg` : ""}${s.rir !== undefined ? ` RIR ${s.rir}` : ""}${s.kind && s.kind !== "normal" ? ` (${s.kind})` : ""}`)
+    .map((r) => `${r.n}×${r.text}`)
+    .join(", ");
 
 const nameOf = (e: PlanExercise) => exerciseById(e.exerciseId)?.name ?? e.exerciseId;
 

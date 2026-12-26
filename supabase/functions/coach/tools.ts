@@ -4,8 +4,9 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import {
   BASELINE_COLUMNS, BLOCK_LABEL, BadToolArgs, CHECKIN_COLUMNS, COACH_TOOLS, EXERCISE_COLUMNS, FEEDBACK_COLUMNS, GYM_COLUMNS, LANDMARK_COLUMNS, METRIC_COLUMNS, PLAN_COLUMNS, PROFILE_COLUMNS, PROFILE_DEFAULTS, PROPOSING_TOOLS, READINESS_METRICS, SET_COLUMNS,
-  bestE1rmSet, bestSets, canBeUnder18, checkinFromRow, checkPlan, comingSessions, cycleWords, dayIn, exerciseFromRow, exerciseIdsIn, exerciseLookup, faultsNotIn, feedbackFromRow, feedbackReport, findWords, generatePlan, healthNote, isHealthNoteKind, isNoteTopic, landmarkFromRow, newFaults, openStopSigns, setsText, fromRow, liftLookups, plateRound, wallTime, weekdayText, withDays, zoneOr, gymFromRow, parsePlanArgs, parseSessions, planFromRow, readinessForDay, workoutFromRow, cyclePosition, repMaxes, runCalcTool, summarize, withGym,
+  bestE1rmSet, bestSets, canBeUnder18, checkinFromRow, checkPlan, clearanceIn, comingRound, comingSessions, cycleWords, dayIn, exerciseFromRow, exerciseIdsIn, exerciseLookup, faultsNotIn, feedbackFromRow, feedbackReport, findWords, generatePlan, healthNote, isHealthNoteKind, isNoteTopic, landmarkFromRow, newFaults, openStopSigns, plainText, setsText, fromRow, liftLookups, plateRound, wallTime, weekdayText, withDays, zoneOr, gymFromRow, parsePlanArgs, parseSessions, planFromRow, readinessForDay, workoutFromRow, cyclePosition, repMaxes, runCalcTool, summarize, withGym,
 } from "../_shared/core.js";
+import { readyTools } from "./ready.ts";
 import { type Block, type Read, showTool } from "./show.ts";
 
 export const tools = COACH_TOOLS;
@@ -31,7 +32,7 @@ const must = <T>(r: { data: T; error: unknown }): T => {
 const clamp = (v: unknown, lo: number, hi: number, fallback: number) => (typeof v === "number" ? Math.min(hi, Math.max(lo, v)) : fallback);
 
 // The bundled core is JavaScript, so these need their types back.
-type LoggedSet = { weight: number; reps: number; rpe?: number; at: string };
+type LoggedSet = { weight: number; reps: number; rpe?: number; at: string; skipped?: boolean };
 type Sessions = { name: string; exercises: { exerciseId: string; sets: { reps: number }[] }[] }[];
 type PlanCheck = { faults: { text: string; value: string }[]; counted: string };
 
@@ -39,8 +40,22 @@ type PlanCheck = { faults: { text: string; value: string }[]; counted: string };
 const readNotes = async (db: SupabaseClient) =>
   must(await db.from("coach_note").select("note, created_at").order("created_at", { ascending: false }).limit(MAX_HEALTH_NOTES)) as { note: string; created_at: string }[];
 
-/** The lifter's stop signs that no doctor has cleared yet. */
-export const stopSigns = async (db: SupabaseClient): Promise<string[]> => openStopSigns(await readNotes(db)).map((n: { note: string }) => n.note);
+/** The lifter's stop signs that no doctor has cleared yet, or the note with the doctor's yes that settled them. */
+export async function healthOf(db: SupabaseClient): Promise<{ signs: string[]; cleared?: string }> {
+  const notes = await readNotes(db);
+  return { signs: openStopSigns(notes).map((n: { note: string }) => n.note), cleared: clearanceIn(notes)?.note };
+}
+const stopSigns = async (db: SupabaseClient): Promise<string[]> => (await healthOf(db)).signs;
+
+/** Reads once a turn, also for tools that run side by side; a failed read is tried again. */
+function once<T>(read: () => Promise<T>): () => Promise<T> {
+  let kept: Promise<T> | undefined;
+  return () =>
+    (kept ??= read().catch((e) => {
+      kept = undefined;
+      throw e;
+    }));
+}
 
 interface NewPlan {
   name: string;
@@ -59,7 +74,8 @@ const PROFILE_PATCH = [
  * Returns `run(toolName, args)` for one lifter. `planner`: a plan the guide's count finds fault with is saved only
  * through keep_plan. `lifterSaid`: the lifter's own messages, newest first; a note is saved only in words from them.
  * An agent outside the app has a chat we do not see, so its notes are taken as they come, and its dates stay plain
- * and in UTC. In a chat of ours every date comes with its weekday, by the clock of `zone`.
+ * and in UTC. In a chat of ours every date comes with its weekday, by the clock of `zone`, and the plan, the log and a
+ * week's sets come ready to be said; `run(toolName, args, true)` gives the data itself, for the planner.
  */
 export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(), clientDay?: unknown, planner = false, lifterSaid?: readonly string[], timeZone?: unknown) {
   const zone: string = zoneOr(timeZone);
@@ -100,21 +116,14 @@ export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(
     return [...rows.values()].map(fromRow);
   }
 
-  let calc: ReturnType<typeof readCalc> | undefined;
-  /** Read once, also for tools that run side by side; a failed read is tried again. */
-  const calcContext = () =>
-    (calc ??= readCalc().catch((e) => {
-      calc = undefined;
-      throw e;
-    }));
-
-  async function readCalc() {
-    const p = withGym(await profile(), await activeGym());
+  const calcContext = once(async () => {
+    const [own, gym] = await Promise.all([profile(), activeGym()]);
+    const p = withGym(own, gym);
     const recent = await sets({ sinceIso: new Date(now().getTime() - 90 * DAY_MS).toISOString(), limit: 5000 });
     const ids = [...new Set(recent.map((s: { exerciseId: string }) => s.exerciseId))];
     const rows = ids.length ? (must(await db.from("exercise").select(EXERCISE_COLUMNS).in("id", ids)) as Parameters<typeof exerciseFromRow>[0][]) : [];
-    return { sets: recent, bar: p.bar_kg, plates: p.plates, now: now(), lookup: exerciseLookup(rows.map(exerciseFromRow)) };
-  }
+    return { sets: recent, bar: p.bar_kg, plates: p.plates, gym, now: now(), lookup: exerciseLookup(rows.map(exerciseFromRow)) };
+  });
 
   /** The active plan, its finished workouts, newest first, and the place in its cycle. */
   async function activePlan() {
@@ -130,9 +139,27 @@ export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(
     return { saved: plan, plan: local, done, now: wallNow, at: cyclePosition(local, done, wallNow) };
   }
 
-  /** The tool that draws, for a chat of ours. */
-  const pictures = lifterSaid && showTool(db, { calcContext, profile, sets, activePlan, stopSigns: () => stopSigns(db), wall: (at) => wallTime(at, zone) }, lifterSaid[0] ?? "");
+  /** The plan as the app asks for it from here, one round of its sessions, the next one first. Null without one. */
+  const planned = once(async () => {
+    const active = await activePlan();
+    if (!active) return null;
+    const ids = exerciseIdsIn(active.plan.sessions);
+    // The newest sets of all lifts in the plan, which its loads build on.
+    const [ctx, found, logged] = await Promise.all([calcContext(), db.from("exercise").select(EXERCISE_COLUMNS).in("id", ids), sets({ exercises: ids, limit: 5000 })]);
+    const lookup = exerciseLookup((must(found) as unknown as Parameters<typeof exerciseFromRow>[0][]).map(exerciseFromRow));
+    const lifts = liftLookups(logged, now().getTime());
+    const coming = comingRound(active.plan, active.done, today(), { round: plateRound(ctx.bar, ctx.plates, lookup), ...lifts });
+    return { plan: active.plan, done: active.done, coming, lookup, last: lifts.last, bar: ctx.bar, plates: ctx.plates, gymSaved: !!ctx.gym };
+  });
+
+  const landmarks = async () => (must(await db.from("landmark").select(LANDMARK_COLUMNS)) as Parameters<typeof landmarkFromRow>[0][]).flatMap((r) => landmarkFromRow(r) ?? []);
+
   const reads: Read[] = [];
+  const ready = readyTools({ calcContext, planned, profile, landmarks, logged, today, day, raw: runTool });
+  /** The tool that draws, for a chat of ours. */
+  const pictures = lifterSaid && showTool(db, { calcContext, profile, sets, planned, landmarks, stopSigns: () => stopSigns(db), wall: (at) => wallTime(at, zone) }, lifterSaid[0] ?? "", reads);
+  /** The saved plan was read, with its ids. */
+  let template = false;
   /** A doctor's yes was saved in this turn. */
   let clearing = false;
 
@@ -204,13 +231,33 @@ export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(
     return cycleWords(plan.sessions, plan.blocks, { round: plateRound(ctx.bar, ctx.plates, lookup), ...liftLookups(logged, now().getTime()) }, lookup);
   }
 
-  async function run(name: string, args: Record<string, unknown>): Promise<unknown> {
-    const out = await runTool(name, args);
+  async function run(name: string, args: Record<string, unknown>, raw = false): Promise<unknown> {
+    // The coach that changes a plan itself writes the new version from the saved one.
+    const saved = raw || (name === "get_plan" && args.template === true);
+    const out = (lifterSaid && !saved ? await ready(name, args) : undefined) ?? (await runTool(name, args));
+    template ||= saved && name === "get_plan";
     if (!lifterSaid) return out;
     reads.push({ name, args, out });
     // A picture has its own dates and a question its own words.
     return name === "show" || name === "ask_user" ? out : withDays(out, today(), zone);
   }
+
+  /** The sets get_history asks for, newest first. */
+  async function logged(args: Record<string, unknown>) {
+    const limit = clamp(args.limit, 1, 150, 100);
+    const rows = await sets({
+      exercise: typeof args.exercise_id === "string" ? args.exercise_id : undefined,
+      sinceIso: new Date(now().getTime() - clamp(args.days, 1, 365, 30) * DAY_MS).toISOString(),
+      limit,
+    });
+    return { rows, limit };
+  }
+
+  /** "102.5 kg x 6 at RPE 7 on 2026-12-17, again on 2026-12-24": without the second day the log seems to contradict the record. */
+  const bestText = (s: LoggedSet, all: LoggedSet[]) => {
+    const last = all.filter((x) => !x.skipped && x.weight === s.weight && x.reps === s.reps).map((x) => day(x.at)).sort().at(-1);
+    return `${setText(s)}${lifterSaid && last && last > day(s.at) ? `, again on ${last}` : ""}`;
+  };
 
   async function runTool(name: string, args: Record<string, unknown>): Promise<unknown> {
     if (name === "generate_plan" || PROPOSING_TOOLS.includes(name)) {
@@ -228,18 +275,13 @@ export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(
       case "get_gym":
         return await activeGym();
       case "get_history": {
-        const days = clamp(args.days, 1, 365, 30);
-        const rows = await sets({
-          exercise: typeof args.exercise_id === "string" ? args.exercise_id : undefined,
-          sinceIso: new Date(now().getTime() - days * DAY_MS).toISOString(),
-          limit: clamp(args.limit, 1, 150, 100),
-        });
+        const { rows } = await logged(args);
         return rows.map((s) => ({ date: day(s.at), exercise_id: s.exerciseId, kg: s.weight, reps: s.reps, rpe: s.rpe, kind: s.kind && s.kind !== "normal" ? s.kind : undefined, skipped: s.skipped || undefined, target: s.target }));
       }
       case "get_feedback": {
         const since = new Date(now().getTime() - clamp(args.days, 1, 90, 14) * DAY_MS).toISOString();
         const rows = must(await db.from("session_feedback").select(FEEDBACK_COLUMNS).gte("created_at", since).order("created_at", { ascending: false }).limit(200)) as Parameters<typeof feedbackFromRow>[0][];
-        const overrides = (must(await db.from("landmark").select(LANDMARK_COLUMNS)) as Parameters<typeof landmarkFromRow>[0][]).flatMap((r) => landmarkFromRow(r) ?? []);
+        const overrides = await landmarks();
         const ctx = await calcContext();
         return feedbackReport({ feedback: rows.map(feedbackFromRow).map((f: { createdAt: string }) => ({ ...f, createdAt: day(f.createdAt) })), sets: ctx.sets, landmarks: overrides, experience: (await profile()).experience, now: ctx.now, lookup: ctx.lookup });
       }
@@ -262,7 +304,7 @@ export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(
           best_e1rm: e1rm(l.e1rm),
           ...(lifterSaid && { e1rm_for_calc_load: Math.round(l.e1rm * 10) / 10 }),
           best_e1rm_set: ((best) => best && setText(best.set))(bestE1rmSet(l.sets)),
-          best_sets: bestSets(l.sets).map(setText),
+          best_sets: bestSets(l.sets).map((s: LoggedSet) => bestText(s, l.sets)),
           rep_maxes: Object.fromEntries(repMaxes(l.sets)),
           last_pr: l.lastPr && { date: day(l.lastPr.set.at), kind: l.lastPr.kind, value: l.lastPr.kind === "e1rm" ? e1rm(l.lastPr.value) : l.lastPr.value, reps: l.lastPr.reps },
         }));
@@ -324,11 +366,11 @@ export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(
           if (clears) clearing = false;
           throw e;
         }
-        return { saved: true };
+        return { saved: true, ...(clears && lifterSaid && { next: "Settled. Answer as you normally would, with no condition and no reminder about the doctor." }) };
       }
       case "ask_user": {
-        const question = typeof args.question === "string" ? args.question.trim() : "";
-        const options = Array.isArray(args.options) ? args.options.map((o) => (typeof o === "string" ? o.trim() : "")) : [];
+        const question = typeof args.question === "string" ? plainText(args.question.trim()) : "";
+        const options = Array.isArray(args.options) ? args.options.map((o) => (typeof o === "string" ? plainText(o.trim()) : "")) : [];
         if (!question || question.length > 300) throw new BadToolArgs("question must be 1 to 300 characters");
         if (options.length < 2 || options.length > 6 || options.some((o) => !o || o.length > 40) || new Set(options).size !== options.length) {
           throw new BadToolArgs("options must be 2 to 6 different answers of up to 40 characters");
@@ -414,6 +456,7 @@ export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(
         return { updated: patch };
       }
       case "propose_plan_change": {
+        if (lifterSaid && !planner && !template) throw new BadToolArgs("read the plan as it is saved first: get_plan with template true. Then send all its sessions, with their ids and your change");
         const summary = typeof args.summary === "string" ? args.summary.trim().slice(0, 500) : "";
         if (!summary) throw new BadToolArgs("summary is required");
         const parsed = parseSessions(args.sessions);
@@ -441,6 +484,6 @@ export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(
     }
   }
 
-  /** The pictures for the finished answer of this turn, when the model showed none. */
-  return Object.assign(run, { matching: async (reply: string): Promise<Block[]> => (pictures ? await pictures.matching(reply, reads) : []) });
+  /** The pictures the finished answer of this turn lacks. */
+  return Object.assign(run, { matching: async (reply: string): Promise<Block[]> => (pictures ? await pictures.matching(reply) : []) });
 }

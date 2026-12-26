@@ -214,6 +214,39 @@ test("records name the set and the date behind them", async () => {
   assert.deepEqual(deadlift!.best_sets, ["160 kg x 4 at RPE 8.5 on 2026-12-22", "155 kg x 5 at RPE 8 on 2026-12-08"]);
 });
 
+// Bugs: the coach works a load out from the estimated max although the plan has one; "I don't have a gym set up" to a lifter with
+// a bar and plates in the profile; "the log has that set a week later", an error it finds in a record that only names the first day.
+test("the plan's weight, the plates and a repeated best come with the record", async () => {
+  const set = (day: string) => ({ id: day, exercise_id: "squat", weight: 100, reps: 6, rpe: 7, performed_at: `${day}T10:00:00Z` });
+  const { run } = store({
+    exercise: [exercise("squat", "quadriceps")],
+    workout_set: [set("2026-11-12"), set("2026-11-19")],
+    plan: [{ id: "p", name: "Base", active: true, training_days: [5], sessions: [{ id: "a", name: "A", exercises: [{ exerciseId: "squat", sets: [{ reps: 6, weight: 102.5, rir: 3 }, { reps: 6, weight: 102.5, rir: 3 }] }] }], blocks: null, cycle_start: null, updated_at: "2026-11-20T10:00:00Z" }],
+  });
+  const chat = run(false, "2026-11-25", ["squats today?"]);
+  const [squat] = (await chat("get_prs", { exercise_id: "squat" })) as { next_in_plan: object; best_sets: string[] }[];
+  assert.deepEqual(squat!.next_in_plan, { day: "Fri 27 Nov, in 2 days", session: "A", sets: "2 sets of 6 at 102.5 kg, RPE 7 (3 in reserve); each side 25, 15 and 1.25 kg" });
+  assert.deepEqual(squat!.best_sets, ["100 kg x 6 at RPE 7 on Thu 12 Nov, again on Thu 19 Nov, 6 days ago (last week)"]);
+  assert.match(((await chat("get_gym", {})) as { bar_and_plates: string }).bar_and_plates, /^20 kg bar, plates of 25, .*These are set up/);
+  // An agent outside the app reads what it always did.
+  const outside = run();
+  assert.equal(await outside("get_gym", {}), null);
+  const [plain] = (await outside("get_prs", { exercise_id: "squat" })) as { next_in_plan?: object; best_sets: string[] }[];
+  assert.deepEqual([plain!.next_in_plan, plain!.best_sets], [undefined, ["100 kg x 6 at RPE 7 on 2026-11-12"]]);
+});
+
+// Bug: a coach that reads the plan in words writes a change from them: sessions without ids, warm-ups and blocks lost.
+test("a change is written from the saved plan, not from the words about it", async () => {
+  const { run, tables } = store({ exercise: [exercise("squat", "quadriceps")], plan: [{ id: "p", name: "Base", active: true, training_days: [1], sessions: [], blocks: null, cycle_start: null, updated_at: "2026-11-20T10:00:00Z" }] });
+  const change = { summary: "Squats.", sessions: [{ id: "a", name: "A", exercises: [{ exerciseId: "squat", sets: [{ reps: 5 }] }] }] };
+  const chat = run(false, "2026-11-25", ["swap my squats"]);
+  await chat("get_plan", {});
+  await assert.rejects(chat("propose_plan_change", change), /get_plan with template true/);
+  await chat("get_plan", { template: true });
+  await chat("propose_plan_change", change);
+  assert.equal(tables.change_log!.length, 1);
+});
+
 // Bugs: a plan outside the guide's ranges is saved and nobody hears about it; the lifter's own wish can never be saved; or keep_plan
 // saves an older version than the last one sent; or the reason the lifter reads leaves out what is off. Other providers have no keep_plan, so they must never be held up.
 test("the planner's plan is held until it passes the count or is kept with a reason", async () => {
@@ -304,13 +337,20 @@ test("dates and planned days carry their weekday by the lifter's clock", async (
   });
   const at = () => new Date("2026-12-25T03:00:00Z");
   const ny = run(false, "2026-12-24", ["when do I train?"], "America/New_York", at);
-  assert.equal(((await ny("get_history", {})) as { date: string }[])[0]!.date, "Thursday 2026-12-24, today");
-  const plan = (await ny("get_plan", {})) as { trainingDays: string[]; coming: string[]; updatedAt: string };
-  assert.deepEqual(plan.coming, ["Monday 2026-12-28, in 4 days: Lower", "Tuesday 2026-12-29, in 5 days: Full", "Thursday 2026-12-31, in 7 days: Upper"]);
-  assert.deepEqual([plan.trainingDays, plan.updatedAt], [["1 Monday", "2 Tuesday", "4 Thursday"], "Sunday 2026-12-20, 4 days ago"]);
+  type History = { done: string[] }[];
+  assert.deepEqual(((await ny("get_history", {})) as History)[0]!.done, ["Thu 24 Dec, today: 1 set of 5 at 60 kg, RPE 8"]);
+  const said = (await ny("get_plan", {})) as { today: string; sessions: { day: string; session: string }[]; next_time: { day: string }[] };
+  assert.equal(said.today, "Thu 24 Dec, today: today's session is done");
+  assert.equal(said.next_time[0]!.day, "Mon 28 Dec, in 4 days (next week)");
+  assert.deepEqual(said.sessions.map((s) => `${s.day}: ${s.session}`), ["Mon 28 Dec, in 4 days (next week): Lower", "Tue 29 Dec, in 5 days (next week): Full", "Thu 31 Dec, in 7 days (next week): Upper"]);
+  // The planner gets the plan as it is saved, and so does the coach that writes changes itself.
+  for (const plan of [await ny("get_plan", {}, true), await ny("get_plan", { template: true })] as { trainingDays: string[]; coming: string[]; updatedAt: string; sessions: { id: string }[] }[]) {
+    assert.deepEqual(plan.coming.slice(0, 2), ["Mon 28 Dec, in 4 days (next week): Lower", "Tue 29 Dec, in 5 days (next week): Full"]);
+    assert.deepEqual([plan.trainingDays, plan.updatedAt, plan.sessions[0]!.id], [["1 Monday", "2 Tuesday", "4 Thursday"], "Sun 20 Dec, 4 days ago (last week)", "Upper"]);
+  }
 
   const [set] = (await run(false, "2026-12-25", ["hi"], "Europe/Warsaw", at)("get_prs", {})) as { best_e1rm_set: string }[];
-  assert.equal(set!.best_e1rm_set, "60 kg x 5 at RPE 8 on Friday 2026-12-25, today");
-  for (const zone of [undefined, "Mars/Base"]) assert.equal(((await run(false, "2026-12-24", ["hi"], zone, at)("get_history", {})) as { date: string }[])[0]!.date, "Thursday 2026-12-24, today");
+  assert.equal(set!.best_e1rm_set, "60 kg x 5 at RPE 8 on Fri 25 Dec, today");
+  for (const zone of [undefined, "Mars/Base"]) assert.equal(((await run(false, "2026-12-24", ["hi"], zone, at)("get_history", {})) as History)[0]!.done[0], "Thu 24 Dec, today: 1 set of 5 at 60 kg, RPE 8");
   assert.equal(((await run(false, undefined, undefined, undefined, at)("get_history", {})) as { date: string }[])[0]!.date, "2026-12-25");
 });

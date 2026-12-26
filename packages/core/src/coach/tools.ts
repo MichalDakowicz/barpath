@@ -136,15 +136,40 @@ export const SHOW_TOOL: CoachToolSpec = {
       sets: num("Sets", { minimum: 1, maximum: 20 }),
       reps: num("Reps", { minimum: 1, maximum: 30 }),
       rir: num("Reps in reserve", { minimum: 0, maximum: 10 }),
-      session_id: str("Session id from get_plan"),
+      session_id: str("The session's name in get_plan, or its id"),
       days: num("Days back, 7 by default", { minimum: 7, maximum: 84 }),
     },
     ["component"],
   ),
 };
 
-/** Everything the coach can call. */
-export const COACH_TOOLS: CoachToolSpec[] = [...READ_TOOLS, ...CALC_TOOLS, ...WRITE_TOOLS, SHOW_TOOL];
+/** What the tools give the coach in our own chat: ready to be said. The planner and agents outside the app get the data itself. */
+const READY: Record<string, string> = {
+  get_gym: "The bar and plates the app loads with, and the dumbbells, machines and other equipment of the active gym. Without a saved gym it is the bar and plates of the profile, which count as set up.",
+  get_plan:
+    "The active plan as the lifter will do it. next_time: for each main lift the next day it comes up, with its sets, weight and plates per side. sessions: every session to come, the next one first, with its day and each exercise's sets. sets_a_week: hard sets a week the plan gives each muscle, and the range that works. Null when there is no plan.",
+  get_history:
+    "What was logged, by exercise and day, newest first, with equal sets counted. Warm-ups and skipped sets are marked. For one exercise also the same weight and reps on two days, with the effort compared. Optionally one exercise and a number of days (default 30).",
+  get_prs:
+    "Records per lift: best e1RM (an estimate) with the set and date behind it, the best sets really done, rep maxes (1 to 12 reps) and the latest PR. Optionally one exercise, then also with its next session in the plan.",
+  weekly_volume:
+    "Hard sets per muscle in the last N days (default 7), the range a week that works, whether they are in it, and what the plan gives a week. A group covers everything in \"covers\": rows and pull-ups train the whole back. Warm-ups, cool-downs and skipped sets do not count.",
+  calc_load: "Weight for a number of reps at a reps-in-reserve, from an e1RM, on the lifter's plates when bar_kg is given. Only when the plan has no weight for the lift, or the lifter names other reps.",
+};
+const LIFT_ID = { exercise_id: str("squat, bench, deadlift, ohp, row, pullup, or an id from search_exercises") };
+const withLiftId = (p: Record<string, unknown>) => {
+  const properties = p.properties as Record<string, unknown>;
+  return properties.exercise_id ? { ...p, properties: { ...properties, ...LIFT_ID } } : p;
+};
+export const READY_TOOLS: CoachToolSpec[] = [...READ_TOOLS, ...CALC_TOOLS].map((t) => ({ ...t, description: READY[t.name] ?? t.description, parameters: withLiftId(t.parameters) }));
+
+/** Everything the coach can call. It changes plans itself, and for that it needs the plan as it is saved. */
+export const COACH_TOOLS: CoachToolSpec[] = [
+  ...READY_TOOLS.map((t) =>
+    t.name === "get_plan" ? { ...t, parameters: obj({ template: { type: "boolean", description: "true: the saved plan with its ids instead, needed before propose_plan_change" } }) } : t),
+  ...WRITE_TOOLS,
+  SHOW_TOOL,
+];
 
 export interface CalcContext {
   sets: readonly LoggedSet[];

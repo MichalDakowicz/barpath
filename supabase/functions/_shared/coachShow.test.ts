@@ -56,7 +56,7 @@ test("an unknown component, exercise or session is refused in words the model ca
   await assert.rejects(show({ component: "pie" }), /component must be lift_trend, bar_load, session or volume/);
   await assert.rejects(show({ component: "lift_trend", exercise_id: "bnech" }), /unknown exercise id bnech; find ids with search_exercises/);
   // Another lifter's session is in no plan these rights can read, so it is as unknown as a mistyped one.
-  await assert.rejects(show({ component: "session", session_id: "someone-elses" }), /no such session in their active plan; it has Push \(push\)/);
+  await assert.rejects(show({ component: "session", session_id: "someone-elses" }), /no such session in their active plan; it has Push$/);
   await assert.rejects(lifter({ plan: [] })({ component: "session" }), /no active plan/);
 });
 
@@ -113,6 +113,34 @@ test("no picture is added while a stop sign is open or when the data cannot be r
   assert.deepEqual(await (await ask({ coach_note: [{ note: "Stop sign (2026-11-20): chest pain", created_at: ago(5) }] })).matching(answer), []);
   const broken = await ask({});
   assert.deepEqual(await Object.assign(broken).matching(null as unknown as string), []);
+});
+
+// Bugs: the plan has 92.5 kg for the next bench, and a load worked out from the estimated max is drawn; or a load for
+// other reps they asked for is refused. Bug: the worked out load is drawn after all, because it was on the bar once.
+test("the plan's weight goes on the bar before one from the estimated max", async () => {
+  const load = { component: "bar_load", exercise_id: "bench", weight: 95, reps: 3, rir: 0 };
+  await assert.rejects(lifter({}, ["what do I put on the bar for bench?"])(load), /backs up 95 kg.*plan this week: 92.5 kg/);
+  assert.equal((await lifter({}, ["what do I put on the bar for a bench triple?"])(load)).block.weight, 95);
+
+  const lifted = { component: "bar_load", exercise_id: "bench", weight: 90, reps: 5 };
+  await assert.rejects(lifter({}, ["what do I put on the bar for bench?"])(lifted), /plan this week: 92.5 kg/);
+  const show = lifter({}, ["what did I bench last time?"]);
+  assert.equal((await show(lifted)).block.weight, 90);
+  await show.run("calc_load", { e1rm: 105, reps: 5, bar_kg: 20 });
+  await assert.rejects(show(lifted), /plan this week: 92.5 kg/);
+});
+
+// Bugs: the model shows the trend, so the sets it was also asked about never get their picture; or "are you sure?" gets one.
+test("code adds the picture the model left out, and none to a doubt", async () => {
+  const { run } = lifter({}, ["is my bench moving, and am I doing enough chest?"]);
+  await run("get_prs", { exercise_id: "bench" });
+  await run("weekly_volume", {});
+  await run("show", { component: "lift_trend", exercise_id: "bench" });
+  const added = await run.matching("Yes, your estimated max is 105 kg.\n|||\nBut **1** hard set in the last 7 days is too little.");
+  assert.deepEqual(added.map((b) => (b as unknown as { component: string }).component), ["volume"]);
+
+  const doubt = lifter({}, ["are you sure?"]);
+  await assert.rejects(doubt({ component: "lift_trend", exercise_id: "bench" }), /without a picture/);
 });
 
 // Bug: the planner or an agent outside the app gets a tool whose picture nobody sees, and says it showed something.

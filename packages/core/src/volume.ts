@@ -13,9 +13,9 @@ const add = (counts: Counts, exerciseId: string, n: number, lookup?: ExerciseLoo
 };
 
 /** Hard sets in the sessions, per muscle group: each session is done once a week. */
-export function plannedVolume(sessions: readonly PlanSession[]): Counts {
+export function plannedVolume(sessions: readonly PlanSession[], lookup?: ExerciseLookup): Counts {
   const counts: Counts = {};
-  for (const s of sessions) for (const e of s.exercises) add(counts, e.exerciseId, e.sets.filter(isWorkSet).length);
+  for (const s of sessions) for (const e of s.exercises) add(counts, e.exerciseId, e.sets.filter(isWorkSet).length, lookup);
   return counts;
 }
 

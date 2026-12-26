@@ -1,17 +1,17 @@
 import { BLOCK_LABEL, type CyclePosition } from "../blocks";
 import type { Exercise, ExerciseLookup } from "../exercises";
-import { dayLabel, kg } from "../format";
-import { landmarksFor, type LandmarkOverride } from "../landmarks";
-import { MUSCLE_LABEL, MUSCLES } from "../muscles";
+import { dayLabel, kg, listed } from "../format";
+import type { LandmarkOverride } from "../landmarks";
+import { MUSCLE_LABEL } from "../muscles";
 import type { Plan, PlanSession } from "../plan";
 import { plateMath, type PlateStock } from "../plates";
 import type { LoggedSet } from "../pr";
 import type { Experience } from "../profile";
 import { e1rmSeries, prTimeline, type Point } from "../progress";
-import { loggedVolume } from "../volume";
 import { calcLoad } from "./calc";
 import { BLOCK_VERSION, type BarLoadBlock, type LiftTrendBlock, type SessionBlock, type VolumeBlock } from "./chatBlocks";
 import { setsText } from "./diff";
+import { weekCounted } from "./logFacts";
 import { BadToolArgs } from "./tools";
 
 // The numbers of a block the coach shows, from the lifter's data. What would be an empty or misleading
@@ -33,7 +33,6 @@ const half = (v: number) => Math.round(v * 2) / 2;
 const best = (points: readonly Point[]) => Math.max(...points.map((p) => p.value));
 /** Never ends in half a character, which the database would refuse. */
 const cut = (text: string) => (text.length > TEXT_MAX ? `${text.slice(0, TEXT_MAX - 1).replace(/[\uD800-\uDBFF]$/, "")}…` : text);
-const listed = (words: readonly string[]) => (words.length > 1 ? `${words.slice(0, -1).join(", ")} and ${words.at(-1)}` : (words[0] ?? ""));
 const whole = (v: unknown, name: string, lo: number, hi: number): number => {
   if (typeof v !== "number" || !Number.isInteger(v) || v < lo || v > hi) throw new BadToolArgs(`${name} must be a whole number from ${lo} to ${hi}`);
   return v;
@@ -141,14 +140,10 @@ export function sessionBlock(a: { plan: Plan; session: PlanSession; at: CyclePos
 /** Hard sets a week per muscle against the range that works. */
 export function volumeBlock(a: { sets: readonly LoggedSet[]; days: unknown; experience: Experience | null; landmarks: readonly LandmarkOverride[]; now: Date; lookup: ExerciseLookup }): Made<VolumeBlock> {
   const asked = whole(a.days ?? 7, "days", 7, 84);
-  // Someone who started two weeks ago did not train too little for a month.
-  const trained = Math.ceil((a.now.getTime() - Math.min(...a.sets.map((s) => Date.parse(s.at)))) / DAY_MS);
-  const days = Math.max(7, Math.min(asked, trained));
-  const done = loggedVolume(a.sets, new Date(a.now.getTime() - days * DAY_MS).toISOString(), a.now.toISOString(), a.lookup);
-  const marks = landmarksFor(a.experience, a.landmarks);
-  const muscles = MUSCLES.filter((m) => done[m]).map((m) => ({ muscle: m, label: MUSCLE_LABEL[m], sets: Math.round((done[m]! / days) * 70) / 10, min: marks[m].mev, max: marks[m].mrv }));
+  const { days, muscles: all } = weekCounted({ ...a, days: asked });
+  const muscles = all.filter((m) => m.sets).map((m) => ({ muscle: m.muscle, label: MUSCLE_LABEL[m.muscle], sets: m.a_week, min: m.mev, max: m.mrv }));
   if (!muscles.length) throw new BadToolArgs(`no hard sets in the last ${asked} days, so there is nothing to draw`);
-  const none = MUSCLES.filter((m) => !done[m]).map((m) => MUSCLE_LABEL[m]);
+  const none = all.filter((m) => !m.sets).map((m) => MUSCLE_LABEL[m.muscle]);
   return {
     v: BLOCK_VERSION, component: "volume", days, muscles, none,
     text: cut(`Hard sets ${days === 7 ? "in the last 7 days" : `a week, over the last ${days} days`}: ${muscles.map((m) => `${m.label.toLowerCase()} ${m.sets} (range ${m.min} to ${m.max})`).join(", ")}.${none.length ? ` Nothing for ${listed(none.map((n) => n.toLowerCase()))}.` : ""}`),

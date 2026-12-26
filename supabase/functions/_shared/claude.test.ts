@@ -121,6 +121,18 @@ test("tools and fixed prompt are the same bytes whatever the day, tone and data,
   }
 });
 
+// Bugs: the planner writes a plan from the coach's words, which have no ids; or its effort goes up with the coach's and it runs out of time.
+test("the planner reads the data itself and keeps its own effort", async () => {
+  const t = fake([answer("tool_use", plan("p")), answer("tool_use", { tool: "get_plan", id: "g", json: "" }), answer("end_turn", { text: "Done." }), answer("end_turn", { text: "Here." })], {
+    runTool: async () => ({ as: "said" }), planRead: async () => ({ as: "saved" }),
+  });
+  await all(t.events);
+  const planner = t.sent[1].body.messages[0].content;
+  assert.ok(planner.includes('get_plan: {"as":"saved"}') && !planner.includes('"said"'));
+  assert.equal(t.sent[2].body.messages.at(-1).content[0].content, '{"as":"saved"}');
+  assert.deepEqual(t.sent.map((s) => s.body.output_config.effort), ["high", "medium", "medium", "high"]);
+});
+
 // Bugs: the planner works without the guide's rules or points at a safety section that was renamed; or the guide
 // sends it to a tool that only an MCP client or the coach has, and it answers that it saved a plan.
 test("the planner's fixed prompt holds the guide and names no tool it does not have", async () => {

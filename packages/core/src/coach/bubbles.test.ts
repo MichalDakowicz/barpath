@@ -12,6 +12,12 @@ describe("splitBubbles", () => {
     expect(splitBubbles("a ||| b|||c\n||| d")).toEqual(["a", "b", "c", "d"]);
     expect(splitBubbles("a||||b")).toEqual(["a", "b"]);
   });
+  // Bugs: "**102.5 kg**" and "## Squat" stand in the chat as typed; or taking the marks out eats a sum or a list.
+  it("takes Markdown's marks out and leaves sums and lists", () => {
+    expect(splitBubbles("## Squat\n**102.5 kg**, __3 x 6__.\n|||\n# Then rest")).toEqual(["Squat\n102.5 kg, 3 x 6.", "Then rest"]);
+    for (const kept of ["3*5 at 100", "3 ** 2 is 9", "3**2", "* bench\n* squat", "#1 lift", "snake_case"]) expect(splitBubbles(kept)).toEqual([kept]);
+    expect(modelHistory([{ role: "assistant", content: "**Yes.**", interrupted: false }, { role: "user", content: "**why**?", interrupted: false }]).map((m) => m.content)).toEqual(["Yes.", "**why**?"]);
+  });
   it("drops a stray interrupted tag", () => expect(splitBubbles("Bench.\n[interrupted by the lifter]\n|||\nNext")).toEqual(["Bench.", "Next"]));
 });
 

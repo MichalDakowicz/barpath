@@ -1,7 +1,7 @@
 // The coach's turn: stream the model's answer, run the tools it asks for, feed the results back,
 // repeat until it answers in plain text. The model chooses; tools (code) do the maths and the I/O.
 
-import { splitBubbles } from "./core.js";
+import { plainText, splitBubbles } from "./core.js";
 import { chatStream, type Message, type Provider, type ToolSpec } from "./llm.ts";
 
 /** A question the lifter answers by tapping one of the options. */
@@ -74,19 +74,27 @@ export function askText(earlier: readonly string[], question: string): string {
 /** A turn's text on its way to the lifter, a sentence at a time: a question waits until more follows, because ask_user may ask it instead. */
 export function liveText() {
   let held = "";
+  let lineStart = true;
+  /** Without Markdown marks. They never stand across two pieces: each ends with a sentence, a line or a bubble. */
+  const plain = (out: string): string => {
+    // A # is a heading only at the start of a line.
+    const clean = lineStart ? plainText(out) : plainText(`. ${out}`).slice(2);
+    if (out) lineStart = /(\n|\|{3,})\s*$/.test(out);
+    return clean;
+  };
   return {
     /** Takes what was written and returns what can be shown. */
     add(delta: string): string {
       held += delta;
       const out = beforeQuestions(sentences(held).slice(0, -1));
       held = held.slice(out.length);
-      return out;
+      return plain(out);
     },
     /** What is still held back. */
     rest(): string {
       const out = held;
       held = "";
-      return out;
+      return plain(out);
     },
   };
 }

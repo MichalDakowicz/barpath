@@ -5,6 +5,9 @@ export const kg = (v: number) => kgFmt.format(Math.round(v * 100) / 100);
 /** Display maxes to the nearest 0.5 kg; extra precision is noise. */
 export const kgHalf = (v: number) => kg(Math.round(v * 2) / 2);
 
+/** "25, 20 and 5". */
+export const listed = (words: readonly string[]) => (words.length > 1 ? `${words.slice(0, -1).join(", ")} and ${words.at(-1)}` : (words[0] ?? ""));
+
 export function daysAgo(iso: string, now = Date.now()): number {
   return Math.floor((now - new Date(iso).getTime()) / 864e5);
 }
