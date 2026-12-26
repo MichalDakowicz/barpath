@@ -57,7 +57,7 @@ export interface NewPlanDraft {
   name: string;
   trainingDays: number[];
   sessions: PlanSession[];
-  /** Empty for changes proposed before blocks existed, and for size plans. */
+  /** Empty for changes proposed before blocks existed, and for plans without a cycle. */
   blocks: PlanBlock[];
 }
 

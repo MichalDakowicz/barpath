@@ -34,7 +34,8 @@ function Field(props: { label: string; value: string; onChange: (v: string) => v
 /** Pick a provider, follow its steps, paste the key. The key lives in this form only until it is saved. */
 export function LlmKeyForm({ saved, onSaved }: { saved: LlmKeyInfo[]; onSaved: () => void }) {
   const [provider, setProvider] = useState(DEFAULT_LLM_PROVIDER);
-  const [model, setModel] = useState(llmProvider(DEFAULT_LLM_PROVIDER)!.model);
+  // Null until typed in: then the field follows the saved key's model, which can change above.
+  const [typed, setTyped] = useState<string | null>(null);
   const [baseUrl, setBaseUrl] = useState("");
   const [key, setKey] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -42,11 +43,12 @@ export function LlmKeyForm({ saved, onSaved }: { saved: LlmKeyInfo[]; onSaved: (
   const preset = llmProvider(provider)!;
   const claude = provider === CLAUDE_PROVIDER;
   const existing = saved.find((k) => k.provider === provider);
+  const model = typed ?? (claude ? preset.model : (existing?.model ?? preset.model));
 
   function pick(id: string) {
     const had = saved.find((k) => k.provider === id);
     setProvider(id);
-    setModel(id === CLAUDE_PROVIDER ? llmProvider(id)!.model : (had?.model ?? llmProvider(id)!.model));
+    setTyped(null);
     setBaseUrl(had?.base_url ?? "");
     setKey("");
     setError(null);
@@ -60,6 +62,7 @@ export function LlmKeyForm({ saved, onSaved }: { saved: LlmKeyInfo[]; onSaved: (
     try {
       await saveLlmKey({ provider, baseUrl: preset.baseUrl ?? baseUrl.trim(), model, key });
       setKey("");
+      setTyped(null);
       onSaved();
     } catch (e) {
       setError(llmErrorMessage(e instanceof LlmCallError ? e.code : undefined));
@@ -92,7 +95,7 @@ export function LlmKeyForm({ saved, onSaved }: { saved: LlmKeyInfo[]; onSaved: (
       )}
 
       {preset.baseUrl === null && <Field label="Base URL" value={baseUrl} onChange={setBaseUrl} placeholder="https://api.example.com/v1" />}
-      {claude ? <Label>{CLAUDE_MODELS_LINE}</Label> : <Field label="Model" value={model} onChange={setModel} />}
+      {claude ? <Label>{CLAUDE_MODELS_LINE}</Label> : <Field label="Model" value={model} onChange={setTyped} />}
       <Field label={existing ? "New key" : "API key"} value={key} onChange={setKey} secret placeholder={existing ? `Replaces the key ending ${existing.key_last4}` : "Paste it here"} />
 
       {error && (

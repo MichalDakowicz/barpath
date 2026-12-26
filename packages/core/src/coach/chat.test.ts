@@ -233,7 +233,7 @@ describe("opening the chat", () => {
 describe("who answers", () => {
   const picker = () => {
     const pick = { now: "gemini" };
-    return { pick, providers: { current: () => pick.now, keep: (id: string | undefined) => id, others: () => ["Claude"] } };
+    return { pick, providers: { current: () => pick.now, keep: (id: string | undefined) => id, others: () => ["Claude"], refresh: async () => {} } };
   };
   const chatWith = (c: ChatClient, providers: ReturnType<typeof picker>["providers"]) => createCoachChat({ client: c, loadErrorText: "x", providers });
 
@@ -251,6 +251,45 @@ describe("who answers", () => {
     calls[0]!.end();
     await vi.advanceTimersByTimeAsync(2000);
     expect(calls.map((c) => c.opts.provider)).toEqual(["gemini", "anthropic"]);
+  });
+
+  // Bug: the chat forgets who was asked and sends a Claude user to a Change model button Claude does not have.
+  it("offers another model for a used-up quota, except to Claude", async () => {
+    const { client, calls } = fake();
+    const { pick, providers } = picker();
+    const chat = chatWith(client, providers);
+    const fail = async (n: number, message: string) => {
+      chat.send(message);
+      await flush();
+      calls[n]!.emit({ type: "error", status: 429, detail: "Rate limit reached: 50,000 tokens per minute" });
+      calls[n]!.end();
+      await flush();
+      return chat.getState().error;
+    };
+    pick.now = "groq";
+    expect(await fail(0, "one")).toMatch(/quota is used up.*Change model.*can answer too/);
+    pick.now = "anthropic";
+    expect(await fail(1, "two")).not.toMatch(/Change model/);
+  });
+
+  // Bug: "Connect your own AI key first" to a lifter who has another one, and Retry asks for the gone key again.
+  it("says that the asked provider's key is gone, and Retry goes to the one that is left", async () => {
+    const { client, calls } = fake();
+    const { pick, providers } = picker();
+    const refresh = vi.fn(async () => void (pick.now = "gemini"));
+    pick.now = "anthropic";
+    const chat = chatWith(client, { ...providers, refresh });
+    chat.send("hi");
+    await flush();
+    calls[0]!.emit({ type: "error", status: 409, detail: "no_key" });
+    calls[0]!.end();
+    expect(chat.getState().error).toMatch(/Your Claude key is no longer saved\. Connect it again/);
+    await flush();
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(chat.getState().error).toMatch(/Your Claude key is no longer saved\. Gemini answers now: press Retry/);
+    chat.retry(chat.getState().items.at(-1)!.id);
+    await flush();
+    expect(calls[1]!.opts.provider).toBe("gemini");
   });
 
   it("retries with the provider that is on now, after saying who else could answer", async () => {
@@ -273,7 +312,7 @@ describe("who answers", () => {
 describe("an answer whose connection is gone", () => {
   const talk = async (provider: string, spoken = "On it.") => {
     const f = fake();
-    const chat = createCoachChat({ client: f.client, loadErrorText: "load failed", lookMs: 4000, providers: { current: () => provider, keep: () => provider, others: () => [] } });
+    const chat = createCoachChat({ client: f.client, loadErrorText: "load failed", lookMs: 4000, providers: { current: () => provider, keep: () => provider, others: () => [], refresh: async () => {} } });
     chat.resume();
     await flush();
     chat.send("new plan");
@@ -342,7 +381,7 @@ describe("an answer whose connection is gone", () => {
 
   it("waits again after a page reload, and gives up with a way to send again", async () => {
     const { client, calls } = fake([{ ...row("u", "user", "new plan"), at: new Date().toISOString() }]);
-    const chat = createCoachChat({ client, loadErrorText: "x", providers: { current: () => "anthropic", keep: (x) => x, others: () => [] } });
+    const chat = createCoachChat({ client, loadErrorText: "x", providers: { current: () => "anthropic", keep: (x) => x, others: () => [], refresh: async () => {} } });
     chat.resume();
     await flush();
     expect(chat.getState().waiting).toBe(true);

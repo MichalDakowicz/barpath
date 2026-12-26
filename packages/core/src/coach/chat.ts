@@ -2,6 +2,7 @@ import { interruptedReply, splitBubbles } from "./bubbles";
 import type { ChatClient, ChatState } from "./chatState";
 import { anotherMayAnswer, coachEventMessage, type CoachChange, type CoachEvent } from "./client";
 import { createComeback } from "./comeback";
+import { llmProviderLabel } from "../llm";
 import type { ProviderChoice } from "./providers";
 import { SAVING_TOOLS } from "./tools";
 import { bubbleCount, lastReply, local, readOfOpen, visibleBubbles, type ChatItem, type Live } from "./turn";
@@ -16,14 +17,14 @@ export interface CoachChatOptions {
   /** How often to look for an answer that no stream brings any more. */
   lookMs?: number;
   /** Who answers. Without it the server picks. */
-  providers?: Pick<ProviderChoice, "current" | "keep" | "others">;
+  providers?: Pick<ProviderChoice, "current" | "keep" | "others" | "refresh">;
 }
 
 type Reply = { replyTo?: string; partial?: string; provider?: string };
 
 /** An error's words, naming who else could answer when the fault is the provider's. */
-function errorText(e: Extract<CoachEvent, { type: "error" }>, others: string[]): string {
-  const message = coachEventMessage(e);
+function errorText(e: Extract<CoachEvent, { type: "error" }>, others: string[], provider?: string): string {
+  const message = coachEventMessage(e, provider);
   if (!others.length || !anotherMayAnswer(e)) return message;
   return `${message} ${others.join(" or ")} can answer too: switch below and press Retry.`;
 }
@@ -123,6 +124,15 @@ export function createCoachChat({ client, loadErrorText, revealMs = 700, lateRel
     loadFailed: { error: loadErrorText, retry: "load" },
   });
 
+  /** The provider that was asked has no key any more (removed on another device): says so, and who answers instead. */
+  async function keyGone(id: number, asked: string) {
+    const gone = `Your ${llmProviderLabel(asked)} key is no longer saved.`;
+    set({ error: `${gone} Connect it again on Profile → Coach.`, retry: "send" });
+    await providers?.refresh();
+    const next = providers?.current();
+    if (id === turn && next && next !== asked) set({ error: `${gone} ${llmProviderLabel(next)} answers now: press Retry, or connect it again on Profile → Coach.`, retry: "send" });
+  }
+
   async function start(text: string, opts: Reply = {}, enter = true) {
     const id = ++turn;
     const ac = new AbortController();
@@ -145,8 +155,9 @@ export function createCoachChat({ client, loadErrorText, revealMs = 700, lateRel
         } else if (e.type === "tool") set({ tool: e.name });
         else if (e.type === "error") {
           failed = true;
+          if (e.detail === "no_key" && provider) return void keyGone(id, provider);
           dropped = accepted && e.dropped === true && comeback.stillWorking();
-          if (!dropped) set({ error: errorText(e, providers?.others(provider) ?? []), retry: "send" });
+          if (!dropped) set({ error: errorText(e, providers?.others(provider) ?? [], provider), retry: "send" });
         }
       },
       {

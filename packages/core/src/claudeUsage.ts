@@ -28,7 +28,7 @@ export function parseClaudeUsage(data: unknown): ClaudeUsage {
   return usage;
 }
 
-/** Cents are cut off, never rounded up: "$50 of $50" must only show when the coach is paused. */
+/** Cents are cut off, never rounded up: "$50 of $50" must only show when Claude is paused. */
 function dollars(v: number): string {
   if (v > 0 && v < DOLLAR / 100) return "less than $0.01";
   const cents = Math.floor(v / (DOLLAR / 100));
@@ -47,7 +47,7 @@ export function claudeUsageView(u: ClaudeUsage, now = new Date()) {
     /** 0 to 1. */
     fraction: u.limit > 0 ? Math.min(1, u.cost / u.limit) : 1,
     // The server refuses a new turn from this point on.
-    paused: u.cost >= u.limit ? `The coach is paused until ${resetDay.format(next)} (00:00 UTC). Raise the limit to start it again.` : null,
+    paused: u.cost >= u.limit ? `Claude is paused until ${resetDay.format(next)} (00:00 UTC). Raise the limit to start it again.` : null,
   };
 }
 

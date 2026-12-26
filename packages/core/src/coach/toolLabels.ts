@@ -12,6 +12,7 @@ const TOOL_LABELS: Record<string, string> = {
   calc_e1rm: "Estimating your max",
   calc_load: "Working out the weights",
   plate_math: "Loading the bar",
+  get_planning_guide: "Checking the training guide",
   plan_work: "Working on your plan",
   generate_plan: "Building a plan",
   generate_plan_draft: "Drafting your plan",

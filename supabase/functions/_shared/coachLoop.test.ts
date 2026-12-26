@@ -72,6 +72,21 @@ test("a tool call's provider extras go back with it on the next request", async 
   assert.deepEqual(sent.tool_calls[0].extra_content, extra);
 });
 
+test("through OpenRouter, the thinking behind parallel tool calls goes back before their results", async () => {
+  const details = [{ type: "reasoning.encrypted", data: "sig", id: "c1", index: 0 }];
+  const bodies: any[] = [];
+  const calls = ["c1", "c2"].map((id, index) => ({ index, id, function: { name: "calc_e1rm", arguments: "{}" } }));
+  const replies = [sse({ choices: [{ delta: { reasoning_details: details } }] }, { choices: [{ delta: { tool_calls: calls }, finish_reason: "tool_calls" }] }), text("done")];
+  const fetchImpl = (async (_u: string, init: RequestInit) => {
+    bodies.push(JSON.parse(String(init.body)));
+    return replies.shift()!;
+  }) as typeof fetch;
+  await collect(runCoach(provider, { ...base, runTool: async () => 1 }, fetchImpl));
+  // Gemini also refuses results in between the calls of one step.
+  assert.deepEqual(bodies[1].messages.slice(2).map((m: any) => m.role), ["assistant", "tool", "tool"]);
+  assert.deepEqual(bodies[1].messages[2].reasoning_details, details);
+});
+
 test("a tool that returns a question ends the turn with it, so the lifter can tap an answer", async () => {
   const replies = [call("q1", "ask_user", '{"question":"How many days?","options":["3 days","4 days"]}')];
   let requests = 0;

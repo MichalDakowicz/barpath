@@ -29,6 +29,7 @@ export * from "./backup";
 export * from "./importCsv";
 export * from "./llm";
 export * from "./llmClient";
+export * from "./llmModels";
 export * from "./claude";
 export * from "./claudeUsage";
 export * from "./coach";

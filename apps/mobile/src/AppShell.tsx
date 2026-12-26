@@ -59,7 +59,7 @@ export function AppShell({ user }: { user: User }) {
   useHealthOnOpen();
 
   // The coach chat lives as long as this signed-in session, not the Coach screen.
-  useEffect(() => endSessionChat, []);
+  useEffect(() => () => endSessionChat(user.id), [user.id]);
 
   useEffect(() => {
     if (setup.open) return;
@@ -150,7 +150,7 @@ export function AppShell({ user }: { user: User }) {
         ) : page === "gym" && gymId ? (
           <GymScreen id={gymId} onGone={() => setPage("gyms")} />
         ) : page === "coach" ? (
-          <Coach />
+          <Coach userId={user.id} />
         ) : page === "profile" ? (
           <Profile email={user.email} profile={profile} error={error} onUpdate={(p) => void update(p)} onPlans={() => setPage("plans")} onGyms={() => setPage("gyms")} onSetup={setup.runAgain} />
         ) : (

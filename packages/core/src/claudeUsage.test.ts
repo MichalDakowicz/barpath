@@ -36,8 +36,9 @@ describe("claudeUsageView", () => {
     expect(claudeUsageView(usage(49_999_000), now)).toMatchObject({ spent: "$49.99 of $50 this month", paused: null });
   });
 
-  it("says until when it is paused at the limit, and keeps the bar full past it", () => {
-    expect(claudeUsageView(usage(50_000_000), now).paused).toContain("until 1 January (00:00 UTC)");
+  // Bug: "The coach is paused" sends a lifter with a second provider away, while that one still answers.
+  it("says until when Claude is paused at the limit, and keeps the bar full past it", () => {
+    expect(claudeUsageView(usage(50_000_000), now).paused).toContain("Claude is paused until 1 January (00:00 UTC)");
     expect(claudeUsageView(usage(60_000_000), now)).toMatchObject({ fraction: 1, spent: "$60 of $50 this month" });
   });
 });

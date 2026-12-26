@@ -6,6 +6,7 @@ import { generatePlan, toPlan, type GenerateInput, type GeneratedPlan } from "./
 let n = 0;
 const base = (over: Partial<GenerateInput> = {}): GenerateInput => ({
   goal: "hybrid",
+  under18: false,
   daysPerWeek: 4,
   gym: null,
   e1rms: { squat: 175, bench: 130, deadlift: 210 },
@@ -100,6 +101,17 @@ describe("generatePlan strength cycle", () => {
     expect(size.blocks).toEqual([]);
     expect(size.notes.join(" ")).not.toMatch(/cycle/);
     expect(toPlan(size, "id", "t")).not.toHaveProperty("blocks");
+  });
+
+  // Bug: a minor's plan ends in max attempts, or loses them without a word.
+  it("gives a lifter who can be under 18 the same sessions without a cycle, and says so", () => {
+    const shape = (p: GeneratedPlan) => p.sessions.map((s) => [s.name, s.exercises]);
+    const minor = ok(generatePlan(base({ goal: "strength", under18: true })));
+    expect(minor.blocks).toEqual([]);
+    expect(minor.notes.join(" ")).toMatch(/under 18.*no max test/);
+    expect(minor.notes.join(" ")).not.toMatch(/test week/);
+    expect(shape(minor)).toEqual(shape(ok(generatePlan(base({ goal: "strength" })))));
+    expect(ok(generatePlan(base({ goal: "hypertrophy", under18: true }))).notes.join(" ")).not.toMatch(/under 18/);
   });
 });
 

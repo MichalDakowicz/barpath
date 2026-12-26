@@ -16,9 +16,9 @@ import { TextButton } from "../ui/TextButton";
 import { Body, H2 } from "../ui/Type";
 
 /** Chat with the coach. Replies stream in; a plan the coach puts forward is a card in the turn that brought it. */
-export function Coach() {
+export function Coach({ userId }: { userId: string }) {
   const { colors } = useTheme();
-  const chat = useCoachChat();
+  const chat = useCoachChat(userId);
   const { chat: control, rows, items, replying, submit } = chat;
   const plans = usePlans();
   const sets = useSets();

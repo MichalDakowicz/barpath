@@ -123,6 +123,8 @@ const SCHEMES: Record<Goal, Scheme> = {
 
 export interface GenerateInput {
   goal: Goal;
+  /** From canBeUnder18: the plan then has no strength cycle, because that ends in a max test. */
+  under18: boolean;
   daysPerWeek: number;
   /** The active gym; null: assume a full commercial gym. */
   gym: Gym | null;
@@ -146,7 +148,7 @@ export interface GeneratedPlan {
   name: string;
   trainingDays: number[];
   sessions: PlanSession[];
-  /** A strength cycle over the sessions; empty for size plans. */
+  /** A strength cycle over the sessions; empty for size plans and for a lifter who can be under 18. */
   blocks: PlanBlock[];
   /** Plain-language assumptions and gaps, for the coach to tell the lifter. */
   notes: string[];
@@ -219,7 +221,9 @@ export function generatePlan(input: GenerateInput): GeneratedPlan | { error: str
   if (trimmed) notes.push(`Sessions are trimmed to fit about ${input.sessionMinutes} minutes: the last accessories are left out.`);
   notes.push(`Loads start at about RIR ${scheme.mainRir} (two reps in reserve) from your e1RMs and are rounded to your plates.`);
 
-  const blocks = input.goal === "hypertrophy" ? [] : strengthCycle(input.newId);
+  const cycle = input.goal !== "hypertrophy";
+  const blocks = cycle && !input.under18 ? strengthCycle(input.newId) : [];
+  if (cycle && input.under18) notes.push("Going by your birth year you may be under 18, so this plan has no strength cycle and no max test: the same sessions come every week.");
   if (blocks.length) {
     const weeks = blocks.reduce((n, b) => n + b.weeks, 0);
     notes.push(`Runs a strength cycle of ${weeks} weeks (${blocks.map((b) => `${BLOCK_LABEL[b.kind].toLowerCase()} ${b.weeks}`).join(", ")}). The sessions are the template; each week's sets, reps, RIR and loads come from the block, and the test week is a max day for the main lift.`);

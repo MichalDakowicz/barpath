@@ -80,7 +80,7 @@ export function App() {
     }
   }, [userId]);
 
-  useEffect(() => endSessionChat, [userId]);
+  useEffect(() => () => endSessionChat(userId), [userId]);
 
   const { profile, update, error } = useProfile(userId);
   // What the screens read: the active gym's bar and plates over the profile's.
@@ -131,7 +131,7 @@ export function App() {
         ) : page === "plans" ? (
           <Plans planId={param} sessionId={sub} />
         ) : page === "coach" ? (
-          <Coach signedIn={!!session} />
+          <Coach userId={userId} />
         ) : page === "history" ? (
           <History profile={live} />
         ) : page === "profile" ? (

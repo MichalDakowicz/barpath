@@ -13,19 +13,19 @@ import { Composer } from "../ui/Composer";
 import "./coach.css";
 
 /** Chat with the coach. Replies stream in; a plan the coach puts forward is a card in the turn that brought it. */
-export function Coach({ signedIn }: { signedIn: boolean }) {
-  if (!signedIn) {
+export function Coach({ userId }: { userId: string | undefined }) {
+  if (!userId) {
     return (
       <div className="empty">
         <p>Sign in with Google to talk to the coach.</p>
       </div>
     );
   }
-  return <CoachChat />;
+  return <CoachChat userId={userId} />;
 }
 
-function CoachChat() {
-  const chat = useCoachChat();
+function CoachChat({ userId }: { userId: string }) {
+  const chat = useCoachChat(userId);
   const { chat: control, rows, items, submit } = chat;
   const plans = usePlans();
   const sets = useSets();
