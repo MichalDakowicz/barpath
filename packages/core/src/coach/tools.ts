@@ -1,6 +1,7 @@
 import { calcE1rm, calcLoad, calcPlates, weeklyVolume } from "./calc";
 import type { ExerciseLookup } from "../exercises";
 import { HEALTH_NOTES } from "./healthNote";
+import { NOTE_TOPICS } from "./noteWords";
 import type { LoggedSet } from "../pr";
 import type { PlateStock } from "../plates";
 
@@ -72,6 +73,15 @@ export const READ_TOOLS: CoachToolSpec[] = [
   },
 ];
 
+const NOTE_HEALTH = str("Only for these two. stop_sign: a symptom or condition a doctor has to look at before they train; no plan can be proposed until it is cleared. cleared: they say a doctor cleared them for training, or that the stop sign was a mistake. The date is added for you.", { enum: Object.keys(HEALTH_NOTES) });
+
+/** save_note for an agent outside the app: its chat is not ours, so nothing can check its words. */
+export const AGENT_SAVE_NOTE: CoachToolSpec = {
+  name: "save_note",
+  description: "Remember a lasting fact about the lifter (an injury, a preference, a schedule limit). One short sentence.",
+  parameters: obj({ note: str("The fact", { maxLength: 500 }), health: NOTE_HEALTH }, ["note"]),
+};
+
 /** Write tools. None edits a plan: propose_plan_change creates a proposal the lifter accepts, edits or rejects. */
 export const WRITE_TOOLS: CoachToolSpec[] = [
   {
@@ -99,11 +109,12 @@ export const WRITE_TOOLS: CoachToolSpec[] = [
   },
   {
     name: "save_note",
-    description: "Remember a lasting fact about the lifter (an injury, a preference, a schedule limit). One short sentence.",
+    description: "Remember a lasting fact about the lifter (an injury, a preference, a schedule limit) in their own words.",
     parameters: obj(
       {
-        note: str("The fact", { maxLength: 500 }),
-        health: str("Only for these two. stop_sign: a symptom or condition a doctor has to look at before they train; no plan can be proposed until it is cleared. cleared: they say a doctor cleared them for training, or that the stop sign was a mistake. The date is added for you.", { enum: Object.keys(HEALTH_NOTES) }),
+        note: str("The lifter's words, copied from one of their messages exactly as they stand there: no word of yours, none left out in between. Keep a \"no\" or \"not\" that belongs to them.", { maxLength: 450 }),
+        topic: str("What the words are about, shown in front of them. Needed when they do not say it themselves, like \"Nothing\".", { enum: NOTE_TOPICS }),
+        health: NOTE_HEALTH,
       },
       ["note"],
     ),

@@ -1,14 +1,15 @@
 // The coach on Claude: Anthropic's own Messages API, with prompt caching, and two agents. The coach
 // (Haiku) talks to the lifter. Plan work goes to the planner (Sonnet), which runs inside the coach's
-// plan_work tool and answers it with a short summary. Everything here speaks CoachEvents, like runCoach.
+// plan_work tool. A card it saves ends the turn with the planner's own words for the lifter; without a card
+// it answers the coach with a short summary. Everything here speaks CoachEvents, like runCoach.
 // A key never appears in an error, and nothing here logs.
 
 import type Anthropic from "npm:@anthropic-ai/sdk@1.25.0";
 import {
   CLAUDE_BASE_URL, CLAUDE_COACH_MODEL, CLAUDE_COACH_PROMPT, CLAUDE_COACH_TOOLS, CLAUDE_PLANNER_MODEL, CLAUDE_PLANNER_PROMPT, CLAUDE_PLANNER_TOOLS, PLANNER_FACTS, PLAN_WORK_MAX, PROPOSING_TOOLS,
-  coachContext, plannerBrief,
+  coachContext, plannerBrief, planReply, planWordsMissing,
 } from "./core.js";
-import { asText, askText, BREAK, callTool, type CoachEvent, type CoachRun, FALLBACK } from "./coachLoop.ts";
+import { asText, askText, BREAK, callTool, type CoachEvent, type CoachRun, FALLBACK, liveText, say } from "./coachLoop.ts";
 import { LlmError, type ToolSpec } from "./llm.ts";
 import { appGuideSpec, appPlanningGuide, plannerGuide } from "./planningGuide.ts";
 
@@ -52,7 +53,6 @@ const MAX_RETRY_AFTER = 10;
 
 const REFUSED = "I can't help with that one. Try asking it another way.";
 const TIME_UP = "I ran out of time before I could finish that. Ask me again, or for a smaller part.";
-const TIME_UP_CARD = "The card is ready for you to look at. I ran out of time to say more about it.";
 const CUT_OFF = "That got too long and I had to stop there. Ask me for a smaller part.";
 
 /** Faster than the models usually write: an unfinished request should count a little too much, not too little. */
@@ -136,10 +136,11 @@ function parseArgs(raw: string): Record<string, unknown> | null {
 }
 
 /**
- * One request: yields the text as it is written, returns the whole answer, and always reports what it
- * used. `signal` gives it up, `up` says that time ran out: then what came so far is the answer.
+ * One request: yields the text as it is written, as far as `live` lets it, returns the whole answer, and
+ * always reports what it used. `signal` gives it up, `up` says that time ran out: then what came so far is
+ * the answer.
  */
-async function* request(c: Claude, agent: Agent, messages: Message[], signal?: AbortSignal, up?: AbortSignal): AsyncGenerator<CoachEvent, Answer> {
+async function* request(c: Claude, agent: Agent, messages: Message[], live: ReturnType<typeof liveText>, signal?: AbortSignal, up?: AbortSignal): AsyncGenerator<CoachEvent, Answer> {
   // Raw events instead of the SDK's own message builder: blocks go back exactly as they came.
   const blocks: Record<string, unknown>[] = [];
   const inputs: string[] = [];
@@ -187,7 +188,7 @@ async function* request(c: Claude, agent: Agent, messages: Message[], signal?: A
           if (d.type === "text_delta") {
             block.text = `${block.text ?? ""}${d.text}`;
             written += d.text.length;
-            yield { type: "text", delta: d.text };
+            yield* say(live.add(d.text));
           } else if (d.type === "thinking_delta") {
             block.thinking = `${block.thinking ?? ""}${d.thinking}`;
             written += d.thinking.length;
@@ -236,50 +237,48 @@ async function* request(c: Claude, agent: Agent, messages: Message[], signal?: A
 /** A topic of the guide goes back whole and as it is; every other result is data with a limit. */
 const resultText = (name: string, out: unknown) => (name === appGuideSpec.name && typeof out === "string" ? out : asText(out));
 
-/** An agent's whole turn: ask, run the tools it wants, repeat until it answers in plain text. */
-async function* runAgent(c: Claude, agent: Agent, first: Message[], run: Pick<CoachRun, "runTool" | "signal"> & { up: AbortSignal; timeUp?: () => string }): AsyncGenerator<ClaudeEvent> {
+/** An agent's whole turn: ask, run the tools it wants, repeat until it answers in plain text or a tool leaves a `reply` to end with. */
+async function* runAgent(c: Claude, agent: Agent, first: Message[], run: Pick<CoachRun, "runTool" | "signal"> & { up: AbortSignal; reply?: () => string }): AsyncGenerator<ClaudeEvent> {
   const messages = [...first];
   const earlier: string[] = [];
+  const live = liveText();
   const failed = (sentence: string) => ({ type: "done" as const, text: [...earlier, sentence].join(BREAK), failed: true as const });
 
   for (let step = 0; step < agent.maxSteps; step++) {
-    const answer = yield* request(c, agent, messages, run.signal, run.up);
+    const answer = yield* request(c, agent, messages, live, run.signal, run.up);
     const text = answer.text.trim();
 
     if (answer.stop === "end_turn" && text) {
+      yield* say(live.rest());
       yield { type: "done", text: [...earlier, answer.text].join(BREAK) };
       return;
     }
     if (answer.stop !== "tool_use" || !answer.calls.length) {
       const sentence =
         answer.stop === "refusal" ? REFUSED
-        : answer.stop === OUT_OF_TIME ? (run.timeUp?.() ?? TIME_UP)
+        : answer.stop === OUT_OF_TIME ? TIME_UP
         : answer.stop === "max_tokens" || answer.stop === "model_context_window_exceeded" ? CUT_OFF
         : FALLBACK;
-      if (text) {
-        yield { type: "text", delta: BREAK };
-        // What a refused answer said before it stopped is not an answer.
-        if (answer.stop !== "refusal") earlier.push(text);
-      }
-      yield { type: "text", delta: sentence };
+      yield* say(live.rest() + (text ? BREAK : "") + sentence);
+      // What a refused answer said before it stopped is not an answer.
+      if (text && answer.stop !== "refusal") earlier.push(text);
       yield failed(sentence);
       return;
     }
 
     if (text) {
       earlier.push(text);
-      yield { type: "text", delta: BREAK };
+      yield* say(live.add(BREAK));
     }
-    // Plan work costs minutes and money, and what the lifter answers can change it.
+    // Plan work costs minutes and money and can end the turn. So what the lifter answers comes first, and so
+    // does a note that was refused: nobody would send it again.
     const asking = answer.calls.some((call) => call.name === "ask_user");
-    const waits = (name: string) => asking && name === "plan_work";
-    for (const call of answer.calls) if (!waits(call.name)) yield { type: "tool", name: call.name };
+    const start = (call: Answer["calls"][number]) => callTool({ tools: agent.tools, runTool: run.runTool }, call.name, call.args);
+    for (const call of answer.calls) if (!(asking && call.name === "plan_work")) yield { type: "tool", name: call.name };
+    const others = await Promise.all(answer.calls.map((call) => (call.name === "plan_work" ? undefined : start(call))));
+    const wait = asking ? "the lifter answers your question first" : others.some((r) => r?.failed) ? "another call of this step failed, see to that first" : "";
     const results = await Promise.all(
-      answer.calls.map((call) =>
-        waits(call.name)
-          ? { out: { error: "not started: the lifter answers your question first" }, failed: true, ask: undefined }
-          : callTool({ tools: agent.tools, runTool: run.runTool }, call.name, call.args),
-      ),
+      answer.calls.map((call, i) => others[i] ?? (wait ? { out: { error: `not started: ${wait}` }, failed: true, ask: undefined } : start(call))),
     );
     messages.push(
       { role: "assistant", content: answer.content },
@@ -291,8 +290,14 @@ async function* runAgent(c: Claude, agent: Agent, first: Message[], run: Pick<Co
       yield { type: "done", text: askText(earlier, ask.question), ask };
       return;
     }
+    const reply = run.reply?.();
+    if (reply) {
+      yield* say(live.rest() + reply);
+      yield { type: "done", text: [...earlier, reply].join(BREAK) };
+      return;
+    }
   }
-  yield { type: "text", delta: FALLBACK };
+  yield* say(live.rest() + FALLBACK);
   yield failed(FALLBACK);
 }
 
@@ -318,11 +323,12 @@ function turnClock(): Clock {
   return { up: AbortSignal.timeout(CLAUDE_TURN_MS), left: () => end - performance.now() };
 }
 
-/** The plan_work tool: one planner run a turn, a second only when the first one failed without leaving a card. */
+/** The plan_work tool: one planner run a turn, a second only when the first one failed. `reply` is what the lifter hears once a card is saved. */
 function planWork(c: Claude, run: ClaudeRun, chat: Turn, clock: Clock) {
   let runs = 0;
   let blocked = "";
   let card = "";
+  let reply = "";
   const start = async (args: Record<string, unknown>): Promise<unknown> => {
     const texts = [args.task, args.lifter_wants, args.health].map((v) => (typeof v === "string" ? v.trim() : ""));
     if (texts.some((t) => !t || t.length > PLAN_WORK_MAX)) throw new Error(`task, lifter_wants and health must be 1 to ${PLAN_WORK_MAX} characters`);
@@ -333,13 +339,27 @@ function planWork(c: Claude, run: ClaudeRun, chat: Turn, clock: Clock) {
     blocked = "the planner is already at work; use its answer";
     runs++;
 
+    /** The last proposal that got as far as the count, for keep_plan. */
+    let proposal: { name: string; args: Record<string, unknown> } | undefined;
+    let sentBack = false;
     const runTool = async (name: string, toolArgs: Record<string, unknown>) => {
       if (!PROPOSING_TOOLS.includes(name)) return await run.runTool(name, toolArgs);
-      if (card) throw new Error("a card is already saved; finish with your summary");
+      if (card) throw new Error("a card is already being saved");
+      const keeps = name === "keep_plan";
+      if (!keeps) proposal = undefined;
+      else if (!proposal) throw new Error("there is nothing to keep; send the plan or the change itself, whole");
+      // Once: a plan that was paid for is not lost over its words. planReply then says what they lack.
+      const missing: string[] = keeps || sentBack ? [] : planWordsMissing(name, toolArgs);
+      if (missing.length) {
+        sentBack = true;
+        throw new Error(`Not saved, the lifter would not know how to run it: ${missing.join("; ")}. Send the call again whole.`);
+      }
+      proposal ??= { name, args: toolArgs };
       card = "saving";
       try {
         const out = await run.runTool(name, toolArgs);
         card = "saved";
+        reply = planReply(proposal.name, proposal.args, keeps ? toolArgs.reason : undefined);
         return out;
       } catch (e) {
         card = "";
@@ -352,9 +372,9 @@ function planWork(c: Claude, run: ClaudeRun, chat: Turn, clock: Clock) {
     try {
       const up = AbortSignal.any([AbortSignal.timeout(time), clock.up]);
       const facts = await Promise.all(PLANNER_FACTS.map(async (name) => [name, asText((await callTool({ tools: PLANNER_TOOLS, runTool }, name, {})).out)] as const));
-      const brief = plannerBrief({ day: run.day, task, lifterWants, health, chat: chat.slice(-PLANNER_CHAT), facts });
+      const brief = plannerBrief({ day: run.day, task, lifterWants, health, tone: run.tone, chat: chat.slice(-PLANNER_CHAT), facts });
       const agent = { model: CLAUDE_PLANNER_MODEL, prompt: PLANNER_PROMPT, tools: PLANNER_TOOLS, maxSteps: PLANNER_STEPS, maxTokens: PLANNER_MAX_TOKENS };
-      for await (const ev of runAgent(c, agent, [{ role: "user", content: brief }], { runTool, signal: run.signal, up })) {
+      for await (const ev of runAgent(c, agent, [{ role: "user", content: brief }], { runTool, signal: run.signal, up, reply: () => reply })) {
         if (ev.type === "tool") run.onPlannerTool?.(ev.name);
         else if (ev.type === "done" && !("failed" in ev)) summary = ev.text.replaceAll(BREAK, "\n\n");
       }
@@ -363,19 +383,16 @@ function planWork(c: Claude, run: ClaudeRun, chat: Turn, clock: Clock) {
       if (!(e instanceof LlmError)) throw e;
       problem = e.status ? `the provider answered ${e.status}${e.detail && `: ${e.detail}`}` : "it lost its connection";
     }
-    // The card is a fact whatever the planner said, or did not live to say.
+    // The turn ends here with `reply`, so no model reads this.
+    if (reply) return { card_saved: true };
     if (summary) {
       blocked = "the planner has already run this turn; use its answer";
-      return { card_saved: card === "saved", summary };
-    }
-    if (card) {
-      blocked = "a card is already saved this turn";
-      return { card_saved: true, problem: "The card is saved, but the planner stopped before its summary. Tell the lifter to look at the card." };
+      return { card_saved: false, summary };
     }
     blocked = runs < PLANNER_RUNS ? "" : "the planner failed again; tell the lifter and stop here";
     throw new Error(`the planner failed: ${problem}. No card was saved.`);
   };
-  return { start, cardSaved: () => card === "saved" };
+  return { start, reply: () => reply };
 }
 
 /** The coach's turn on Claude: the same events as runCoach. */
@@ -390,7 +407,7 @@ export function runClaude(c: Claude, turn: ClaudeRun): AsyncGenerator<ClaudeEven
   return runAgent(c, agent, history, {
     signal: run.signal,
     up: clock.up,
-    timeUp: () => (plan.cardSaved() ? TIME_UP_CARD : TIME_UP),
+    reply: plan.reply,
     runTool: (name, args) => (name === "plan_work" ? plan.start(args) : run.runTool(name, args)),
   });
 }
@@ -398,7 +415,7 @@ export function runClaude(c: Claude, turn: ClaudeRun): AsyncGenerator<ClaudeEven
 /** One tiny request, to show that a key works. */
 export async function testClaude(c: Claude, signal: AbortSignal): Promise<string> {
   const agent = { model: CLAUDE_COACH_MODEL, prompt: "Reply with the single word: ok", tools: [], maxSteps: 1, maxTokens: 1024 };
-  const answer = request(c, agent, [{ role: "user", content: "Say ok." }], signal);
+  const answer = request(c, agent, [{ role: "user", content: "Say ok." }], liveText(), signal);
   for (;;) {
     const { done, value } = await answer.next();
     if (done) return value.text.trim().slice(0, 80);

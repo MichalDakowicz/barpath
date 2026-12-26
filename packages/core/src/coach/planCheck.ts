@@ -30,6 +30,8 @@ export interface PlanFault {
   key: string;
   /** How far outside the range. */
   off: number;
+  /** The number the plan has, as `text` writes it. */
+  value: string;
   text: string;
 }
 
@@ -126,8 +128,8 @@ export function checkPlan(p: PlanCheckInput): PlanCheck {
   const faults: PlanFault[] = [];
   const outside = (key: string, value: number, [low, high]: readonly [number, number], text: (wants: string) => string) => {
     const wants = high === Infinity ? `at least ${low}` : low === -Infinity ? `at most ${high}` : `${low} to ${high}`;
-    if (value < low) faults.push({ key: `${key}:low`, off: low - value, text: text(wants) });
-    if (value > high) faults.push({ key: `${key}:high`, off: value - high, text: text(wants) });
+    if (value < low) faults.push({ key: `${key}:low`, off: low - value, value: n(value), text: text(wants) });
+    if (value > high) faults.push({ key: `${key}:high`, off: value - high, value: n(value), text: text(wants) });
   };
 
   // Two sessions on three days: each comes round one and a half times a week.
@@ -194,6 +196,10 @@ export function checkPlan(p: PlanCheckInput): PlanCheck {
   ].filter(Boolean).join(" ");
   return { faults, counted };
 }
+
+/** The faults whose number the text does not give. */
+export const faultsNotIn = (text: string, faults: readonly PlanFault[]): PlanFault[] =>
+  faults.filter((f) => !new RegExp(`(?<!\\d|\\d[.,])${f.value.replace(".", "[.,]")}(?!\\d|[.,]\\d)`).test(text));
 
 /** What a change made worse: faults the plan did not have before, and old ones that grew. */
 export function newFaults(before: PlanCheck, after: PlanCheck): PlanFault[] {
