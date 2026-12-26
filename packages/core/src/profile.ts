@@ -64,6 +64,9 @@ export const profileFromRow = (row: ProfileRow): Profile => ({
   height_cm: num(row.height_cm),
 });
 
+/** Whether someone may still be under 18: turning 18 this year can still mean 17 today. False when the year is unknown. */
+export const canBeUnder18 = (birthYear: number | null | undefined, now = new Date()): boolean => birthYear != null && now.getFullYear() - birthYear <= 18;
+
 export interface Option<T extends string> {
   value: T;
   label: string;

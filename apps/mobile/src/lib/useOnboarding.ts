@@ -70,8 +70,8 @@ export function useOnboarding({ userId, profile, update, rerun, onDone }: Option
   const generated = useMemo(() => {
     if (step !== "plan") return null;
     const bestE1rms = Object.fromEntries(summarize(sets).map((l) => [l.exerciseId, l.e1rm]));
-    return generatePlan(onboardingGenerateInput(answers, { goal: profile.goal, gym: activeGym(gyms), bar: profile.bar_kg, bestE1rms, newId: randomUUID }));
-  }, [step, answers, profile.goal, profile.bar_kg, gyms, sets]);
+    return generatePlan(onboardingGenerateInput(answers, { goal: profile.goal, birthYear: profile.birth_year, gym: activeGym(gyms), bar: profile.bar_kg, bestE1rms, newId: randomUUID }));
+  }, [step, answers, profile.goal, profile.birth_year, profile.bar_kg, gyms, sets]);
 
   const skip = () => setState((s) => advance(s, true));
   const next = (skipped = false) => setState((s) => advance(s, skipped));

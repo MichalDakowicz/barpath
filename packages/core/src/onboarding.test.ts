@@ -78,7 +78,7 @@ describe("onboardingProfilePatch", () => {
 });
 
 describe("onboardingGenerateInput", () => {
-  const lookups = { goal: "hybrid" as const, gym: null, bestE1rms: { squat: 150, bench: 90 }, newId: () => "id" };
+  const lookups = { goal: "hybrid" as const, birthYear: null, gym: null, bestE1rms: { squat: 150, bench: 90 }, newId: () => "id" };
 
   it("defaults goal and days, merges the better e1RM and reads prefs", () => {
     const input = onboardingGenerateInput(
@@ -95,6 +95,18 @@ describe("onboardingGenerateInput", () => {
   it("passes priority lifts for strength only", () => {
     expect(onboardingGenerateInput({ goal: "strength", priority: ["bench"] }, lookups).priority).toEqual(["bench"]);
     expect(onboardingGenerateInput({ goal: "hypertrophy", priority: ["bench"] }, lookups).priority).toBeUndefined();
+  });
+
+  // Bugs: a 17-year-old's first plan has max attempts, also when they turn 18 later this year or skipped the
+  // question on a second run; or an adult, or someone who never gave an age, loses the cycle.
+  it("gives no strength cycle to someone who can be under 18", () => {
+    const blocks = (age: number | undefined, birthYear: number | null = null) => {
+      const p = generatePlan(onboardingGenerateInput({ goal: "strength", age }, { ...lookups, birthYear }, now));
+      return "error" in p ? p.error : p.blocks.map((b) => b.kind);
+    };
+    const cycle = ["accumulation", "deload", "intensification", "realization", "test", "deload"];
+    expect([blocks(17), blocks(18), blocks(undefined, 2009), blocks(undefined, 2008)]).toEqual([[], [], [], []]);
+    expect([blocks(19), blocks(undefined, 2007), blocks(undefined), blocks(30, 2009)]).toEqual([cycle, cycle, cycle, cycle]);
   });
 });
 

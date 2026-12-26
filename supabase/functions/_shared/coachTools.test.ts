@@ -120,9 +120,38 @@ test("a plan of the coach's own is checked and stored as a new-plan proposal", a
 
   const peak = plan("squat", { blocks: [{ kind: "accumulation", weeks: 4 }, { kind: "test", weeks: 1 }] });
   await run("propose_plan", peak);
-  birth_year = 2009;
-  await assert.rejects(run("propose_plan", peak), /under 18/);
+  // now() is in 2026: 18 years since 2008 can still mean 17.
+  for (birth_year of [2009, 2008]) await assert.rejects(run("propose_plan", peak), /under 18/);
   assert.equal(stored.length, 2);
+});
+
+// Bug: a plan built by code gives a minor max attempts, whichever provider answers, because the birth year never gets to the generator.
+test("generate_plan and its draft have no strength cycle for someone who can be under 18", async () => {
+  const drafts = async (birth_year: number | null) => {
+    const stored: { after: { blocks: unknown[] } }[] = [];
+    const db = {
+      from(table: string) {
+        let data: unknown[] = table === "profile" ? [{ goal: "strength", birth_year }] : [];
+        const query: Record<string, unknown> = {
+          in: (_: string, ids: string[]) => ((data = ids.map((id) => ({ id, name: id }))), query),
+          insert: (row: (typeof stored)[number]) => (stored.push(row), query),
+          then: (resolve: (r: unknown) => void) => resolve({ data, error: null }),
+          maybeSingle: () => ((data = data[0] as unknown[] ?? null), query),
+          single: async () => ({ data: { id: "change" }, error: null }),
+        };
+        for (const step of ["select", "eq", "order", "range", "overrideTypes"]) query[step] = () => query;
+        return query;
+      },
+    };
+    const run = coachTools(db as unknown as Parameters<typeof coachTools>[0], now);
+    const draft = (await run("generate_plan_draft", { days_per_week: 3 })) as { blocks: unknown[] };
+    const plan = (await run("generate_plan", { days_per_week: 3 })) as { notes: string[] };
+    return [draft.blocks.length, stored[0]!.after.blocks.length, plan.notes.some((n) => n.includes("under 18"))];
+  };
+  assert.deepEqual(await drafts(2009), [0, 0, true]);
+  assert.deepEqual(await drafts(2008), [0, 0, true]);
+  assert.deepEqual(await drafts(2007), [6, 6, false]);
+  assert.deepEqual(await drafts(null), [6, 6, false]);
 });
 
 // Bugs: every calculation reads the same 90 days of sets again, a dozen times in one planner run; or one failed read breaks all later ones.

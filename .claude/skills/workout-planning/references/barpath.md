@@ -86,7 +86,7 @@ With blocks, the sessions are the **template of week 1**. The app calculates eac
 
 Default cycle: accumulation 4, deload 1, intensification 3, realization 1, test 1, deload 1 = 11 weeks. Sets are cut from the end. Failure and drop sets stay as written, except in deload and test weeks, where they are removed.
 
-**Who gets which blocks.** The draft gives everyone except size lifters the default cycle with max attempts, also beginners and minors. Change it before saving:
+**Who gets which blocks.** The draft gives the default cycle with max attempts to everyone, beginners too, except size lifters and those who by birth year can be under 18. Change it before saving:
 
 | Lifter | `blocks` |
 |---|---|
@@ -180,11 +180,11 @@ The phone proposes them after a week with feedback; the lifter accepts. Do not b
 
 ## Fix the draft
 
-`generate_plan_draft` uses goal, gym, preferences and e1RMs. It **ignores** minutes, experience, age, health, priority lifts and notes, so run the checklist on it and edit.
+`generate_plan_draft` uses goal, gym, preferences and e1RMs. Of the birth year it only reads whether they can be under 18: then it has no blocks. It **ignores** minutes, experience, any other age, health, priority lifts and notes, so run the checklist on it and edit.
 
 | The draft | Change |
 |---|---|
-| Same volume at every experience level, max attempts for all but size | compare with the volume range; set `blocks` by the table above |
+| Same volume at every experience level, max attempts for beginners and for those who do not want them | compare with the volume range; set `blocks` by the table above |
 | Main lifts at 2 RIR (4 or 5 reps) | with blocks: 4 reps at 3 RIR and a new load |
 | Accessories of a size plan at 1 RIR | 2 RIR, or the suggested weight never goes up |
 | Loads from all-time bests | check the date in `get_history`; older than 3 months: leave the weight out |
