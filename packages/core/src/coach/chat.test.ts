@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { chatView, createCoachChat, type ChatClient } from "./chat";
+import { createCoachChat } from "./chat";
+import { chatView, type ChatClient } from "./chatState";
 import type { ChatMessage, CoachChange, CoachEvent } from "./client";
 
 interface Call {
@@ -200,6 +201,21 @@ describe("opening the chat", () => {
     expect(chat.getState().changes).toEqual([change]);
   });
 
+  // Bug: a slow look that started before the lifter accepted a card puts its buttons back.
+  it("lets a later look at the changes win over an earlier, slower one", async () => {
+    const { client } = fake();
+    const chat = make(client);
+    const answers: ((c: CoachChange[]) => void)[] = [];
+    client.changes = () => new Promise((resolve) => answers.push(resolve));
+    void chat.refreshChanges();
+    void chat.refreshChanges();
+    answers[1]!([{ id: "c", status: "applied" } as CoachChange]);
+    await flush();
+    answers[0]!([{ id: "c", status: "proposed" } as CoachChange]);
+    await flush();
+    expect(chat.getState().changes.map((c) => c.status)).toEqual(["applied"]);
+  });
+
   it("keeps a turn going with no subscriber and stops everything on dispose", async () => {
     const { client, calls } = fake();
     const chat = make(client);
@@ -251,5 +267,100 @@ describe("who answers", () => {
     chat.retry(chat.getState().items.at(-1)!.id);
     await flush();
     expect(calls[1]!.opts.provider).toBe("anthropic");
+  });
+});
+
+describe("an answer whose connection is gone", () => {
+  const talk = async (provider: string, spoken = "On it.") => {
+    const f = fake();
+    const chat = createCoachChat({ client: f.client, loadErrorText: "load failed", lookMs: 4000, providers: { current: () => provider, keep: () => provider, others: () => [] } });
+    chat.resume();
+    await flush();
+    chat.send("new plan");
+    await flush();
+    f.rows.saved = [{ ...row("u", "user", "new plan"), at: new Date().toISOString() }];
+    f.calls[0]!.opts.onAccepted?.();
+    if (spoken) text(f.calls[0]!, spoken);
+    await flush();
+    const drop = async () => {
+      f.calls[0]!.emit({ type: "error", status: 0, dropped: true });
+      f.calls[0]!.end();
+      await flush();
+    };
+    return { ...f, chat, drop, shown: () => chat.getState().items.map((m) => m.content) };
+  };
+  const answer = [row("a", "assistant", "On it."), row("b", "assistant", "Here it is.")];
+
+  // Bug: the drop shows Retry, and the resend stops the plan the server is still paid to make.
+  it("offers no resend while the server works on, and shows the answer once, without a double", async () => {
+    const { chat, rows, drop, shown } = await talk("anthropic");
+    await drop();
+    expect(chat.getState()).toMatchObject({ waiting: true, error: null, retry: null });
+    await vi.advanceTimersByTimeAsync(9000);
+    expect(shown()).toEqual(["new plan", "On it."]);
+    rows.saved = [...rows.saved, ...answer];
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(shown()).toEqual(["new plan", "On it.", "Here it is."]);
+    expect(chat.getState()).toMatchObject({ waiting: false, said: "On it. Here it is." });
+  });
+
+  // Bug: other providers stop with the connection, so the chat promises an answer that never comes.
+  it("stays an error with Retry for a provider that stops at a drop", async () => {
+    const { chat, drop, calls } = await talk("gemini");
+    await drop();
+    expect(chat.getState()).toMatchObject({ waiting: false, retry: "send" });
+    chat.recover();
+    await flush();
+    expect(calls[1]!.message).toBe("new plan");
+    expect(chat.getState().items.map((m) => m.content)).toEqual(["new plan"]);
+  });
+
+  // Bug: the server itself reports a failure with status 0; waiting for it would last 5 minutes for nothing.
+  it("does not wait after an error the server reported", async () => {
+    const { chat, calls } = await talk("anthropic");
+    calls[0]!.emit({ type: "error", status: 0 });
+    calls[0]!.end();
+    await flush();
+    expect(chat.getState()).toMatchObject({ waiting: false, retry: "send" });
+  });
+
+  // Bug: the phone slept, the stream is dead without an error, and the dots go on for ever.
+  it("finds the answer after coming back to a stream that went silent, and only looks while on screen", async () => {
+    const { chat, client, rows, shown } = await talk("anthropic");
+    const looks = vi.spyOn(client, "history");
+    chat.pause();
+    rows.saved = [...rows.saved, ...answer];
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(looks).not.toHaveBeenCalled();
+    chat.resume();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(shown()).toEqual(["new plan", "On it.", "Here it is."]);
+    expect(chat.getState().live).toBeNull();
+  });
+
+  it("waits again after a page reload, and gives up with a way to send again", async () => {
+    const { client, calls } = fake([{ ...row("u", "user", "new plan"), at: new Date().toISOString() }]);
+    const chat = createCoachChat({ client, loadErrorText: "x", providers: { current: () => "anthropic", keep: (x) => x, others: () => [] } });
+    chat.resume();
+    await flush();
+    expect(chat.getState().waiting).toBe(true);
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    expect(chat.getState()).toMatchObject({ waiting: true, error: null });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(chat.getState()).toMatchObject({ waiting: false, retry: "send" });
+    expect(chat.getState().error).toMatch(/No answer came/);
+    chat.recover();
+    await flush();
+    expect(calls[0]!.message).toBe("new plan");
+  });
+
+  // Bug: what the lifter read of the first answer disappears when they write on during the wait.
+  it("keeps what was seen as a cut-off reply when the lifter writes on", async () => {
+    const { chat, calls, drop } = await talk("anthropic");
+    await drop();
+    chat.send("make it 3 days");
+    await flush();
+    expect(calls[1]!.opts.partial).toBe("On it.");
+    expect(chat.getState().items.map((m) => [m.content, !!m.interrupted])).toEqual([["new plan", false], ["On it.", true], ["make it 3 days", false]]);
   });
 });

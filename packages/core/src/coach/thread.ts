@@ -1,8 +1,9 @@
 import { isAdjustmentSummary } from "../adjust";
-import type { ChatState } from "./chat";
+import type { ChatState } from "./chatState";
 import type { CoachChange } from "./client";
 import { suggestedReplies } from "./openers";
-import { isLocal, visibleBubbles, type ChatItem } from "./turn";
+import { coachToolLabel } from "./toolLabels";
+import { bubbleCount, isLocal, lastIndex, visibleBubbles, type ChatItem } from "./turn";
 
 // The chat as rows from top to bottom: messages, and each change under the turn that made it. A change
 // carries no link to its turn, only the time it was saved, so the times decide.
@@ -16,7 +17,7 @@ export type ChatRow =
   /** Settled changes from before the loaded chat, together on one line. */
   | { kind: "earlier"; key: string; changes: CoachChange[] }
   | { kind: "live"; key: string; text: string; lead: boolean }
-  | { kind: "typing"; key: string; tool: string | null; lead: boolean }
+  | { kind: "typing"; key: string; /** What the coach is doing, when that is known. */ label: string | null; lead: boolean }
   | { kind: "error"; key: string; text: string; retry: boolean }
   | { kind: "replies"; key: string; replies: readonly string[] };
 
@@ -46,11 +47,6 @@ function turnsOf(items: readonly ChatItem[]): Turn[] {
 }
 
 const startOf = (t: Turn) => (t.user ? time(t.user) : time(t.items[0]!) - TURN_MS);
-
-const lastIndex = <T>(list: readonly T[], test: (x: T) => boolean): number => {
-  for (let i = list.length - 1; i >= 0; i--) if (test(list[i]!)) return i;
-  return -1;
-};
 
 /** Index of the last turn that had started by `at`; -1 when the change is older than every turn. Messages not reloaded from the server carry this device's clock, so they don't count. */
 const lastStarted = (turns: readonly Turn[], at: number): number => lastIndex(turns, (t) => !(t.user && isLocal(t.user)) && startOf(t) <= at);
@@ -90,12 +86,13 @@ function dayTitle(day: number, now: Date): string {
   return (new Date(day).getFullYear() === now.getFullYear() ? thisYear : otherYear).format(day);
 }
 
-export type ThreadState = Pick<ChatState, "items" | "changes" | "live" | "pending" | "tool" | "error" | "retry" | "fresh">;
+export type ThreadState = Pick<ChatState, "items" | "changes" | "live" | "pending" | "tool" | "waiting" | "error" | "retry" | "fresh">;
 
 /** Every row of the chat, in reading order. */
 export function chatRows(s: ThreadState, now = new Date()): ChatRow[] {
   const turns = turnsOf(s.items);
-  const live = s.live ? lastIndex(turns, (t) => !t.user?.unsent) : -1;
+  const busy = s.live !== null || s.waiting;
+  const live = busy ? lastIndex(turns, (t) => !t.user?.unsent) : -1;
   const old: CoachChange[] = [];
   for (const c of [...s.changes].sort((a, b) => time(a) - time(b))) {
     const own = c.kind === "plan" && isAdjustmentSummary(c.summary);
@@ -134,9 +131,9 @@ export function chatRows(s: ThreadState, now = new Date()): ChatRow[] {
   const failed = s.error !== null && s.retry === "send" ? s.items.filter((x) => x.role === "user").at(-1) : undefined;
   const say = (item: ChatItem) => {
     divide(time(item));
-    if (item.options && item === last && !s.live && !s.pending) return rows.push({ kind: "question", key: item.id, item, lead: first() });
+    if (item.options && item === last && !busy && !s.pending) return rows.push({ kind: "question", key: item.id, item, lead: first() });
     // The failed message has its Retry on the error line below it.
-    rows.push({ kind: "message", key: item.id, item, quote: item.replyTo && quoted.get(item.replyTo), lead: item.role === "assistant" && first(), enter: item.enter === true, retry: !!item.unsent && !s.live && item !== failed });
+    rows.push({ kind: "message", key: item.id, item, quote: item.replyTo && quoted.get(item.replyTo), lead: item.role === "assistant" && first(), enter: item.enter === true, retry: !!item.unsent && !busy && item !== failed });
   };
 
   turns.forEach((t, i) => {
@@ -152,19 +149,19 @@ export function chatRows(s: ThreadState, now = new Date()): ChatRow[] {
     for (const c of t.changes) change(c, false);
     for (const c of t.after) change(c, true);
   });
-  if (s.live && live < 0) liveRows();
+  if (busy && live < 0) liveRows();
 
   function liveRows() {
-    const { raw, shown, ended } = s.live!;
-    const bubbles = visibleBubbles(raw, shown);
-    bubbles.forEach((text, i) => rows.push({ kind: "live", key: `live-${i}`, text, lead: first() }));
-    const total = visibleBubbles(raw, Infinity).length;
-    if (shown >= total && !ended) rows.push({ kind: "typing", key: "typing", tool: s.tool, lead: first() });
+    const type = (label: string | null) => rows.push({ kind: "typing", key: "typing", label, lead: first() });
+    if (!s.live) return type("Still working on your answer");
+    const { raw, shown, ended } = s.live;
+    visibleBubbles(raw, shown).forEach((text, i) => rows.push({ kind: "live", key: `live-${i}`, text, lead: first() }));
+    if (shown >= bubbleCount(raw) && !ended) type(s.tool && coachToolLabel(s.tool));
   }
 
   if (s.pending) rows.push({ kind: "message", key: "pending", item: { id: "local-pending", role: "user", content: s.pending.text, at: "" }, quote: s.pending.replyTo && quoted.get(s.pending.replyTo), lead: false, enter: true, retry: false });
   if (s.error !== null) rows.push({ kind: "error", key: "error", text: s.error, retry: s.retry !== null });
-  else if (!s.live && !s.pending && last?.role === "assistant" && !last.options) {
+  else if (!busy && !s.pending && last?.role === "assistant" && !last.options) {
     const replies = suggestedReplies(turns.at(-1)!.changes.at(-1), now);
     if (replies.length) rows.push({ kind: "replies", key: "replies", replies });
   }

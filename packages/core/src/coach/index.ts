@@ -10,6 +10,7 @@ export * from "./generate";
 export * from "./bubbles";
 export * from "./history";
 export * from "./turn";
+export * from "./chatState";
 export * from "./chat";
 export * from "./providers";
 export * from "./feedbackReport";

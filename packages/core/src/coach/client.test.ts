@@ -50,6 +50,10 @@ describe("send", () => {
     expect(await run(backend(new Error("offline")))).toEqual([{ type: "error", status: 0 }]);
     expect(await run(null)).toEqual([{ type: "error", status: 401 }]);
   });
+  // Bug: a proxy closes the stream in the middle; it ends without an error and the half answer passes for a whole one.
+  it("reports a stream that stops before its end as a dropped connection", async () => {
+    expect((await run(backend(new Response('data: {"type":"text","delta":"yo"}\n\n')))).at(-1)).toEqual({ type: "error", status: 0, dropped: true });
+  });
   it("sends the quoted message and the partial reply, and stays quiet when aborted", async () => {
     const b = backend(new Response('data: {"type":"done"}\n\n'));
     await createCoachClient(b).send("why?", () => {}, { replyTo: "m1", partial: "Bench is fine." });

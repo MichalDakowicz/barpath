@@ -1,4 +1,5 @@
 import { exerciseById } from "../exercises";
+import { clock } from "../rest";
 import type { PlanExercise, PlanSession, PlanSet } from "../plan";
 
 const kg = (n: number) => `${Math.round(n * 100) / 100}`;
@@ -43,7 +44,7 @@ function changedPart(was: string, now: string): string {
   return a.join(" ").replace(/,$/, "");
 }
 
-const restText = (rest: number | undefined) => (rest === undefined ? "default rest" : `rest ${rest} s`);
+const restText = (rest: number | undefined) => (rest === undefined ? "default rest" : `rest ${clock(rest)}`);
 
 /** What a coach proposal changes, one line per added, removed or edited session and exercise. */
 export function diffSessions(before: readonly PlanSession[], after: readonly PlanSession[]): DiffLine[] {

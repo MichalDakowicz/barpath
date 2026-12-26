@@ -16,7 +16,7 @@ export interface ChatMessage {
 }
 
 /** What the coach streams back while it works. */
-export type CoachEvent = { type: "text"; delta: string } | { type: "tool"; name: string } | { type: "done" } | { type: "error"; status: number; detail?: string };
+export type CoachEvent = { type: "text"; delta: string } | { type: "tool"; name: string } | { type: "done" } | { type: "error"; status: number; detail?: string; /** The connection broke; the server did not report this itself. */ dropped?: boolean };
 
 export type ChangeStatus = "proposed" | "applied" | "rejected" | "undone";
 
@@ -175,13 +175,19 @@ export function createCoachClient(backend: CoachBackend | null) {
         return onEvent({ type: "error", status: res.status, detail: code });
       }
       opts.onAccepted?.();
+      let ended = false;
       try {
         for await (const ev of sseEvents(res.body as unknown as AsyncIterable<Uint8Array>)) {
-          if (ev && typeof ev === "object") onEvent(ev as CoachEvent);
+          if (!ev || typeof ev !== "object") continue;
+          const event = ev as CoachEvent;
+          ended ||= event.type === "done" || event.type === "error";
+          onEvent(event);
         }
       } catch {
-        if (!opts.signal?.aborted) onEvent({ type: "error", status: 0 });
+        // Told below, like a stream that just stops.
       }
+      // Every turn ends with one of the two; without it the connection was cut.
+      if (!ended && !opts.signal?.aborted) onEvent({ type: "error", status: 0, dropped: true });
     },
 
     /** The saved chat, oldest first. */
