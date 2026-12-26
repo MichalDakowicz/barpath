@@ -107,7 +107,7 @@ export function createCoachChat({ client, loadErrorText, revealMs = 700, lateRel
     set,
     turn: () => turn,
     current: () => providers?.current(),
-    history: client.history,
+    history: () => client.history(),
     lost(patch) {
       set((s) => ({ items: [...s.items, ...seen()], live: null, waiting: false, tool: null, ...patch }));
     },
