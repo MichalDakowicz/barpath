@@ -7,7 +7,7 @@ import { CsvImport } from "./CsvImport";
 const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /** Profile section: export everything, CSV of sets, import an export; sample data in local mode. */
-export function DataSection({ profile, signedIn, onUpdate }: { profile: Profile; signedIn: boolean; onUpdate: (p: Partial<Profile>) => void }) {
+export function DataSection({ profile, signedIn, onUpdate, onImported }: { profile: Profile; signedIn: boolean; onUpdate: (p: Partial<Profile>) => void; onImported: () => void }) {
   const [note, setNote] = useState<string | null>(null);
   const [unit, setUnit] = useState<"kg" | "lb">("kg");
   const [review, setReview] = useState<{ sets: ImportedSet[]; source: string } | null>(null);
@@ -38,7 +38,8 @@ export function DataSection({ profile, signedIn, onUpdate }: { profile: Profile;
       const parsed = parseBackup(await file.text());
       if (!parsed.ok) return parsed.error;
       const r = await importParts(parsed.parts, signedIn, onUpdate);
-      const bits = [count(r.sets, "set"), count(r.plans, "plan"), count(r.workouts, "workout"), count(r.gyms, "gym"), count(r.prefs, "exercise preference"), count(r.notes, "note"), count(r.feedback, "feedback answer"), count(r.landmarks, "volume landmark"), count(r.metrics, "health reading"), count(r.checkins, "check-in")];
+      onImported();
+      const bits = [count(r.sets, "set"), count(r.plans, "plan"), count(r.workouts, "workout"), count(r.gyms, "gym"), count(r.prefs, "exercise preference"), count(r.notes, "note"), count(r.feedback, "feedback answer"), count(r.landmarks, "volume landmark"), count(r.metrics, "health reading"), count(r.checkins, "check-in"), count(r.coachNotes, "coach note")];
       const skipped = parsed.skipped + r.unknown;
       return `Imported ${bits.join(", ")}. Anything already here was left as is.${skipped ? ` Skipped ${count(skipped, "set")} that couldn't be read.` : ""}`;
     });
@@ -109,7 +110,7 @@ export function DataSection({ profile, signedIn, onUpdate }: { profile: Profile;
         )}
         <p className="muted" style={{ margin: 0, fontSize: 14 }}>
           {signedIn
-            ? "The export has your sets, plans, workouts, gyms, exercise preferences, notes, workout feedback, volume landmarks, health readings, check-ins and settings. AI keys are never exported. Deleting your account is under Account."
+            ? "The export has your sets, plans, workouts, gyms, exercise preferences, notes, workout feedback, volume landmarks, health readings, check-ins, coach notes and settings. AI keys are never exported. Deleting your account is under Account."
             : "Sample data adds 8 weeks of made-up sets so you can look around."}
         </p>
       </div>
