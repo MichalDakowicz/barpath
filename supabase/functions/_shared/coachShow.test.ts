@@ -37,7 +37,7 @@ function lifter(over: Record<string, Row[]> = {}, said: string[] | undefined = [
     },
   };
   const run = coachTools(db as unknown as Parameters<typeof coachTools>[0], now, undefined, false, said);
-  return (args: Row) => run("show", args) as Promise<{ block: Row & { text: string } }>;
+  return Object.assign((args: Row) => run("show", args) as Promise<{ block: Row & { text: string } }>, { run });
 }
 
 // Bug: the picture holds numbers the model sent along, not those of the lifter.
@@ -85,6 +85,34 @@ test("no loads while a stop sign is open, and no max for someone who can be unde
   for (const args of [{ component: "bar_load", exercise_id: "bench", weight: 85, reps: 5 }, { component: "session" }]) await assert.rejects(ill(args), /stop sign is not cleared.*chest pain/);
   await ill({ component: "lift_trend", exercise_id: "bench" });
   await assert.rejects(lifter({ profile: [{ birth_year: 2009 }] })({ component: "bar_load", exercise_id: "bench", weight: 90, reps: 1 }), /under 18/);
+});
+
+// Bugs: the model reads the right data, answers in words and shows nothing, so the lifter never sees a picture; one it
+// shows without being told to is of another number than the data has; or a read that failed counts.
+test("an answer without a picture gets the one it is about, from the lifter's data", async () => {
+  const { run } = lifter({}, ["how is my bench going, and do I do enough chest?"]);
+  assert.deepEqual(await run.matching("Your estimated max is 105 kg."), [], "nothing was read yet");
+  await assert.rejects(run("get_readiness", { day: "junk" }));
+  await run("get_prs", { exercise_id: "bench" });
+  await run("weekly_volume", { days: 14 });
+  const blocks = await run.matching("Your estimated max is 105 kg.\n|||\nThat's 1 hard set in two weeks, so no.");
+  assert.deepEqual(blocks.map((b) => b.text), ["Bench press: estimated max 105 kg, up 11.5 kg in 8 weeks.", "Hard sets a week, over the last 14 days: chest 0.5 (range 6 to 18). Nothing for back, shoulders, biceps, triceps, quads, hamstrings, glutes, calves, abs, traps and forearms."]);
+  assert.deepEqual(await run.matching("Your estimated max is 105 kg."), [], "two a turn, whoever asks for them");
+});
+
+// Bugs: a lifter with chest pain is told to see a doctor above a chart or a loaded bar; or the check itself fails and
+// takes the answer with it.
+test("no picture is added while a stop sign is open or when the data cannot be read", async () => {
+  const answer = "The plan has 92.5 kg for 2 x 5.";
+  const ask = async (more: Record<string, Row[]>) => {
+    const { run } = lifter(more, ["what do I put on the bar for bench?"]);
+    await run("get_plan", {});
+    return run;
+  };
+  assert.deepEqual((await (await ask({})).matching(answer)).map((b) => b.text), ["Bench press: 92.5 kg, 2 × 5 reps. On each side: 25, 10 and 1.25 kg."]);
+  assert.deepEqual(await (await ask({ coach_note: [{ note: "Stop sign (2026-11-20): chest pain", created_at: ago(5) }] })).matching(answer), []);
+  const broken = await ask({});
+  assert.deepEqual(await Object.assign(broken).matching(null as unknown as string), []);
 });
 
 // Bug: the planner or an agent outside the app gets a tool whose picture nobody sees, and says it showed something.

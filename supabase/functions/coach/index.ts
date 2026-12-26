@@ -11,6 +11,7 @@ import { LlmError } from "../_shared/llm.ts";
 import { mintUserJwt } from "../_shared/mcp.ts";
 import { usageRecorder } from "../_shared/usage.ts";
 import { blocksUnder, CLAUDE_PROVIDER, coachSystemPrompt, MAX_BLOCK_JSON, MAX_BLOCKS, modelHistory, readPlaced, splitBubbles, withQuote } from "../_shared/core.js";
+import type { Block } from "./show.ts";
 import { coachTools, stopSigns, tools, validDay } from "./tools.ts";
 
 const url = Deno.env.get("SUPABASE_URL")!;
@@ -34,6 +35,8 @@ const TURN_MS = 110_000;
 // the runtime only notices on a write that the lifter is gone.
 const KEEP_ALIVE_MS = 2_000;
 const LEFT_CHECK_MS = 3_000;
+/** How long a finished answer waits for the picture that goes with it. */
+const MATCH_MS = 4_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type Row = { id: string; role: "user" | "assistant"; content: string; interrupted: boolean; reply_to: string | null; created_at: string; blocks?: unknown };
@@ -154,10 +157,11 @@ async function handle(req: Request): Promise<Response> {
   const day = validDay(body.day) ? body.day : new Date().toISOString().slice(0, 10);
   const abort = new AbortController();
   const usage = usageRecorder(admin, userId);
+  // Without the quote of a reply: that can be the coach's own words.
+  const runTool = coachTools(db, undefined, body.day, claude, [message, ...earlier.filter((m) => m.role === "user").map((m) => m.content).reverse()], body.zone);
   const run: Pick<CoachRun, "history" | "runTool" | "signal"> = {
     history: [...modelHistory([...earlier, ...partialRows]), { role: "user", content: withQuote(message, quote) }],
-    // Without the quote of a reply: that can be the coach's own words.
-    runTool: coachTools(db, undefined, body.day, claude, [message, ...earlier.filter((m) => m.role === "user").map((m) => m.content).reverse()]),
+    runTool,
     // A turn on Claude keeps its own time and outlives the connection; see cancel below.
     signal: claude ? abort.signal : AbortSignal.any([abort.signal, req.signal, AbortSignal.timeout(TURN_MS)]),
   };
@@ -178,8 +182,7 @@ async function handle(req: Request): Promise<Response> {
     const last = await newest();
     if (last.error) return false;
     if (last.data?.id !== messageId) return true;
-    // The question comes last, with its answers right below it: a picture stands under the text before.
-    const end = Math.max(0, bubbles.length - (ask ? 2 : 1));
+    const end = lastWithBlock(bubbles, ask);
     const { error } = await addMessages(
       db,
       bubbles.map((content, i) => ({
@@ -193,6 +196,9 @@ async function handle(req: Request): Promise<Response> {
     );
     return !error;
   };
+
+  // The question comes last, with its answers right below it: a picture stands under the text before.
+  const lastWithBlock = (bubbles: string[], ask: unknown) => Math.max(0, bubbles.length - (ask ? 2 : 1));
 
   const enc = new TextEncoder();
   let cancelled = false;
@@ -228,12 +234,20 @@ async function handle(req: Request): Promise<Response> {
       if (!cancelled) controller.enqueue(enc.encode(`data: ${JSON.stringify(o)}\n\n`));
     };
     const shown: Placed[] = [];
+    let planning = false;
     const alive = claude ? setInterval(() => !cancelled && controller.enqueue(enc.encode(": keep-alive\n\n")), KEEP_ALIVE_MS) : undefined;
     try {
       for await (const ev of start((name) => send({ type: "tool", name }))) {
         if (cancelled && !claude) break;
+        if (ev.type === "tool") planning ||= ev.name === "plan_work";
         if (ev.type === "block") shown.push({ at: ev.at, block: ev.block });
         if (ev.type === "done") {
+          // Under the end of the answer, which is on screen by now: further up it would push the text down.
+          if (!shown.length && !planning && !("failed" in ev)) {
+            const late = new Promise<Block[]>((resolve) => setTimeout(resolve, MATCH_MS, []));
+            for (const block of await Promise.race([runTool.matching(ev.text), late])) shown.push({ at: lastWithBlock(splitBubbles(ev.text), ev.ask), block });
+            for (const b of shown) send({ type: "block", ...b });
+          }
           send((await saveReply(ev.text, ev.ask, shown)) ? { type: "done" } : { type: "error", status: 500, detail: "server_error" });
         } else send(ev);
       }

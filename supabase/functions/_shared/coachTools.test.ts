@@ -26,8 +26,8 @@ test("two lifters calculating at once each count their own custom exercise", asy
   const [a, b] = [lifter("custom_curl", "biceps"), lifter("custom_raise", "calves")];
   const volumes = await Promise.all([a("weekly_volume", {}), b("weekly_volume", {})]);
   assert.deepEqual(volumes, [
-    { days: 7, muscles: [{ muscle: "biceps", sets: 1 }] },
-    { days: 7, muscles: [{ muscle: "calves", sets: 1 }] },
+    { days: 7, muscles: [{ muscle: "biceps", sets: 1 }], groups: [{ group: "biceps", covers: "biceps", sets: 1 }] },
+    { days: 7, muscles: [{ muscle: "calves", sets: 1 }], groups: [{ group: "calves", covers: "calves", sets: 1 }] },
   ]);
 
   const reports = (await Promise.all([a("get_feedback", {}), b("get_feedback", {})])) as { weekly_sets: { muscle: string; sets_last_7_days: number }[] }[];
@@ -73,7 +73,7 @@ test("records and volume cover a history longer than one server response", async
   const { run } = longHistory(2500);
   const [squat] = (await run("get_prs", {})) as { rep_maxes: Record<string, number> }[];
   assert.equal(squat?.rep_maxes[5], 200);
-  assert.deepEqual(await run("weekly_volume", { days: 90 }), { days: 90, muscles: [{ muscle: "quadriceps", sets: 2500 }] });
+  assert.deepEqual(await run("weekly_volume", { days: 90 }), { days: 90, muscles: [{ muscle: "quadriceps", sets: 2500 }], groups: [{ group: "quads", covers: "quadriceps, adductors", sets: 2500 }] });
 });
 
 // Bug: paging a small read, so every get_history costs extra requests or returns more than asked.
@@ -191,11 +191,11 @@ function store(tables: Record<string, Record<string, unknown>[]>) {
         maybeSingle: () => Object.assign(Promise.resolve(done(data[0] ?? null)), { overrideTypes() { return this; } }),
         single: async () => done(all.at(-1)),
       };
-      for (const step of ["select", "eq", "order", "limit", "range", "gte", "overrideTypes"]) query[step] = () => query;
+      for (const step of ["select", "eq", "order", "limit", "range", "gte", "not", "overrideTypes"]) query[step] = () => query;
       return query;
     },
   };
-  return { tables, run: (planner = false, day?: string, said?: string[]) => coachTools(db as unknown as Parameters<typeof coachTools>[0], now, day, planner, said) };
+  return { tables, run: (planner = false, day?: string, said?: string[], zone?: string, at = now) => coachTools(db as unknown as Parameters<typeof coachTools>[0], at, day, planner, said, zone) };
 }
 const exercise = (id: string, muscle: string) => ({ id, name: id, short_name: id, accent: "red", equipment: "barbell", primary_muscles: [muscle], secondary_muscles: [], movement_pattern: null, is_compound: true });
 
@@ -206,8 +206,11 @@ test("records name the set and the date behind them", async () => {
     set("squat", 100, 6, 7.5, "2026-12-03"), set("squat", 120, 5, 9, "2026-11-30"), set("squat", 120, 4, 10, "2026-12-21"),
     set("deadlift", 160, 3, 8, "2026-12-15"), set("deadlift", 155, 5, 8, "2026-12-08"), set("deadlift", 160, 4, 8.5, "2026-12-22"),
   ] });
-  const [deadlift, squat] = (await run()("get_prs", {})) as { best_e1rm_set: string; best_sets: string[] }[];
+  const [deadlift, squat] = (await run()("get_prs", {})) as { best_e1rm: number; best_e1rm_set: string; best_sets: string[] }[];
   assert.equal(squat!.best_e1rm_set, "120 kg x 5 at RPE 9 on 2026-11-30");
+  // Bug: the words say 191.2 where the picture and Records say 191; or a load is worked out from the rounded number.
+  const [shown] = (await run(false, undefined, ["hi"])("get_prs", {})) as { best_e1rm: number; e1rm_for_calc_load: number }[];
+  assert.deepEqual([deadlift!.best_e1rm, shown!.best_e1rm, shown!.e1rm_for_calc_load], [191.2, 191, 191.2]);
   assert.deepEqual(deadlift!.best_sets, ["160 kg x 4 at RPE 8.5 on 2026-12-22", "155 kg x 5 at RPE 8 on 2026-12-08"]);
 });
 
@@ -273,4 +276,41 @@ test("a note keeps the lifter's words, with a listed topic or the stop sign's da
   await save("save_note", { note: "nothing.", topic: "Pain or conditions" });
   await save("save_note", { note: "my knee clicks a bit", health: "stop_sign" });
   assert.deepEqual(tables.coach_note!.map((n) => n.note), ["Pain or conditions: Nothing", "Stop sign (2026-11-26): My knee clicks a bit"]);
+});
+
+// Bug: the same "Cleared" note is saved again on a later, unrelated question, taken from an old message; or the next stop sign
+// is cleared by the doctor's yes to the one before.
+test("a clearance is saved once, while a stop sign is open and from the lifter's latest message", async () => {
+  const { run, tables } = store({ coach_note: [{ note: "Stop sign (2026-11-20): tight chest", created_at: "2026-11-20T10:00:00Z" }] });
+  const yes = "My doctor checked me and said I can train";
+  const note = { note: yes, health: "cleared" };
+  await assert.rejects(run(false, undefined, ["what do I put on the bar?", yes])("save_note", note), /only what the lifter says in their latest message/);
+  const turn = run(false, undefined, [yes]);
+  const both = await Promise.allSettled([turn("save_note", note), turn("save_note", note)]);
+  assert.deepEqual(both.map((r) => r.status), ["fulfilled", "rejected"]);
+  await assert.rejects(run(false, undefined, [yes])("save_note", note), /no stop sign is open/);
+  assert.equal(tables.coach_note!.length, 2);
+});
+
+// Bugs: "Lower 1 is Monday" and "last Wednesday" for a Thursday, because the model works weekdays out itself; or code does it on
+// the server's clock, so an evening in New York is already the next day. An agent outside the app keeps its plain dates.
+test("dates and planned days carry their weekday by the lifter's clock", async () => {
+  const bench = [{ exerciseId: "bench", sets: [{ reps: 5, weight: 60 }] }];
+  const { run } = store({
+    exercise: [exercise("bench", "chest")],
+    workout_set: [{ id: "s", exercise_id: "bench", weight: 60, reps: 5, rpe: 8, performed_at: "2026-12-25T01:30:00Z" }],
+    plan: [{ id: "p", name: "Base", active: true, training_days: [1, 2, 4], sessions: ["Upper", "Lower", "Full"].map((name) => ({ id: name, name, exercises: bench })), blocks: null, cycle_start: null, updated_at: "2026-12-20T10:00:00Z" }],
+    workout: [{ id: "w", plan_id: "p", session_id: "Upper", name: "Upper", started_at: "2026-12-25T01:00:00Z", ended_at: "2026-12-25T02:00:00Z" }],
+  });
+  const at = () => new Date("2026-12-25T03:00:00Z");
+  const ny = run(false, "2026-12-24", ["when do I train?"], "America/New_York", at);
+  assert.equal(((await ny("get_history", {})) as { date: string }[])[0]!.date, "Thursday 2026-12-24, today");
+  const plan = (await ny("get_plan", {})) as { trainingDays: string[]; coming: string[]; updatedAt: string };
+  assert.deepEqual(plan.coming, ["Monday 2026-12-28, in 4 days: Lower", "Tuesday 2026-12-29, in 5 days: Full", "Thursday 2026-12-31, in 7 days: Upper"]);
+  assert.deepEqual([plan.trainingDays, plan.updatedAt], [["1 Monday", "2 Tuesday", "4 Thursday"], "Sunday 2026-12-20, 4 days ago"]);
+
+  const [set] = (await run(false, "2026-12-25", ["hi"], "Europe/Warsaw", at)("get_prs", {})) as { best_e1rm_set: string }[];
+  assert.equal(set!.best_e1rm_set, "60 kg x 5 at RPE 8 on Friday 2026-12-25, today");
+  for (const zone of [undefined, "Mars/Base"]) assert.equal(((await run(false, "2026-12-24", ["hi"], zone, at)("get_history", {})) as { date: string }[])[0]!.date, "Thursday 2026-12-24, today");
+  assert.equal(((await run(false, undefined, undefined, undefined, at)("get_history", {})) as { date: string }[])[0]!.date, "2026-12-25");
 });

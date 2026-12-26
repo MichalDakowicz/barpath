@@ -18,7 +18,7 @@ let tables: Record<string, Row[]> = {};
 /** What the database says to a chat row that has pictures. */
 let refusal: Row | null = null;
 /** Anthropic's open request: `finish` lets it answer, or call a tool, `givenUp` says that we ended it. */
-let asked: { finish: (tool?: string, input?: Row) => void; givenUp: Promise<void> } | null = null;
+let asked: { finish: (tool?: string, input?: Row, words?: string) => void; givenUp: Promise<void> } | null = null;
 
 const said = (role: string) => chat.filter((m) => m.role === role).map((m) => m.content);
 
@@ -29,10 +29,10 @@ function anthropic(signal: AbortSignal): Response {
   out.enqueue(event({ type: "message_start", message: { usage: { input_tokens: 1, output_tokens: 1 } } }));
   out.enqueue(event({ type: "content_block_start", index: 0, content_block: { type: "text", text: "" } }));
   asked = {
-    finish(tool, input) {
+    finish(tool, input, words = "All done.") {
       if (tool) {
         for (const e of [{ type: "content_block_start", index: 1, content_block: { type: "tool_use", id: "n", name: tool, input: {} } }, { type: "content_block_delta", index: 1, delta: { type: "input_json_delta", partial_json: JSON.stringify(input) } }, { type: "message_delta", delta: { stop_reason: "tool_use" }, usage: { output_tokens: 9 } }, { type: "message_stop" }]) out.enqueue(event(e));
-      } else for (const e of [{ type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "All done." } }, { type: "content_block_stop", index: 0 }, { type: "message_delta", delta: { stop_reason: "end_turn" }, usage: { output_tokens: 9 } }, { type: "message_stop" }]) out.enqueue(event(e));
+      } else for (const e of [{ type: "content_block_delta", index: 0, delta: { type: "text_delta", text: words } }, { type: "content_block_stop", index: 0 }, { type: "message_delta", delta: { stop_reason: "end_turn" }, usage: { output_tokens: 9 } }, { type: "message_stop" }]) out.enqueue(event(e));
       out.close();
     },
     givenUp: new Promise((resolve) => signal.addEventListener("abort", () => (out.error(signal.reason), resolve()))),
@@ -131,6 +131,25 @@ test("a picture is streamed and saved with its bubble", { timeout: 10_000 }, asy
   const [row] = chat.filter((m) => m.role === "assistant");
   assert.deepEqual([row.content, row.blocks], ["All done.", [streamed.block]]);
   assert.equal(streamed.block.component, "lift_trend");
+});
+
+// Bugs: a model that never calls `show` leaves the lifter without a picture; the one code adds is not saved, or stands above
+// the end of an answer that is on screen already and pushes it down; or a plan the planner worked on gets one too.
+test("an answer without a picture gets one under its end, live and saved", { timeout: 10_000 }, async () => {
+  tables = trainedBench;
+  const turn = async (tool: string, input: Row) => {
+    const body = await sendAndLeave("how is my bench going?");
+    const before = asked!;
+    before.finish(tool, input);
+    await until(() => asked !== before);
+    asked!.finish(undefined, undefined, "Up nicely.\n|||\nKeep going.");
+    return (await new Response(body).text()).split("\n\n").flatMap((l) => (l.startsWith("data: ") ? [JSON.parse(l.slice(6))] : []));
+  };
+  const events = await turn("get_history", { exercise_id: "bench" });
+  const block = events.find((e) => e.type === "block");
+  assert.deepEqual([block.at, block.block.component, events.at(-1).type], [1, "lift_trend", "done"]);
+  assert.deepEqual(chat.filter((m) => m.role === "assistant").map((m) => [m.content, m.blocks]), [["Up nicely.", null], ["Keep going.", [block.block]]]);
+  assert.ok(!(await turn("plan_work", {})).some((e) => e.type === "block"));
 });
 
 // Bug: the function is out before the migration, or a limit is hit, and an answer that is paid for is lost with its picture.
