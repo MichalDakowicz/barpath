@@ -32,8 +32,8 @@ export const ChatBubble = memo(function ChatBubble({ item, quote, lead, enter, o
       style={mine ? [s.bubble, { backgroundColor: colors.fg }] : undefined}
     >
       {quote && (
-        <Text numberOfLines={1} accessibilityLabel={`In reply to: ${snippet(quote)}`} style={[s.quote, mine ? { color: colors.bg, opacity: 0.72 } : { color: colors.muted }]}>
-          ↩ {snippet(quote)}
+        <Text numberOfLines={1} accessibilityLabel={`In reply to: ${snippet(quote)}`} style={[s.quote, mine ? { color: colors.bg, borderColor: colors.bg, opacity: 0.72 } : { color: colors.muted, borderColor: colors.muted }]}>
+          {snippet(quote)}
         </Text>
       )}
       <Body style={mine && [s.mineText, { color: colors.bg }]}>{item.content}</Body>
@@ -68,7 +68,7 @@ const s = StyleSheet.create({
   mine: { maxWidth: "84%", alignSelf: "flex-end", alignItems: "flex-end", marginTop: 12, marginBottom: 2 },
   bubble: { borderRadius: 20, borderBottomRightRadius: 5, paddingHorizontal: 15, paddingTop: 9, paddingBottom: 10 },
   mineText: { fontFamily: fonts.bodySemi },
-  quote: { fontFamily: fonts.body, fontSize: 13.5, lineHeight: 20, marginBottom: 3 },
+  quote: { fontFamily: fonts.body, fontSize: 13.5, lineHeight: 20, marginBottom: 4, paddingLeft: 8, borderLeftWidth: 2 },
   note: { fontFamily: fonts.mono, fontSize: 12, lineHeight: 18 },
   unsent: { flexDirection: "row", alignItems: "center" },
 });

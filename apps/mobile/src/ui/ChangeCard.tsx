@@ -1,6 +1,6 @@
 import { acceptLabel, brights, changeLabel, changeName, changeState, ink, isNewPlan, newPlanOf, radius, type CoachChange } from "@barpath/core";
 import { memo, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useAnnounce } from "../lib/useAnnounce";
 import { useDecision } from "../lib/useDecision";
 import { fonts } from "../theme/fonts";
@@ -17,6 +17,7 @@ const LONG_NAME = 60;
 /** A coach change: a proposal to accept or turn down, folded to one line with Undo once that is settled. */
 export const ChangeCard = memo(function ChangeCard({ change, onDone }: { change: CoachChange; onDone: () => void }) {
   const { colors } = useTheme();
+  const large = useWindowDimensions().fontScale > 1.4;
   const { busy, error, refusal, accept, reject, undo } = useDecision(change, onDone);
   const proposed = change.status === "proposed";
   // Opened or closed by hand; the next change of status folds or unfolds it again.
@@ -37,7 +38,7 @@ export const ChangeCard = memo(function ChangeCard({ change, onDone }: { change:
     const label = (
       <>
         <Text style={[s.state, change.status === "applied" ? s.done : { backgroundColor: colors.line, color: colors.fg }]}>{state}</Text>
-        <Body numberOfLines={2} style={s.lineName}>
+        <Body numberOfLines={2} style={[s.lineName, !large && s.fill]}>
           {name}
         </Body>
       </>
@@ -46,11 +47,11 @@ export const ChangeCard = memo(function ChangeCard({ change, onDone }: { change:
       <View style={[s.line, { borderColor: colors.line }]}>
         <View style={s.lineRow}>
           {change.kind === "profile" ? (
-            <View accessible style={s.lineText}>
+            <View accessible style={[s.lineText, large && s.stacked]}>
               {label}
             </View>
           ) : (
-            <Pressable accessibilityRole="button" accessibilityState={{ expanded: false }} onPress={() => setOpen(true)} style={s.lineText}>
+            <Pressable accessibilityRole="button" accessibilityState={{ expanded: false }} onPress={() => setOpen(true)} style={[s.lineText, large && s.stacked]}>
               {label}
             </Pressable>
           )}
@@ -113,8 +114,10 @@ const s = StyleSheet.create({
   reject: { flexGrow: 1 },
   line: { borderWidth: 1.5, borderRadius: 14 },
   lineRow: { flexDirection: "row", alignItems: "center", minHeight: 48, paddingLeft: 12, paddingRight: 6 },
-  lineText: { flex: 1, flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 10, minHeight: 44, paddingVertical: 4 },
-  lineName: { flexShrink: 1, fontFamily: fonts.bodySemi },
+  lineText: { flex: 1, flexDirection: "row", alignItems: "center", columnGap: 10, minHeight: 44, paddingVertical: 4 },
+  stacked: { flexDirection: "column", alignItems: "flex-start", justifyContent: "center" },
+  lineName: { fontFamily: fonts.bodySemi },
+  fill: { flex: 1 },
   state: { fontFamily: fonts.bodyBold, fontSize: 13, lineHeight: 18, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 7, overflow: "hidden" },
   done: { backgroundColor: brights.green, color: ink.onBright },
 });

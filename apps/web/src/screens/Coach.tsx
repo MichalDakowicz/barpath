@@ -26,15 +26,14 @@ export function Coach({ userId }: { userId: string | undefined }) {
 
 function CoachChat({ userId }: { userId: string }) {
   const chat = useCoachChat(userId);
-  const { chat: control, rows, items, submit } = chat;
+  const { chat: control, rows, items, submit, empty } = chat;
   const plans = usePlans();
   const sets = useSets();
   const box = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
-  const empty = items.length === 0 && !chat.busy && !chat.pending;
 
   const last = rows.at(-1);
-  const { unseen, toEnd } = useFollow(box, `${rows.length} ${last?.key} ${chat.live?.raw.length ?? 0}`);
+  const { unseen, toEnd } = useFollow(box, empty ? "" : `${rows.length} ${last?.key} ${chat.live?.raw.length ?? 0}`);
   useKeyboardInset(box);
 
   const open = openChanges(rows).filter((c) => changeRefusal(c, plans) === null);
@@ -74,6 +73,7 @@ function CoachChat({ userId }: { userId: string }) {
       </p>
       <div className="chat">
         <ChatRows rows={rows} onPick={send} onReply={reply} onRetry={control.retry} onRecover={control.recover} onDecided={decided} />
+        {chat.loading && <p className="chat-loading">Loading your chat…</p>}
         {empty && (
           <div className="chat-empty">
             <h2>What are we working on?</h2>
@@ -99,7 +99,7 @@ function CoachChat({ userId }: { userId: string }) {
               card?.focus({ preventScroll: true });
             }}
           >
-            <span>{changeName(waiting)} waits for your answer</span>
+            <span>Waiting for you: {changeName(waiting)}</span>
             <span aria-hidden="true">{away.up ? "↑" : "↓"}</span>
           </button>
         )}

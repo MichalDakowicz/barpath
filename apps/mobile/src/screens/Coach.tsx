@@ -19,15 +19,14 @@ import { Body, H2 } from "../ui/Type";
 export function Coach({ userId }: { userId: string }) {
   const { colors } = useTheme();
   const chat = useCoachChat(userId);
-  const { chat: control, rows, items, replying, submit } = chat;
+  const { chat: control, rows, items, replying, submit, empty } = chat;
   const plans = usePlans();
   const sets = useSets();
   const input = useRef<TextInputInstance>(null);
   const keyboard = useKeyboardHeight();
-  const empty = items.length === 0 && !chat.busy && !chat.pending;
 
   const open = openChanges(rows).filter((c) => changeRefusal(c, plans) === null);
-  const { unseen, away, toEnd, place, show, scrollProps } = useThreadScroll(`${rows.length} ${rows.at(-1)?.key} ${chat.live?.raw.length ?? 0}`, open.map((c) => c.id));
+  const { unseen, away, toEnd, place, show, scrollProps } = useThreadScroll(empty ? "" : `${rows.length} ${rows.at(-1)?.key} ${chat.live?.raw.length ?? 0}`, open.map((c) => c.id));
   const waiting = open.find((c) => c.id === away?.id);
 
   useAnnounce(chat.said);
@@ -41,6 +40,10 @@ export function Coach({ userId }: { userId: string }) {
     },
     [submit, toEnd],
   );
+  const recover = useCallback(() => {
+    control.recover();
+    toEnd();
+  }, [control, toEnd]);
   const reply = useCallback(
     (id: string) => {
       const item = control.getState().items.find((m) => m.id === id);
@@ -65,8 +68,9 @@ export function Coach({ userId }: { userId: string }) {
         {items.length > 0 && <TextButton label="Clear" disabled={chat.busy} onPress={clear} />}
       </View>
       <View style={s.thread}>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content} {...scrollProps}>
-          <ChatRows rows={rows} onPick={send} onReply={reply} onRetry={control.retry} onRecover={control.recover} onDecided={decided} onPlace={place} />
+        <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={s.content} {...scrollProps}>
+          <ChatRows rows={rows} onPick={send} onReply={reply} onRetry={control.retry} onRecover={recover} onDecided={decided} onPlace={place} />
+          {chat.loading && <Body style={[s.loading, { color: colors.muted }]}>Loading your chat…</Body>}
           {empty && (
             <View style={s.empty}>
               <H2 style={s.ask}>What are we working on?</H2>
@@ -83,9 +87,9 @@ export function Coach({ userId }: { userId: string }) {
       </View>
       <View style={s.foot}>
         {waiting && away && (
-          <Pressable accessibilityRole="button" accessibilityLabel={`${changeName(waiting)} waits for your answer`} onPress={() => show(away.id)} style={[s.waits, { backgroundColor: colors.tint }]}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Waiting for you: ${changeName(waiting)}`} onPress={() => show(away.id)} style={[s.waits, { backgroundColor: colors.tint }]}>
             <Text numberOfLines={1} style={[s.waitsText, { color: colors.fg }]}>
-              {changeName(waiting)} waits for your answer
+              Waiting for you: {changeName(waiting)}
             </Text>
             <Text style={[s.arrow, { color: colors.fg }]}>{away.up ? "↑" : "↓"}</Text>
           </Pressable>
@@ -112,6 +116,7 @@ const s = StyleSheet.create({
   title: { fontFamily: fonts.displayBlack, fontSize: 30, lineHeight: 36, textTransform: "uppercase" },
   thread: { flex: 1 },
   content: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 16, gap: 10 },
+  loading: { alignSelf: "center", marginVertical: "auto" },
   empty: { flexGrow: 1, justifyContent: "center", gap: 14, paddingVertical: 16 },
   ask: { fontFamily: fonts.displayBlack, fontSize: 38, lineHeight: 39 },
   newBelow: { position: "absolute", bottom: 10, alignSelf: "center", minHeight: 44, paddingHorizontal: 18, borderWidth: 2, borderColor: ink.outline, borderRadius: 22, backgroundColor: brights.yellow, justifyContent: "center" },

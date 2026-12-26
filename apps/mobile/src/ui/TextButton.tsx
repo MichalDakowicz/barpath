@@ -8,12 +8,12 @@ export function TextButton({ label, onPress, disabled, expanded }: { label: stri
   const { colors } = useTheme();
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ disabled, expanded }} disabled={disabled} onPress={onPress} style={({ pressed }) => [s.base, pressed && { backgroundColor: colors.tint }]}>
-      <Text style={[s.text, { color: disabled ? colors.muted : colors.fg, textDecorationColor: disabled ? "transparent" : brights.orange }]}>{label}</Text>
+      <Text style={[s.text, { color: disabled ? colors.muted : colors.fg, borderColor: disabled ? "transparent" : brights.orange }]}>{label}</Text>
     </Pressable>
   );
 }
 
 const s = StyleSheet.create({
   base: { minHeight: 44, minWidth: 44, paddingHorizontal: 10, borderRadius: 10, alignItems: "center", justifyContent: "center" },
-  text: { fontFamily: fonts.bodyBold, fontSize: 15, textDecorationLine: "underline" },
+  text: { fontFamily: fonts.bodyBold, fontSize: 15, lineHeight: 20, borderBottomWidth: 2 },
 });

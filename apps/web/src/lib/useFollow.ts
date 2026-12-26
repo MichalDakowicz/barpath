@@ -7,10 +7,13 @@ const distance = () => document.documentElement.scrollHeight - window.innerHeigh
 
 /**
  * Keeps the page at its end while the lifter is there. When they have scrolled up, nothing moves and
- * `unseen` tells that something came in below. `news` changes with every new row or word.
+ * `unseen` tells that something came in below. `news` changes with every new row or word, and is empty
+ * while there is no thread: then the page is read from its top.
  */
 export function useFollow(box: RefObject<HTMLElement | null>, news: string) {
   const near = useRef(true);
+  const follows = useRef(false);
+  follows.current = news !== "";
   const [unseen, setUnseen] = useState(false);
 
   const toEnd = useCallback(() => {
@@ -20,15 +23,21 @@ export function useFollow(box: RefObject<HTMLElement | null>, news: string) {
   }, []);
 
   useEffect(() => {
+    let was = window.scrollY;
     const on = () => {
-      near.current = distance() < NEAR;
-      if (near.current) setUnseen(false);
+      const up = window.scrollY < was;
+      was = window.scrollY;
+      const atEnd = distance() < NEAR;
+      if (atEnd) setUnseen(false);
+      // Only going up leaves the end: rows that grow do not.
+      if (atEnd || up) near.current = atEnd;
     };
     window.addEventListener("scroll", on, { passive: true });
     return () => window.removeEventListener("scroll", on);
   }, []);
 
   useLayoutEffect(() => {
+    if (!news) return;
     if (near.current) toEnd();
     else setUnseen(true);
   }, [news, toEnd]);
@@ -42,7 +51,7 @@ export function useFollow(box: RefObject<HTMLElement | null>, news: string) {
     const onTap = () => (tapped = performance.now());
     const size = new ResizeObserver(() => {
       if (performance.now() - tapped < 400) near.current = distance() < NEAR;
-      else if (near.current) toEnd();
+      else if (near.current && follows.current) toEnd();
     });
     const thread = el.querySelector(".chat");
     thread?.addEventListener("click", onTap);

@@ -300,6 +300,19 @@ body:has(.coach) .topbar {
   color: var(--on-bright);
 }
 
+/* Only when it takes long enough to wonder. */
+.chat-loading {
+  margin: auto;
+  color: var(--muted);
+  animation: chat-late 0.2s 0.4s both;
+}
+
+@keyframes chat-late {
+  from {
+    opacity: 0;
+  }
+}
+
 .chat-empty {
   display: grid;
   gap: 14px;
