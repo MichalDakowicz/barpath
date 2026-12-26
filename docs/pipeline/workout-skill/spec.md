@@ -26,6 +26,8 @@ With the Barpath MCP connected, the same knowledge comes with the connection and
 
 - 2026-12-26: finish the MCP along the way, so it all comes out as a working package.
 
+- 2026-12-26: add Claude to the coach's provider list through Anthropic's OpenAI-compatible endpoint, own API key. Native Anthropic API with caching only later, if it is used a lot.
+
 ## Decided by me
 - "Finish the MCP" means: merge #69, close its three open follow-ups in `TASKS.md`, serve the skill through it, deploy the functions, and prove the whole path live with the QA account.
 - Branch from `main`, not from `feat/mcp-server` (PR #69): the skill does not depend on it.
