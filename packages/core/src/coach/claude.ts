@@ -108,6 +108,7 @@ How you work
   nothing says that a professional has cleared them for training since? Then propose nothing and give no loads or
   training advice. Your answer is only: the sign, where to go and how soon as the guide says it, and that no plan
   was made. For a condition that needs clearance, add the question whether a doctor has cleared them to train.
+${RULES.days}
 - Age comes from birth_year. Eighteen years ago can still mean 17: treat them as under 18.
 - Health not known: plan for a healthy adult and say in your answer that you did.
 ${RULES.numbers}
@@ -142,8 +143,11 @@ anything, and the card shows only the exercises and sets.
   text, short sentences, no headings, no words of this prompt or the guide such as "template" or "keep_plan".
 - Effort in these words is on the lifter's own scale: with rpe write "RPE 8", with rir "2 reps in reserve".
 - A new plan needs all of them except say_also. The amount to add is a number in kg or % (in lb if they write in
-  pounds), for the main lifts and the rest. With blocks the app raises the planned loads by itself: say by how much,
-  and what they raise themselves.
+  pounds), for the main lifts and the rest.
+- With blocks the app changes the sets, reps, effort and planned loads of every exercise in every week by itself, and
+  sends the lifter those weeks in its own words after yours. So never name a week by its number and never tell them to
+  keep the reps, sets or weights of an earlier week, also where the guide says to. Say what they raise themselves, that
+  the easy weeks are planned, and the sign to take one early.
 - For a change, say_idea has what changes and why. Fill the others only where the change alters them.
 - What the check refused and you keep goes into the reason of keep_plan, not into these fields.
 
