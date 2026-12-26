@@ -4,13 +4,15 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import {
   BASELINE_COLUMNS, BLOCK_LABEL, BadToolArgs, CHECKIN_COLUMNS, COACH_TOOLS, EXERCISE_COLUMNS, FEEDBACK_COLUMNS, GYM_COLUMNS, LANDMARK_COLUMNS, METRIC_COLUMNS, PLAN_COLUMNS, PROFILE_COLUMNS, PROFILE_DEFAULTS, READINESS_METRICS, SET_COLUMNS,
-  checkinFromRow, exerciseFromRow, exerciseIdsIn, feedbackFromRow, feedbackReport, generatePlan, landmarkFromRow, setsText, fromRow, gymFromRow, parseSessions, planFromRow, readinessForDay, workoutFromRow, cyclePosition, repMaxes, runCalcTool, setLibrary, summarize, withGym,
+  checkinFromRow, exerciseFromRow, exerciseIdsIn, exerciseLookup, feedbackFromRow, feedbackReport, generatePlan, landmarkFromRow, setsText, fromRow, gymFromRow, parseSessions, planFromRow, readinessForDay, workoutFromRow, cyclePosition, repMaxes, runCalcTool, summarize, withGym,
 } from "../_shared/core.js";
 
 export const tools = COACH_TOOLS;
 
 const MAX_NOTES = 50;
 const DAY_MS = 86_400_000;
+/** The server's cap on one response. */
+const PAGE = 1000;
 const day = (iso: string) => iso.slice(0, 10);
 const validDay = (v: unknown): v is string => {
   if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v) || v.startsWith("0000")) return false;
@@ -43,18 +45,27 @@ export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(
   }
 
   async function sets(a: { exercise?: string; sinceIso?: string; limit: number }) {
-    let q = db.from("workout_set").select(SET_COLUMNS).order("performed_at", { ascending: false }).limit(a.limit);
-    if (a.exercise) q = q.eq("exercise_id", a.exercise);
-    if (a.sinceIso) q = q.gte("performed_at", a.sinceIso);
-    return (must(await q) as unknown[]).map(fromRow);
+    type Row = Parameters<typeof fromRow>[0];
+    // By id: a set logged between two pages pushes the last row of one page onto the next.
+    const rows = new Map<string, Row>();
+    for (let from = 0; from < a.limit; from += PAGE) {
+      const size = Math.min(PAGE, a.limit - from);
+      let q = db.from("workout_set").select(SET_COLUMNS);
+      if (a.exercise) q = q.eq("exercise_id", a.exercise);
+      if (a.sinceIso) q = q.gte("performed_at", a.sinceIso);
+      const page = must(await q.order("performed_at", { ascending: false }).order("id").range(from, from + size - 1)) as Row[];
+      for (const row of page) rows.set(row.id, row);
+      if (page.length < size) break;
+    }
+    return [...rows.values()].map(fromRow);
   }
 
   async function calcContext() {
     const p = withGym(await profile(), await activeGym());
     const recent = await sets({ sinceIso: new Date(now().getTime() - 90 * DAY_MS).toISOString(), limit: 5000 });
     const ids = [...new Set(recent.map((s: { exerciseId: string }) => s.exerciseId))];
-    if (ids.length) setLibrary((must(await db.from("exercise").select(EXERCISE_COLUMNS).in("id", ids)) as unknown[]).map(exerciseFromRow));
-    return { sets: recent, bar: p.bar_kg, plates: p.plates, now: now() };
+    const rows = ids.length ? (must(await db.from("exercise").select(EXERCISE_COLUMNS).in("id", ids)) as Parameters<typeof exerciseFromRow>[0][]) : [];
+    return { sets: recent, bar: p.bar_kg, plates: p.plates, now: now(), lookup: exerciseLookup(rows.map(exerciseFromRow)) };
   }
 
   return async function run(name: string, args: Record<string, unknown>): Promise<unknown> {
@@ -80,7 +91,7 @@ export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(
         const rows = must(await db.from("session_feedback").select(FEEDBACK_COLUMNS).gte("created_at", since).order("created_at", { ascending: false }).limit(200)) as Parameters<typeof feedbackFromRow>[0][];
         const overrides = (must(await db.from("landmark").select(LANDMARK_COLUMNS)) as Parameters<typeof landmarkFromRow>[0][]).flatMap((r) => landmarkFromRow(r) ?? []);
         const ctx = await calcContext();
-        return feedbackReport({ feedback: rows.map(feedbackFromRow), sets: ctx.sets, landmarks: overrides, experience: (await profile()).experience, now: ctx.now });
+        return feedbackReport({ feedback: rows.map(feedbackFromRow), sets: ctx.sets, landmarks: overrides, experience: (await profile()).experience, now: ctx.now, lookup: ctx.lookup });
       }
       case "get_readiness": {
         const requestedDay = args.day;

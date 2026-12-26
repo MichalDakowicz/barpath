@@ -93,8 +93,8 @@ Tags: `[mobile]` `[web]` `[core]` (shared logic) `[db]` (Supabase) `[coach]` (LL
 - [x] `[web]` Chat with the coach (`#/coach`): streamed replies, tool progress, plan-change diff cards (accept / reject / undo), profile-change undo, clear chat. Core: `createCoachClient`, `diffSessions`
 - [x] `[mobile]` Chat with the coach and diff cards (Today → Open chat; same core client, streamed with expo's fetch; checked on the phone)
 - [x] `[coach]` MCP server for outside agents (Claude.ai, ChatGPT, Claude Code): `mcp` Edge Function (Streamable HTTP, `?key=` or Bearer token), read + calc tools from the coach, `list_plans` / `generate_plan_draft` / `save_plan` / `set_active_plan` applied under RLS and logged in `plan_audit`; tokens hashed, rate limited, created and revoked on web Profile → Connect an AI agent; gateway logs paths without query strings (`docs/mcp.md`)
-- [ ] `[coach]` MCP: per-IP limit before the token lookup (bad tokens are not rate limited)
-- [ ] `[coach]` Edge Functions: pass the exercise library per request instead of the module-wide `setLibrary` (custom exercises can leak between concurrent users' calc calls)
+- [x] `[coach]` MCP: bad tokens are rate limited: one shared token query at a time, and 429 after 30 a minute. Not per address, since Claude.ai and ChatGPT call for many lifters from shared ones (`docs/mcp.md`)
+- [x] `[coach]` Edge Functions: the exercise library is passed per request (`exerciseLookup`) instead of the module-wide `setLibrary`, so concurrent users' calc calls cannot mix custom exercises
 - [x] `[web]` + `[mobile]` Undo of an applied coach change checks that the plan has not changed since (an agent or manual edit would be thrown away); accepting a proposal is guarded the same way (`core/coach/planChange.ts`)
 - [ ] `[mobile]` + `[web]` "Edit" a coach proposal in the plan builder before accepting
 - [x] `[coach]` Questions as tiles: `ask_user` tool shows 2–6 tappable answers instead of a text question (web and phone, kept in `chat_message.ask`); generated plans and changes arrive as cards, not pasted text
