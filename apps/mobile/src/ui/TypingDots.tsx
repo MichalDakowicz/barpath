@@ -28,20 +28,25 @@ export function TypingDots({ label }: { label: string | null }) {
   }, [reduce, phase]);
 
   return (
-    <View accessible accessibilityLabel={label ?? "Coach is typing"} accessibilityLiveRegion="polite" style={s.row}>
-      {label && <Body style={[s.label, { color: colors.muted }]}>{label}</Body>}
-      {waited && <Body style={{ color: colors.muted, fontVariant: ["tabular-nums"] }}>{waited}</Body>}
-      <View style={s.dots}>
-        {DOTS.map((i) => {
-          const at = i / 6;
-          const dot = reduce !== false
-            ? { opacity: 0.6 }
-            : {
-                opacity: phase.interpolate({ inputRange: [0, at, at + 0.17, at + 0.34, 1], outputRange: [0.35, 0.35, 1, 0.35, 0.35], extrapolate: "clamp" }),
-                transform: [{ translateY: phase.interpolate({ inputRange: [0, at, at + 0.17, at + 0.34, 1], outputRange: [0, 0, -4, 0, 0], extrapolate: "clamp" }) }],
-              };
-          return <Animated.View key={i} style={[s.dot, { backgroundColor: brights.blue }, dot]} />;
-        })}
+    <View style={s.row}>
+      {/* Read aloud apart from the seconds, which would be news every second. Without a label it lies over the dots. */}
+      <View accessible accessibilityLabel={label ?? "Coach is typing"} accessibilityLiveRegion="polite" style={label ? s.label : StyleSheet.absoluteFill}>
+        {label && <Body style={[s.labelText, { color: colors.muted }]}>{label}</Body>}
+      </View>
+      <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={s.moving}>
+        {waited && <Body style={{ color: colors.muted, fontVariant: ["tabular-nums"] }}>{waited}</Body>}
+        <View style={s.dots}>
+          {DOTS.map((i) => {
+            const at = i / 6;
+            const dot = reduce !== false
+              ? { opacity: 0.6 }
+              : {
+                  opacity: phase.interpolate({ inputRange: [0, at, at + 0.17, at + 0.34, 1], outputRange: [0.35, 0.35, 1, 0.35, 0.35], extrapolate: "clamp" }),
+                  transform: [{ translateY: phase.interpolate({ inputRange: [0, at, at + 0.17, at + 0.34, 1], outputRange: [0, 0, -4, 0, 0], extrapolate: "clamp" }) }],
+                };
+            return <Animated.View key={i} style={[s.dot, { backgroundColor: brights.blue }, dot]} />;
+          })}
+        </View>
       </View>
     </View>
   );
@@ -49,7 +54,9 @@ export function TypingDots({ label }: { label: string | null }) {
 
 const s = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 26 },
-  label: { flexShrink: 1, fontFamily: fonts.bodySemi },
+  label: { flexShrink: 1 },
+  labelText: { fontFamily: fonts.bodySemi },
+  moving: { flexDirection: "row", alignItems: "center", gap: 10 },
   dots: { flexDirection: "row", gap: 4 },
   dot: { width: 7, height: 7, borderRadius: 4 },
 });

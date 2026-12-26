@@ -1,6 +1,7 @@
 import { brights, ink, planCard, type BlockKind, type NewPlanDraft } from "@barpath/core";
 import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useLibraryVersion } from "../lib/exercises";
 import { fonts } from "../theme/fonts";
 import { useTheme } from "../theme/useTheme";
 import { SessionLines } from "./SessionLines";
@@ -11,7 +12,9 @@ const BLOCK_COLOR: Record<BlockKind, string> = { accumulation: brights.blue, int
 /** A whole plan at a glance: when, the cycle, and one training day at a time. */
 export function PlanProposal({ draft }: { draft: NewPlanDraft }) {
   const { colors } = useTheme();
-  const plan = useMemo(() => planCard(draft), [draft]);
+  // The names of the exercises can come in after the card.
+  const library = useLibraryVersion();
+  const plan = useMemo(() => planCard(draft), [draft, library]);
   const [at, setAt] = useState(0);
   // The card keeps the height of the longest day seen, so its buttons don't come up when a shorter one opens.
   const [tallest, setTallest] = useState(0);

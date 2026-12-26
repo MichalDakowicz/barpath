@@ -55,7 +55,7 @@ function CoachChat({ userId }: { userId: string }) {
     },
     [control],
   );
-  const decided = useCallback(() => void control.refreshChanges(), [control]);
+  const decided = useCallback(() => void control.refresh(), [control]);
 
   return (
     <div className="coach" ref={box}>

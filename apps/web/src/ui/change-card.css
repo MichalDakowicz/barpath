@@ -320,6 +320,14 @@
   white-space: nowrap;
 }
 
+/* A profile change has nothing to open, so its line shows all of it. */
+.change-line span.change-name {
+  padding: 10px 0;
+  line-height: 24px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .change-line button.change-name {
   cursor: pointer;
 }

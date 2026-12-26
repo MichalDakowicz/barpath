@@ -54,7 +54,7 @@ export function Coach({ userId, onLift, onSession }: { userId: string } & Pick<C
     },
     [control],
   );
-  const decided = useCallback(() => void control.refreshChanges(), [control]);
+  const decided = useCallback(() => void control.refresh(), [control]);
   const clear = () =>
     Alert.alert("Clear this chat?", "Your plans, sets and records stay.", [
       { text: "Cancel", style: "cancel" },

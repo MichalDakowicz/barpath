@@ -1,5 +1,6 @@
 import { brights, changeGroups, ink, type CoachChange } from "@barpath/core";
 import { StyleSheet, Text, View } from "react-native";
+import { useLibraryVersion } from "../lib/exercises";
 import { fonts } from "../theme/fonts";
 import { useTheme } from "../theme/useTheme";
 import { Body } from "./Type";
@@ -11,6 +12,8 @@ const COLOR = { added: brights.green, removed: brights.pink, changed: brights.ye
 /** Only what a change does to the plan, session by session. */
 export function ChangeDiff({ change }: { change: CoachChange }) {
   const { colors } = useTheme();
+  // The names of the exercises can come in after the card.
+  useLibraryVersion();
   const groups = changeGroups(change);
   if (!groups.length) return <Body style={[s.none, { color: colors.muted }]}>Same exercises and sets, in a new order.</Body>;
   return groups.map((g, i) => (

@@ -38,7 +38,7 @@ export const ChangeCard = memo(function ChangeCard({ change, onDone }: { change:
     const label = (
       <>
         <Text style={[s.state, change.status === "applied" ? s.done : { backgroundColor: colors.line, color: colors.fg }]}>{state}</Text>
-        <Body numberOfLines={2} style={[s.lineName, !large && s.fill]}>
+        <Body numberOfLines={change.kind === "profile" ? undefined : 2} style={[s.lineName, !large && s.fill]}>
           {name}
         </Body>
       </>

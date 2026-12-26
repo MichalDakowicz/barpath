@@ -3,10 +3,10 @@ import { BLOCK_LABEL, cycleWeeks, type BlockKind } from "../blocks";
 import { exerciseById } from "../exercises";
 import type { PlanExercise, PlanSession } from "../plan";
 import { WEEKDAYS } from "../planEdit";
-import { restFor } from "../rest";
 import { newPlanOf, sessionsOf, type NewPlanDraft } from "./change";
 import type { CoachChange } from "./client";
 import { diffSessions, setsText, type DiffLine } from "./diff";
+import { sessionMinutes } from "./planCheck";
 import { isNewPlan } from "./planChange";
 
 // The words and numbers on a change's card, the same on web and phone.
@@ -31,15 +31,6 @@ export const changeState = (c: CoachChange): string => ({ proposed: "Waiting", a
 
 export const acceptLabel = (c: CoachChange): string => (isNewPlan(c) ? "Use this plan" : "Apply change");
 
-const WARM_UP_MIN = 9;
-const SET_S = 40;
-
-/** About how long a session takes, in minutes to the nearest 5: the warm-up, then every set with its rest. The planning guide counts the same way. */
-export function sessionMinutes(session: PlanSession): number {
-  const seconds = session.exercises.reduce((n, e) => n + e.sets.length * (restFor(e) + SET_S), 0);
-  return Math.round((WARM_UP_MIN + seconds / 60) / 5) * 5;
-}
-
 export interface PlanCardDay {
   id: string;
   /** "Day 1": sessions follow each other and are not tied to a weekday. */
@@ -63,7 +54,8 @@ const needsWeight = (e: PlanExercise) => exerciseById(e.exerciseId)?.equipment !
 
 /** What the card of a new plan shows. */
 export function planCard(draft: NewPlanDraft): PlanCard {
-  const minutes = Math.max(...draft.sessions.map(sessionMinutes));
+  // To the nearest 5: nobody trains to the minute.
+  const minutes = Math.round(Math.max(...draft.sessions.map((s) => sessionMinutes(s, exerciseById))) / 5) * 5;
   const days = draft.trainingDays.length ? draft.trainingDays.map((d) => WEEKDAYS[d - 1]).join(", ") : `${draft.sessions.length} ${draft.sessions.length === 1 ? "session" : "sessions"}, any day`;
   return {
     schedule: `${days}, up to ${minutes} min a session`,

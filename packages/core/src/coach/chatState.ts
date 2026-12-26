@@ -1,6 +1,6 @@
 import type { PlacedBlock } from "./chatBlocks";
 import type { ChatMessage, CoachChange, CoachEvent } from "./client";
-import { bubbleCount, visibleBubbles, type ChatItem, type Live, type Pending } from "./turn";
+import type { ChatItem, Live, Pending } from "./turn";
 
 /** The part of the coach client the chat needs. */
 export interface ChatClient {
@@ -33,12 +33,9 @@ export interface ChatState {
   said: string;
 }
 
-/** What a screen needs on top of the state: the bubbles of the reply on screen, whether the dots show, and whether it is a new chat or not read yet. */
+/** What a screen needs on top of the state: whether an answer is on its way, and whether it is a new chat or not read yet. */
 export function chatView(s: ChatState) {
-  const total = s.live ? bubbleCount(s.live.raw) : 0;
-  const shown = s.live?.shown ?? 0;
-  const drained = s.live?.ended === true && shown >= total;
   const busy = s.live !== null || s.waiting;
   const blank = !busy && !s.pending && s.items.length === 0;
-  return { busy, empty: blank && s.loaded, loading: blank && !s.loaded && s.error === null, bubbles: s.live ? visibleBubbles(s.live.raw, shown) : [], typing: s.live !== null && !drained && shown >= total };
+  return { busy, empty: blank && s.loaded, loading: blank && !s.loaded && s.error === null };
 }

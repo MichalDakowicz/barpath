@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { setLibrary } from "../exercises";
-import { changeGroups, changeLabel, changeName, changeState, planCard, sessionMinutes } from "./card";
+import { exerciseById, setLibrary } from "../exercises";
+import { changeGroups, changeLabel, changeName, changeState, planCard } from "./card";
 import type { NewPlanDraft } from "./change";
 import type { CoachChange } from "./client";
+import { checkPlan } from "./planCheck";
 
 const sets = (n: number, reps = 5, weight?: number) => Array.from({ length: n }, () => ({ reps, ...(weight && { weight }) }));
 const session = (id: string, n: number) => ({ id, name: `Session ${id}`, exercises: [{ exerciseId: "bench", rest: 180, sets: sets(n, 5, 100) }] });
@@ -24,10 +25,18 @@ describe("a change's card", () => {
   // Bug: a time that leaves out the rests or the warm-up promises an hour's session in half the time.
   it("counts a session's time with warm-up and rests, and a plan's by its longest session", () => {
     // 9 min of warm-up + 10 sets of 40 s with 3 min rest = 45.7 min.
-    expect(sessionMinutes(session("a", 10))).toBe(45);
     const draft: NewPlanDraft = { name: "P", trainingDays: [1, 4], sessions: [session("a", 3), session("b", 10)], blocks: [] };
     expect(planCard(draft).schedule).toBe("Mon, Thu, up to 45 min a session");
     expect(planCard({ ...draft, trainingDays: [] }).schedule).toBe("2 sessions, any day, up to 45 min a session");
+  });
+
+  // Bug: the card says 85 minutes for a session the planner counted at 53, because its warm-up sets are counted on top of the warm-up.
+  it("gives a session with warm-up sets the planner's minutes", () => {
+    const warm = Array.from({ length: 6 }, () => ({ reps: 5, kind: "warmup" as const }));
+    const sessions = [{ id: "a", name: "A", exercises: [{ exerciseId: "bench", rest: 180, sets: [...warm, ...sets(12)] }] }];
+    const { counted } = checkPlan({ sessions, trainingDays: [1], goal: "strength", experience: null, minutes: null, mainLifts: [], lookup: exerciseById });
+    expect(counted).toContain("Minutes: A 53.");
+    expect(planCard({ name: "P", trainingDays: [1], sessions, blocks: [] }).schedule).toBe("Mon, up to 55 min a session");
   });
 
   // Bug: a lift without a weight looks like a mistake in the plan, or push-ups are said to need one.

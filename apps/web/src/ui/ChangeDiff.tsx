@@ -1,10 +1,13 @@
 import { changeGroups, type CoachChange } from "@barpath/core";
+import { useLibraryVersion } from "../lib/exercises";
 
 const MARK = { added: "+", removed: "−", changed: "~" } as const;
 const WORD = { added: "Added", removed: "Removed", changed: "Changed" } as const;
 
 /** Only what a change does to the plan, session by session. */
 export function ChangeDiff({ change }: { change: CoachChange }) {
+  // The names of the exercises can come in after the card.
+  useLibraryVersion();
   const groups = changeGroups(change);
   if (!groups.length) return <p className="change-refusal">Same exercises and sets, in a new order.</p>;
   return groups.map((g, i) => (

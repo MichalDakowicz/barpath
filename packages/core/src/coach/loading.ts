@@ -1,6 +1,6 @@
 import type { ChatClient, ChatState } from "./chatState";
-import type { CoachChange } from "./client";
-import { lastReply } from "./turn";
+import type { ChatMessage, CoachChange } from "./client";
+import { lastReply, type ChatItem } from "./turn";
 
 // Reading the saved chat and its changes from the server.
 
@@ -11,6 +11,13 @@ interface LoadingOptions {
   set(patch: Partial<ChatState> | ((s: ChatState) => Partial<ChatState>)): void;
   /** Changes when another message takes over. */
   turn(): number;
+}
+
+/** The saved messages in place of the ones on screen. What is known stays the same row, and what no longer fits the latest messages stays above them, so that nothing moves. */
+function merge(items: ChatItem[], saved: readonly ChatMessage[]): ChatItem[] {
+  const known = new Map(items.map((x) => [x.id, x]));
+  const from = items.findIndex((x) => x.id === saved[0]?.id);
+  return [...items.slice(0, Math.max(0, from)).filter((x) => !x.unsent), ...saved.map((x) => known.get(x.id) ?? x), ...items.filter((x) => x.unsent)];
 }
 
 export function createLoading({ client, loadErrorText, getState, set, turn }: LoadingOptions) {
@@ -34,8 +41,26 @@ export function createLoading({ client, loadErrorText, getState, set, turn }: Lo
       // The ones on screen stay; the next look brings the rest.
     }
   }
-  const showChanges = (changes: readonly CoachChange[]) =>
-    set((s) => ({ changes, fresh: [...s.fresh, ...changes.filter((c) => c.status === "proposed" && !s.changes.some((x) => x.id === c.id)).map((c) => c.id)] }));
+  const withChanges = (s: ChatState, changes: readonly CoachChange[]) => ({ changes, fresh: [...s.fresh, ...changes.filter((c) => c.status === "proposed" && !s.changes.some((x) => x.id === c.id)).map((c) => c.id)] });
+  const showChanges = (changes: readonly CoachChange[]) => set((s) => withChanges(s, changes));
+
+  let looks = 0;
+  /**
+   * What came in from elsewhere, messages and changes in one render: a change hangs under the turn that made it, so
+   * it needs its message. While a message is on its way, or its error stands, only the changes. Fails silently.
+   */
+  async function refresh() {
+    const id = turn();
+    const n = ++looks;
+    const quiet = ({ loaded, live, waiting, pending, error, retry } = getState()) => id === turn() && loaded && !live && !waiting && !pending && error === null && retry === null;
+    if (!quiet()) return refreshChanges();
+    try {
+      const [m, c] = await fetchAll();
+      set((s) => ({ ...withChanges(s, c), ...(n === looks && quiet(s) && { items: merge(s.items, m) }) }));
+    } catch {
+      // What is on screen stays; the next look brings the rest.
+    }
+  }
 
   async function load() {
     try {
@@ -65,5 +90,5 @@ export function createLoading({ client, loadErrorText, getState, set, turn }: Lo
     return true;
   }
 
-  return { load, settle, readChanges, refreshChanges, showChanges, unread };
+  return { load, settle, readChanges, refresh, refreshChanges, showChanges, unread };
 }
