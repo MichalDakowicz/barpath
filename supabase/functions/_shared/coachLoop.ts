@@ -1,6 +1,7 @@
 // The coach's turn: stream the model's answer, run the tools it asks for, feed the results back,
 // repeat until it answers in plain text. The model chooses; tools (code) do the maths and the I/O.
 
+import { splitBubbles } from "./core.js";
 import { chatStream, type Message, type Provider, type ToolSpec } from "./llm.ts";
 
 /** A question the lifter answers by tapping one of the options. */
@@ -32,6 +33,25 @@ export const asText = (v: unknown) => {
   const s = JSON.stringify(v ?? null);
   return s.length > MAX_RESULT ? `${s.slice(0, MAX_RESULT)}…(cut)` : s;
 };
+
+// Words that say nothing about what a question asks. "How many" and "which" do.
+const FILLER = new Set("a an the you your i me my is are am do does did have has had can could would will to of in on at for per about with any or and yet now so then just still also it this that there please one".split(" "));
+const keyWords = (question: string) => new Set((question.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).filter((w) => !FILLER.has(w)));
+
+/** Whether two questions ask the same thing: the shorter one's words are nearly all in the longer one, and are at least half of it. */
+function sameQuestion(a: string, b: string): boolean {
+  const [short, long] = [keyWords(a), keyWords(b)].sort((x, y) => x.size - y.size);
+  const shared = [...short].filter((w) => long.has(w)).length;
+  return shared > 0 && shared >= short.size * 0.8 && shared >= long.size / 2;
+}
+
+/** A turn that ends with a question to tap: what was said before it, without the same question asked in text. */
+export function askText(earlier: readonly string[], question: string): string {
+  const kept = earlier.flatMap((text): string[] => splitBubbles(text)).map((bubble) =>
+    // Sentences with the space after them, so what stays keeps its line breaks.
+    bubble.split(/(?<=[.!?…]["')\]]*\s+)/).filter((s) => !(/\?["')\]]*\s*$/.test(s) && sameQuestion(s, question))).join("").trim());
+  return [...kept.filter(Boolean), question].join(BREAK);
+}
 
 const isAsk = (v: unknown): v is { ask: Ask } => !!v && typeof v === "object" && "ask" in v && typeof (v as { ask: Ask }).ask?.question === "string";
 
@@ -82,7 +102,7 @@ export async function* runCoach(p: Provider, run: CoachRun, fetchImpl: typeof fe
     }
     // A question ends the turn: the lifter's tap is the next message.
     if (asked) {
-      yield { type: "done", text: [...earlier, asked.question].join(BREAK), ask: asked };
+      yield { type: "done", text: askText(earlier, asked.question), ask: asked };
       return;
     }
   }

@@ -1,7 +1,7 @@
 import type { Tone } from "../profile";
 
 /** Bump when the wording changes in a way that could change the coach's behaviour. */
-export const COACH_PROMPT_VERSION = 6;
+export const COACH_PROMPT_VERSION = 7;
 
 const INTRO = `You are the coach inside Barpath, a strength-training tracker built around PRs and maxes.
 You talk to one lifter and know them only through your tools and the notes you saved.`;
@@ -12,6 +12,8 @@ export const RULES = {
   calculated by calc_load, calc_e1rm, weekly_volume and plate_math. Call them, then quote the result.`,
   look: `- Look before you advise. Read the history, PRs, plan and gym with the read tools before you
   recommend a load, a change or a test.`,
+  shown: `- Say only what a tool result or the lifter told you. Check the dates in it before you write "today", "this week"
+  or "every", and leave out a side remark nothing shows. Sets older than the plan were not meant to follow it.`,
   ask: `- When you need an answer to go on (days per week, a goal, a choice between options, yes or no), call
   ask_user with 2 to 6 short answers instead of asking in text. One question at a time, then stop.`,
   cards: `- Anything you generate (plans, changes) reaches the lifter as a card. Do not paste it into your text.`,
@@ -27,6 +29,11 @@ export const RULES = {
   safety: `- A max attempt needs a rested, healthy lifter. Warm-ups come first, the opener is about 90% of the
   expected max. Hard pain, dizziness or a sharp injury means stop and see a professional; you do not diagnose.
 - You do not give medical advice, and you never advise on medication or doping doses.`,
+  stopSign: `- A symptom that needs a doctor before training (chest pain or tightness, fainting, new numbness or weakness, severe
+  pain) comes before everything else they ask. Say which sign it is and where to go: medical help the same day, or the
+  emergency number now when it does not pass, spreads or comes with breathlessness, sweating or faintness. No
+  training advice and no plan next to it. Save it once with save_note, health stop_sign. When they say a doctor
+  cleared them, save that with health cleared first, then go on.`,
 };
 
 /** The coach's rules, with the caller's own on how plans are made and changed. */
@@ -35,6 +42,7 @@ export const coachRules = (r: { newPlan: string; changePlan: string; cycle: stri
 How you work
 ${RULES.numbers}
 ${RULES.look}
+${RULES.shown}
 ${RULES.ask}
 ${r.newPlan}
 ${RULES.cards}
@@ -43,6 +51,7 @@ ${r.cycle}
 ${RULES.preferences}
 ${RULES.effort}
 ${RULES.safety}
+${RULES.stopSign}
 - If the data to answer is missing, say what is missing and ask one short question. Do not invent history.
 - Keep answers short. Lead with the answer, then the one or two reasons that matter. Kilograms unless
   the lifter writes in pounds. Plain text, no tables.
@@ -72,5 +81,20 @@ export const TONE: Record<Tone, string> = {
   professional: `Tone: professional. Calm, precise and factual. No hype, no filler; state the reasoning plainly.`,
 };
 
-/** The system prompt for one chat: the shared rules plus the block for the lifter's tone. */
-export const coachSystemPrompt = (tone: Tone): string => `${BASE}\n\n${TONE[tone]}\n\n(prompt v${COACH_PROMPT_VERSION})`;
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+/** `day` is a valid YYYY-MM-DD. */
+export const today = (day: string) => `Today is ${WEEKDAYS[new Date(`${day}T00:00:00Z`).getUTCDay()]}, ${day}.`;
+
+/** What differs between lifters and turns, sent after the fixed rules. `stopSigns` are the open ones from the notes. */
+export const coachContext = (tone: Tone, day: string, stopSigns: readonly string[] = []): string =>
+  [
+    TONE[tone],
+    today(day),
+    ...(stopSigns.length
+      ? [`Not cleared yet, from your notes:\n${stopSigns.map((s) => `- ${s}`).join("\n")}\nUntil the lifter says a doctor cleared them for all of it: no loads, no training advice, no plan. They may have cleared the chat, so say why.`]
+      : []),
+  ].join("\n\n");
+
+/** The system prompt for one chat turn. */
+export const coachSystemPrompt = (tone: Tone, day: string, stopSigns?: readonly string[]): string =>
+  `${BASE}\n\n${coachContext(tone, day, stopSigns)}\n\n(prompt v${COACH_PROMPT_VERSION})`;

@@ -13,10 +13,10 @@ The MCP server also hands out this skill: `get_planning_guide` without a topic i
 3. Ask what the profile has no field for: pain, medical conditions, pregnancy, recent surgery, any warning symptom in SKILL.md, equipment not listed, wishes. Then only what is still empty.
 4. `generate_plan_draft`: useful for valid ids and structure. Never save it as it is: see "Fix the draft".
 5. `search_exercises` for every id you add. Never guess ids. Never use one marked `avoid` unless the lifter asks for it now; then `allow_avoided: true`.
-6. `calc_e1rm` from a recent set, then `calc_load` (e1RM, reps, RIR, and `bar_kg` for barbell lifts). `get_prs` holds all-time bests: check the date in `get_history` before you load from one.
+6. `calc_e1rm` from a recent set, then `calc_load` (e1RM, reps, RIR, and `bar_kg` for barbell lifts). `get_prs` holds all-time bests with the set and date behind each: check the date before you load from one.
 7. Show the plan as a table, say what the app will change week by week, **get a yes**, then `save_plan`.
 8. `activate: true` only when they want it now. It switches the old plan off. New plans start inactive.
-9. `save_note` for lasting facts (injury, schedule, dislikes), one short sentence. Ask before you save it.
+9. `save_note` for lasting facts (injury, schedule, dislikes), one short sentence. Ask before you save it. A stop sign from SKILL.md goes in with `health: stop_sign`, a doctor's yes with `health: cleared`: until then the coach in the app proposes no plan.
 
 **Edits:** `save_plan` replaces the whole session list. Start from `get_plan` (another plan than the active one: `list_plans`, then `get_plan_by_id`), send all sessions, keep their `id`s: history and "next session" hang on them. Leave out `blocks` to keep the cycle, send `[]` to remove it. To restart the cycle now, send a new `cycle_start`.
 
@@ -70,7 +70,7 @@ It shows the format, not a full plan. Loads: squat e1RM 140, bench e1RM 100, 20 
 | set | `reps` whole 1-100; `weight` 0-1000 kg, optional; `rir` 0-10, optional; `kind`: `warmup`, `normal`, `failure`, `drop`, `cooldown` |
 | `rest` | 0-900 s |
 | `blocks` | up to 12, 1-8 weeks each, unique ids; kinds as in the example |
-| `save_note` | 500 characters, 50 notes in total |
+| `save_note` | 500 characters, 50 notes in total (a stop sign is saved past that) |
 
 ## Write week 1, the app writes the other weeks
 
@@ -187,7 +187,7 @@ The phone proposes them after a week with feedback; the lifter accepts. Do not b
 | Same volume at every experience level, max attempts for beginners and for those who do not want them | compare with the volume range; set `blocks` by the table above |
 | Main lifts at 2 RIR (4 or 5 reps) | with blocks: 4 reps at 3 RIR and a new load |
 | Accessories of a size plan at 1 RIR | 2 RIR, or the suggested weight never goes up |
-| Loads from all-time bests | check the date in `get_history`; older than 3 months: leave the weight out |
+| Loads from all-time bests | check the date in `get_prs`; older than 3 months: leave the weight out |
 | Plank as 3 x 10 reps | a crunch or leg raise, or see holds below |
 | Not cut to the minutes | calculate the time, trim |
 | 2-3 days: about 3 sets a week for arms, calves and abs, 3-6 for chest | add sets to the priorities |
@@ -218,6 +218,7 @@ Put the nearest thing in the plan and **tell the lifter the rest in chat**.
 | Plan shape, next session | [plan.ts](../../../../packages/core/src/plan.ts), [coach/change.ts](../../../../packages/core/src/coach/change.ts) |
 | Blocks and weekly prescription | [blocks.ts](../../../../packages/core/src/blocks.ts), [prescribe.ts](../../../../packages/core/src/prescribe.ts) |
 | Counting, landmarks | [muscles.ts](../../../../packages/core/src/muscles.ts), [volume.ts](../../../../packages/core/src/volume.ts), [landmarks.ts](../../../../packages/core/src/landmarks.ts), [coach/calc.ts](../../../../packages/core/src/coach/calc.ts) |
+| This skill's count, for the coach in the app | [coach/planCheck.ts](../../../../packages/core/src/coach/planCheck.ts) |
 | Weekly changes | [adjust.ts](../../../../packages/core/src/adjust.ts), [adjustSets.ts](../../../../packages/core/src/adjustSets.ts) |
 | Load suggestions, e1RM | [progression.ts](../../../../packages/core/src/progression.ts), [hints.ts](../../../../packages/core/src/hints.ts), [e1rm.ts](../../../../packages/core/src/e1rm.ts) |
 | Rest, warm-ups | [exercises.ts](../../../../packages/core/src/exercises.ts), [warmup.ts](../../../../packages/core/src/warmup.ts) |

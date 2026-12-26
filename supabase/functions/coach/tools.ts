@@ -3,13 +3,16 @@
 
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import {
-  BASELINE_COLUMNS, BLOCK_LABEL, BadToolArgs, CHECKIN_COLUMNS, COACH_TOOLS, EXERCISE_COLUMNS, FEEDBACK_COLUMNS, GYM_COLUMNS, LANDMARK_COLUMNS, METRIC_COLUMNS, PLAN_COLUMNS, PROFILE_COLUMNS, PROFILE_DEFAULTS, READINESS_METRICS, SET_COLUMNS,
-  canBeUnder18, checkinFromRow, exerciseFromRow, exerciseIdsIn, exerciseLookup, feedbackFromRow, feedbackReport, generatePlan, landmarkFromRow, setsText, fromRow, gymFromRow, parsePlanArgs, parseSessions, planFromRow, readinessForDay, workoutFromRow, cyclePosition, repMaxes, runCalcTool, summarize, withGym,
+  BASELINE_COLUMNS, BLOCK_LABEL, BadToolArgs, CHECKIN_COLUMNS, COACH_TOOLS, EXERCISE_COLUMNS, FEEDBACK_COLUMNS, GYM_COLUMNS, LANDMARK_COLUMNS, METRIC_COLUMNS, PLAN_COLUMNS, PROFILE_COLUMNS, PROFILE_DEFAULTS, PROPOSING_TOOLS, READINESS_METRICS, SET_COLUMNS,
+  bestE1rmSet, bestSets, canBeUnder18, checkinFromRow, checkPlan, exerciseFromRow, exerciseIdsIn, exerciseLookup, feedbackFromRow, feedbackReport, generatePlan, healthNote, isHealthNoteKind, landmarkFromRow, newFaults, openStopSigns, setsText, fromRow, gymFromRow, parsePlanArgs, parseSessions, planFromRow, readinessForDay, workoutFromRow, cyclePosition, repMaxes, runCalcTool, summarize, withGym,
 } from "../_shared/core.js";
 
 export const tools = COACH_TOOLS;
 
 const MAX_NOTES = 50;
+/** A stop sign is saved even when the other notes are full. */
+const MAX_HEALTH_NOTES = MAX_NOTES + 20;
+const NOTE_MAX = 500;
 const CARD_NOTE = "The lifter sees a card and decides. Do not say it is applied.";
 const DAY_MS = 86_400_000;
 /** The server's cap on one response. */
@@ -27,10 +30,24 @@ const must = <T>(r: { data: T; error: unknown }): T => {
 };
 const clamp = (v: unknown, lo: number, hi: number, fallback: number) => (typeof v === "number" ? Math.min(hi, Math.max(lo, v)) : fallback);
 
+// The bundled core is JavaScript, so these need their types back.
+type LoggedSet = { weight: number; reps: number; rpe?: number; at: string };
+type Sessions = { name: string; exercises: { exerciseId: string; sets: { reps: number }[] }[] }[];
+type PlanCheck = { faults: { text: string }[]; counted: string };
+
+/** Newest first. */
+const readNotes = async (db: SupabaseClient) =>
+  must(await db.from("coach_note").select("note, created_at").order("created_at", { ascending: false }).limit(MAX_HEALTH_NOTES)) as { note: string; created_at: string }[];
+
+/** The lifter's stop signs that no doctor has cleared yet. */
+export const stopSigns = async (db: SupabaseClient): Promise<string[]> => openStopSigns((await readNotes(db)).map((n) => n.note));
+
+const setText = (s: LoggedSet) => `${s.weight} kg x ${s.reps}${s.rpe === undefined ? "" : ` at RPE ${s.rpe}`} on ${day(s.at)}`;
+
 interface NewPlan {
   name: string;
   trainingDays: number[];
-  sessions: { name: string; exercises: { exerciseId: string; sets: { reps: number }[] }[] }[];
+  sessions: Sessions;
   blocks: { kind: string; weeks: number }[];
 }
 
@@ -40,8 +57,8 @@ const PROFILE_PATCH = [
   ["effort_scale", ["rpe", "rir"]],
 ] as const;
 
-/** Returns `run(toolName, args)` for one lifter. */
-export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(), clientDay?: unknown) {
+/** Returns `run(toolName, args)` for one lifter. `planner`: a plan the guide's count finds fault with is saved only through keep_plan. */
+export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(), clientDay?: unknown, planner = false) {
   const profile = async () => {
     const row = must(await db.from("profile").select(PROFILE_COLUMNS).maybeSingle().overrideTypes<typeof PROFILE_DEFAULTS, { merge: false }>());
     return { ...PROFILE_DEFAULTS, ...row };
@@ -89,6 +106,33 @@ export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(
     return new Map((must(await db.from("exercise").select("id, name").in("id", ids)) as { id: string; name: string }[]).map((r) => [r.id, r.name]));
   }
 
+  /** Counts plans of one lifter by the guide; `ids` are all exercises in them. */
+  async function planCounter(ids: string[], minutes?: number) {
+    const [p, found] = await Promise.all([profile(), db.from("exercise").select(`${EXERCISE_COLUMNS}, secondary_muscles`).in("id", ids)]);
+    const rows = must(found) as unknown as (Parameters<typeof exerciseFromRow>[0] & { secondary_muscles?: string[] })[];
+    const lookup = exerciseLookup(rows.map((r) => ({ ...exerciseFromRow(r), helpers: r.secondary_muscles })));
+    return (sessions: Sessions, trainingDays: number[]): PlanCheck =>
+      checkPlan({ sessions, trainingDays, goal: p.goal, experience: p.experience, minutes: minutes ?? p.session_minutes, mainLifts: p.priority_lifts, lookup });
+  }
+
+  /** What the check refused last, for keep_plan. */
+  let held: { save: () => Promise<object>; faults: string[] } | undefined;
+
+  /** Saves a checked proposal, or holds it back and says what is off. */
+  async function saveChecked(check: PlanCheck, faults: PlanCheck["faults"], save: () => Promise<object>) {
+    if (!planner || !faults.length) return { ...(await save()), counted: check.counted };
+    const texts = faults.map((f) => f.text);
+    held = { save, faults: texts };
+    throw new BadToolArgs(
+      `Not saved, off by the guide's count: ${texts.join("; ")}. ${check.counted} Fix it and send it again whole. If the lifter wants it like this or you chose it on purpose, call keep_plan with the reason; it saves exactly this.`,
+    );
+  }
+
+  /** Stores a proposal, for the lifter to accept or reject. */
+  async function propose(change: Record<string, unknown>) {
+    return must(await db.from("change_log").insert({ kind: "plan", status: "proposed", ...change }).select("id").single()) as { id: string };
+  }
+
   /** Names of the exercises a model chose; throws for unknown and avoided ones. */
   async function allowedExercises(ids: string[]) {
     const names = await namesOf(ids);
@@ -103,7 +147,7 @@ export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(
   async function proposeNewPlan(plan: NewPlan, names: Map<string, string>) {
     const current = must(await db.from("plan").select("id").eq("active", true).maybeSingle()) as { id: string } | null;
     const summary = `New plan: ${plan.name}, ${plan.sessions.length} sessions a week`;
-    const row = must(await db.from("change_log").insert({ kind: "plan", status: "proposed", summary, plan_id: null, before: { activePlanId: current?.id ?? null }, after: { name: plan.name, trainingDays: plan.trainingDays, sessions: plan.sessions, blocks: plan.blocks } }).select("id").single()) as { id: string };
+    const row = await propose({ summary, plan_id: null, before: { activePlanId: current?.id ?? null }, after: { name: plan.name, trainingDays: plan.trainingDays, sessions: plan.sessions, blocks: plan.blocks } });
     return {
       change_id: row.id,
       status: "proposed",
@@ -115,10 +159,16 @@ export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(
   }
 
   return async function run(name: string, args: Record<string, unknown>): Promise<unknown> {
+    if (name === "generate_plan" || PROPOSING_TOOLS.includes(name)) {
+      const signs = await stopSigns(db);
+      if (signs.length) throw new BadToolArgs(`no plan can be proposed, a stop sign is not cleared: ${signs.join("; ")}. The lifter needs a doctor's yes first; when they have it, it is saved with save_note, health cleared.`);
+    }
+    // Whatever becomes of a new version, the one before it is no longer the one to keep.
+    if (name === "propose_plan" || name === "propose_plan_change") held = undefined;
     switch (name) {
       case "get_profile": {
         const { plates: _plates, ...p } = await profile();
-        const notes = must(await db.from("coach_note").select("note, created_at").order("created_at", { ascending: false }).limit(MAX_NOTES)) as { note: string; created_at: string }[];
+        const notes = await readNotes(db);
         return { ...p, notes: notes.map((n) => ({ note: n.note, saved: day(n.created_at) })) };
       }
       case "get_gym":
@@ -156,6 +206,8 @@ export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(
         return summarize(all).map((l) => ({
           exercise_id: l.exerciseId,
           best_e1rm: Math.round(l.e1rm * 10) / 10,
+          best_e1rm_set: ((best) => best && setText(best.set))(bestE1rmSet(l.sets)),
+          best_sets: bestSets(l.sets).map(setText),
           rep_maxes: Object.fromEntries(repMaxes(l.sets)),
           last_pr: l.lastPr && { date: day(l.lastPr.set.at), kind: l.lastPr.kind, value: l.lastPr.value, reps: l.lastPr.reps },
         }));
@@ -185,10 +237,13 @@ export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(
           .map((r) => ({ id: r.id, name: r.name, equipment: r.equipment, muscles: r.primary_muscles, preference: prefs.get(r.id) }));
       }
       case "save_note": {
-        const note = typeof args.note === "string" ? args.note.trim() : "";
-        if (!note || note.length > 500) throw new BadToolArgs("note must be 1 to 500 characters");
+        const said = typeof args.note === "string" ? args.note.trim() : "";
+        const { health } = args;
+        if (health !== undefined && !isHealthNoteKind(health)) throw new BadToolArgs("health must be stop_sign or cleared, or left out");
+        const note = said && health ? healthNote(health, validDay(clientDay) ? clientDay : day(now().toISOString()), said) : said;
+        if (!note || note.length > NOTE_MAX) throw new BadToolArgs(`note must be 1 to ${NOTE_MAX - (note.length - said.length)} characters`);
         const { count } = await db.from("coach_note").select("id", { count: "exact", head: true });
-        if ((count ?? 0) >= MAX_NOTES) throw new BadToolArgs("too many notes; the lifter must delete some first");
+        if ((count ?? 0) >= (health ? MAX_HEALTH_NOTES : MAX_NOTES)) throw new BadToolArgs("too many notes; the lifter must delete some first");
         must(await db.from("coach_note").insert({ note }));
         return { saved: true };
       }
@@ -225,7 +280,11 @@ export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(
         const names = await namesOf(ids);
         const missing = ids.filter((i) => !names.has(i));
         if (missing.length) throw new Error(`generator used unknown exercises: ${missing.join(", ")}`);
-        if (name === "generate_plan_draft") return made;
+        if (name === "generate_plan_draft") {
+          if (!planner) return made;
+          const check = (await planCounter(ids))(made.sessions, made.trainingDays);
+          return { ...made, off: check.faults.map((f) => f.text) };
+        }
         return { ...(await proposeNewPlan(made, names)), notes: made.notes, note: CARD_NOTE };
       }
       case "propose_plan": {
@@ -235,8 +294,18 @@ export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(
         if (plan.blocks?.some((b) => b.kind === "test" || b.kind === "realization") && canBeUnder18((await profile()).birth_year, now())) {
           throw new BadToolArgs("by their birth year the lifter can be under 18: no test or realization block, and no max attempt");
         }
-        const names = await allowedExercises(exerciseIdsIn(plan.sessions));
-        return { ...(await proposeNewPlan({ ...plan, blocks: plan.blocks ?? [] }, names)), note: CARD_NOTE };
+        const minutes = args.session_minutes;
+        if (minutes !== undefined && !(typeof minutes === "number" && minutes > 0)) throw new BadToolArgs("session_minutes must be a positive number");
+        const ids = exerciseIdsIn(plan.sessions);
+        const [names, count] = await Promise.all([allowedExercises(ids), planCounter(ids, minutes)]);
+        const check = count(plan.sessions, plan.trainingDays);
+        return await saveChecked(check, check.faults, async () => ({ ...(await proposeNewPlan({ ...plan, blocks: plan.blocks ?? [] }, names)), note: CARD_NOTE }));
+      }
+      case "keep_plan": {
+        const reason = typeof args.reason === "string" ? args.reason.trim() : "";
+        if (!reason) throw new BadToolArgs("reason is required");
+        if (!held) throw new BadToolArgs("the check has refused nothing; propose the plan first");
+        return { ...(await held.save()), stays_off: held.faults, reason, note: `${CARD_NOTE} Your summary has to name what stays off and why.` };
       }
       case "update_profile": {
         const patch: Record<string, string> = {};
@@ -264,11 +333,17 @@ export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(
         if (!summary) throw new BadToolArgs("summary is required");
         const parsed = parseSessions(args.sessions);
         if ("error" in parsed) throw new BadToolArgs(parsed.error);
-        const plan = must(await db.from("plan").select("id, sessions").eq("active", true).maybeSingle()) as { id: string; sessions: unknown } | null;
+        const plan = must(await db.from("plan").select("id, sessions, training_days").eq("active", true).maybeSingle()) as { id: string; sessions: Sessions; training_days: number[] } | null;
         if (!plan) throw new BadToolArgs("there is no active plan to change");
         await allowedExercises(exerciseIdsIn(parsed.sessions));
-        const row = must(await db.from("change_log").insert({ kind: "plan", status: "proposed", summary, plan_id: plan.id, before: plan.sessions, after: parsed.sessions }).select("id").single()) as { id: string };
-        return { change_id: row.id, status: "proposed", note: CARD_NOTE };
+        const save = async () => {
+          const row = await propose({ summary, plan_id: plan.id, before: plan.sessions, after: parsed.sessions });
+          return { change_id: row.id, status: "proposed", note: CARD_NOTE };
+        };
+        if (!planner) return await save();
+        const count = await planCounter(exerciseIdsIn([...plan.sessions, ...parsed.sessions]));
+        const check = count(parsed.sessions, plan.training_days);
+        return await saveChecked(check, newFaults(count(plan.sessions, plan.training_days), check), save);
       }
       default: {
         const out = runCalcTool(name, args, await calcContext());
