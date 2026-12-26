@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs on the home server after the function files are copied (see deploy.ps1).
-# Makes sure the functions container gets LLM_KEY_SECRET (never printed) and LLM_PRIVATE_ORIGINS.
+# Makes sure the functions container gets LLM_KEY_SECRET (never printed) and LLM_PRIVATE_ORIGINS, and
+# that the runtime lets a coach turn on Claude finish.
 set -euo pipefail
 cd ~/supabase-hosting/projects/barpath
 
@@ -21,6 +22,21 @@ if ! grep -q '^LLM_KEY_SECRET=.' .env; then
   echo '  echo "LLM_KEY_SECRET=$(openssl rand -base64 32)" >> ~/supabase-hosting/projects/barpath/.env'
   echo "Keep a copy somewhere safe: without it, saved keys cannot be decrypted."
   exit 3
+fi
+
+# A turn on Claude can take 5 minutes. The runtime gives a worker new requests until half its time is
+# up, so it needs twice that and a margin, and by default it stops one after 2 seconds of CPU.
+router=volumes/functions/main/index.ts
+if ! grep -q 'cpuTimeHardLimitMs' "$router"; then
+  cp "$router" "$router.before-claude"
+  sed -i \
+    -e 's/^\( *const workerTimeoutMs = \)400_000$/\1660_000/' \
+    -e 's/^\( *\)workerTimeoutMs,$/&\n\1cpuTimeSoftLimitMs: 10_000,\n\1cpuTimeHardLimitMs: 20_000,/' "$router"
+fi
+if ! grep -q 'const workerTimeoutMs = 660_000' "$router" || ! grep -q '^ *cpuTimeHardLimitMs: 20_000,$' "$router"; then
+  echo "Could not raise the worker limits in $router (it no longer looks as expected). Set workerTimeoutMs to 660_000,"
+  echo "add cpuTimeSoftLimitMs: 10_000 and cpuTimeHardLimitMs: 20_000 next to it in userWorkers.create, then deploy again."
+  exit 4
 fi
 
 if ! docker exec sb-barpath-edge-functions sh -c '[ -n "$LLM_KEY_SECRET" ] && [ -n "$LLM_PRIVATE_ORIGINS" ]'; then
