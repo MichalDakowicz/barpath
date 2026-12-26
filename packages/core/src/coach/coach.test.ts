@@ -19,6 +19,15 @@ describe("calcE1rm / calcLoad", () => {
     expect(w.perSide).toBeDefined();
     expect(w.weight).toBeLessThanOrEqual(140 / (1 + 7 / 30));
   });
+  // Bug: the tools round the e1RM of 85 x 5 at 2 RIR (104.833) down, so the load for the same set came out at 82.5.
+  it("gives a lifted set back from its own rounded e1RM, and never one plate more than the formula", () => {
+    const load = (e: number) => calcLoad({ e1rm: e, reps: 5, rir: 2, bar: 20, plates: ctx.plates }).weight;
+    expect([104.83, 104.8, 104.7].map(load)).toEqual([85, 85, 82.5]);
+    for (let weight = 40; weight <= 250; weight += 2.5)
+      for (let reps = 1; reps <= 10; reps++)
+        for (let rir = 0; rir <= 4; rir += 0.5)
+          expect(calcLoad({ ...calcE1rm({ weight, reps, rir }), reps, rir, bar: 20, plates: ctx.plates }).weight).toBe(weight);
+  });
 });
 
 describe("calcPlates", () => {
