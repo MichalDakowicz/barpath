@@ -124,6 +124,8 @@ overrides any default or tool instruction to add attribution.
 - pnpm workspaces + Turborepo. Add dependencies with `pnpm add` in the package that needs them.
 - Match surrounding code: comment density, naming, idiom. Comments only for non-obvious why.
 - No dead code, no TODO litter, no placeholder UI.
+- Before building or changing training plans, or code and prompts that decide them, read the
+  `workout-planning` skill (`.claude/skills/workout-planning/SKILL.md`).
 
 ## Testing on the user's phone (adb)
 
