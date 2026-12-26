@@ -11,6 +11,8 @@ export interface ChatMessage {
   options?: string[];
   /** The message this one quotes (the lifter's reply-to, or the coach answering a quoted message). */
   replyTo?: string;
+  /** The lifter cut the coach off here. */
+  interrupted?: boolean;
 }
 
 /** What the coach streams back while it works. */
@@ -117,7 +119,7 @@ function tryParse(text: string): unknown {
   }
 }
 
-type Row = { id: string; role: "user" | "assistant"; content: string; created_at: string; ask: { options?: unknown } | null; reply_to: string | null };
+type Row = { id: string; role: "user" | "assistant"; content: string; created_at: string; ask: { options?: unknown } | null; reply_to: string | null; interrupted: boolean };
 const optionsOf = (ask: Row["ask"]): { options?: string[] } => (Array.isArray(ask?.options) && ask.options.every((o) => typeof o === "string") ? { options: ask.options as string[] } : {});
 
 type ChangeRow = { id: string; kind: "plan" | "profile"; status: ChangeStatus; summary: string; plan_id: string | null; before: unknown; after: unknown; created_at: string; updated_at: string };
@@ -185,9 +187,9 @@ export function createCoachClient(backend: CoachBackend | null) {
     /** The saved chat, oldest first. */
     async history(limit = 60): Promise<ChatMessage[]> {
       if (!db) return [];
-      const { data, error } = await db.from("chat_message").select("id, role, content, created_at, ask, reply_to").order("created_at", { ascending: false }).limit(limit);
+      const { data, error } = await db.from("chat_message").select("id, role, content, created_at, ask, reply_to, interrupted").order("created_at", { ascending: false }).limit(limit);
       if (error) throw new Error("history");
-      return (data as Row[]).reverse().map((r) => ({ id: r.id, role: r.role, content: r.content, at: r.created_at, ...optionsOf(r.ask), ...(r.reply_to ? { replyTo: r.reply_to } : {}) }));
+      return (data as Row[]).reverse().map((r) => ({ id: r.id, role: r.role, content: r.content, at: r.created_at, ...optionsOf(r.ask), ...(r.reply_to ? { replyTo: r.reply_to } : {}), ...(r.interrupted ? { interrupted: true } : {}) }));
     },
 
     async clear(): Promise<void> {
@@ -196,15 +198,14 @@ export function createCoachClient(backend: CoachBackend | null) {
       if (error) throw new Error("clear");
     },
 
-    /** Open proposals and the most recent applied changes (the ones that can still be undone). */
+    /** The most recent changes, open and settled: each stays in the chat where it was made. */
     async changes(): Promise<CoachChange[]> {
       if (!db) return [];
       const { data, error } = await db
         .from("change_log")
         .select(CHANGE_COLUMNS)
-        .in("status", ["proposed", "applied"])
         .order("created_at", { ascending: false })
-        .limit(20);
+        .limit(40);
       if (error) throw new Error("changes");
       return (data as ChangeRow[]).map(changeFrom);
     },
@@ -212,7 +213,7 @@ export function createCoachClient(backend: CoachBackend | null) {
     /**
      * A plan's weekly-adjustment rows, any status, newest first: the history that decides whether a
      * week was already proposed and whether a deload is still running. Narrowed by summary prefix
-     * because the open and applied list above only holds the latest twenty.
+     * because the list above only holds the latest forty.
      */
     async adjustmentLog(planId: string): Promise<CoachChange[]> {
       if (!db) return [];
@@ -277,6 +278,13 @@ export function createCoachClient(backend: CoachBackend | null) {
         if (!(await this.settlePlan(now))) return false;
       }
       return this.settlePlan({ ...now, status: "applied" });
+    },
+
+    /** Takes a rejection back: the proposal waits for an answer again. Nothing happens when it was settled elsewhere since. */
+    async reopenPlan(change: CoachChange): Promise<void> {
+      if (!db) return;
+      const { error } = await db.from("change_log").update({ status: "proposed", updated_at: new Date().toISOString() }).eq("id", change.id).eq("status", "rejected");
+      if (error) throw new Error("status");
     },
 
     /** Puts a profile change back as it was. */

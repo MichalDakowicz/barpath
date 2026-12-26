@@ -79,12 +79,12 @@ describe("diffSessions", () => {
     const before = [session("a", "Push", [bench(3, 100), { exerciseId: "ohp", sets: [{ reps: 8 }] }]), session("b", "Pull", [])];
     const after = [session("a", "Push", [bench(4, 100), { exerciseId: "squat", sets: [{ reps: 5 }] }]), session("c", "Legs", [bench(1)])];
     const lines = diffSessions(before, after);
-    expect(lines.map((l) => `${l.kind}|${l.session}|${l.text}`)).toEqual([
-      "changed|Push|Bench press: 3×5 @ 100 kg → 4×5 @ 100 kg",
-      "added|Push|Back squat: 1×5",
-      "removed|Push|Overhead press: 1×8",
-      "added|Legs|New session with 1 exercises",
-      "removed|Pull|Session removed",
+    expect(lines.map((l) => [l.kind, l.session, l.name, l.was, l.now].join("|"))).toEqual([
+      "changed|Push|Bench press|3×5|4×5 @ 100 kg",
+      "added|Push|Back squat||1×5",
+      "removed|Push|Overhead press|1×8|",
+      "added|Legs|New session||Bench press 1×5",
+      "removed|Pull|Session removed||",
     ]);
   });
   it("is empty when nothing changed", () => expect(diffSessions([session("a", "A", [bench(3)])], [session("a", "A", [bench(3)])])).toEqual([]));

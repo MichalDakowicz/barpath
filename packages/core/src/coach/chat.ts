@@ -15,12 +15,16 @@ export interface ChatClient {
 /** Everything a screen shows. Each change makes a new object. */
 export interface ChatState {
   items: ChatItem[];
-  changes: CoachChange[];
+  changes: readonly CoachChange[];
   live: Live | null;
   pending: Pending | null;
   replying: ChatItem | null;
   tool: string | null;
   error: string | null;
+  /** What Retry does about the error: ask the last message again, load the chat again, or nothing. */
+  retry: "send" | "load" | null;
+  /** Proposals that came in while the lifter was here, by id. */
+  fresh: readonly string[];
   /** What the coach said in its last reply, for a screen reader. */
   said: string;
 }
@@ -47,10 +51,10 @@ export interface CoachChatOptions {
 type Reply = { replyTo?: string; partial?: string; provider?: string };
 
 /** An error's words, naming who else could answer when the fault is the provider's. */
-function errorText(e: Extract<CoachEvent, { type: "error" }>, others: string[], retry: boolean): string {
+function errorText(e: Extract<CoachEvent, { type: "error" }>, others: string[]): string {
   const message = coachEventMessage(e);
   if (!others.length || !anotherMayAnswer(e)) return message;
-  return `${message} ${others.join(" or ")} can answer too: switch below and ${retry ? "press Retry" : "send again"}.`;
+  return `${message} ${others.join(" or ")} can answer too: switch below and press Retry.`;
 }
 
 /**
@@ -58,7 +62,7 @@ function errorText(e: Extract<CoachEvent, { type: "error" }>, others: string[], 
  * and replying to a message. It lives for the whole session, so leaving the screen loses nothing.
  */
 export function createCoachChat({ client, loadErrorText, revealMs = 700, lateReloadMs = 3000, providers }: CoachChatOptions) {
-  let state: ChatState = { items: [], changes: [], live: null, pending: null, replying: null, tool: null, error: null, said: "" };
+  let state: ChatState = { items: [], changes: [], live: null, pending: null, replying: null, tool: null, error: null, retry: null, fresh: [], said: "" };
   const subs = new Set<() => void>();
   let turn = 0;
   let abort: AbortController | null = null;
@@ -78,14 +82,33 @@ export function createCoachChat({ client, loadErrorText, revealMs = 700, lateRel
     step();
   }
   const setLive = (f: (l: Live) => Live) => set((s) => (s.live ? { live: f(s.live) } : {}));
-  const fetchAll = () => Promise.all([client.history(), client.changes()]);
+  let asked = 0;
+  /** The changes on the server. An answer that a later look has overtaken changes nothing. */
+  async function readChanges(): Promise<readonly CoachChange[]> {
+    const n = ++asked;
+    const changes = await client.changes();
+    return n === asked ? changes : state.changes;
+  }
+  const fetchAll = () => Promise.all([client.history(), readChanges()]);
+  const failLoad = () => set({ error: loadErrorText, retry: "load" });
+
+  /** The changes as they are now. The messages stay: a reply may be streaming under them. */
+  async function refreshChanges() {
+    try {
+      showChanges(await readChanges());
+    } catch {
+      // The ones on screen stay; the next look brings the rest.
+    }
+  }
+  const showChanges = (changes: readonly CoachChange[]) =>
+    set((s) => ({ changes, fresh: [...s.fresh, ...changes.filter((c) => c.status === "proposed" && !s.changes.some((x) => x.id === c.id)).map((c) => c.id)] }));
 
   async function load() {
     try {
       const [m, c] = await fetchAll();
       set((s) => ({ items: [...m, ...s.items.filter((x) => x.unsent)], changes: c }));
     } catch {
-      set({ error: loadErrorText });
+      failLoad();
     }
   }
 
@@ -94,24 +117,25 @@ export function createCoachChat({ client, loadErrorText, revealMs = 700, lateRel
     try {
       const [m, c] = await fetchAll();
       if (id !== turn) return false;
-      set((s) => ({ items: [...m, ...s.items.filter((x) => x.unsent)], changes: c, said: lastReply(m) }));
+      showChanges(c);
+      set((s) => ({ items: [...m, ...s.items.filter((x) => x.unsent)], said: lastReply(m), live: null, tool: null }));
     } catch {
       if (id !== turn) return false;
-      set({ error: loadErrorText });
+      failLoad();
+      set({ live: null, tool: null });
     }
-    set({ live: null, tool: null });
     return true;
   }
 
-  async function start(text: string, opts: Reply = {}) {
+  async function start(text: string, opts: Reply = {}, enter = true) {
     const id = ++turn;
     const ac = new AbortController();
     abort = ac;
     const provider = providers?.keep(opts.provider);
-    const mine = local("user", text, opts.replyTo);
+    const mine: ChatItem = { ...local("user", text, opts.replyTo), ...(enter && { enter }) };
     let failed = false;
     let accepted = false;
-    set((s) => ({ error: null, tool: null, live: { raw: "", shown: 0, ended: false, accepted: false }, items: [...s.items, mine] }));
+    set((s) => ({ error: null, retry: null, tool: null, live: { raw: "", shown: 0, ended: false, accepted: false }, items: [...s.items, mine] }));
     await client.send(
       text,
       (e) => {
@@ -122,7 +146,7 @@ export function createCoachChat({ client, loadErrorText, revealMs = 700, lateRel
         } else if (e.type === "tool") set({ tool: e.name });
         else if (e.type === "error") {
           failed = true;
-          set({ error: errorText(e, providers?.others(provider) ?? [], !accepted) });
+          set({ error: errorText(e, providers?.others(provider) ?? []), retry: "send" });
         }
       },
       {
@@ -146,6 +170,18 @@ export function createCoachChat({ client, loadErrorText, revealMs = 700, lateRel
       live: null,
       tool: null,
     }));
+    // The coach may have saved a plan before it failed.
+    if (accepted) void refreshChanges();
+  }
+
+  /** Sends a message of the thread once more, to whoever is on now, in place of its failed try. */
+  function resend(m: ChatItem) {
+    set((s) => {
+      const at = s.items.findIndex((x) => x.id === m.id);
+      // What came after an answer that broke off belongs to it; after an unsent message stand others.
+      return { items: m.unsent ? s.items.filter((x) => x.id !== m.id) : s.items.slice(0, at) };
+    });
+    void start(m.content, { replyTo: m.replyTo, ...m.unsent, provider: providers?.current() }, false);
   }
 
   // Bubbles appear one at a time: the typing dots show while the next one waits.
@@ -184,7 +220,7 @@ export function createCoachChat({ client, loadErrorText, revealMs = 700, lateRel
       set({ pending: null });
       settling = id;
       void (live ? settle(id) : Promise.resolve(true)).then((ok) => {
-        if (ok) void start(pending.text, { replyTo: pending.replyTo, provider: pending.provider });
+        if (ok) void start(pending.text, { replyTo: pending.replyTo, provider: pending.provider }, false);
       });
       return;
     }
@@ -192,8 +228,11 @@ export function createCoachChat({ client, loadErrorText, revealMs = 700, lateRel
     const kept = interruptedReply(live.raw, live.shown, pending.from, tool !== null && SAVING_TOOLS.includes(tool));
     if (kept === null) return;
     abort?.abort();
-    set((s) => ({ pending: null, items: [...s.items, ...splitBubbles(kept).map((b) => local("assistant", b))] }));
-    void start(pending.text, { replyTo: pending.replyTo, provider: pending.provider, partial: kept });
+    const cut = splitBubbles(kept).map((b, i, all): ChatItem => ({ ...local("assistant", b), ...(i === all.length - 1 && { interrupted: true }) }));
+    set((s) => ({ pending: null, items: [...s.items, ...cut] }));
+    void start(pending.text, { replyTo: pending.replyTo, provider: pending.provider, partial: kept }, false);
+    // A plan it had already put forward shows under the reply it was cut from.
+    void refreshChanges();
   }
 
   function step() {
@@ -218,12 +257,13 @@ export function createCoachChat({ client, loadErrorText, revealMs = 700, lateRel
       return () => void subs.delete(fn);
     },
     load,
+    refreshChanges,
 
     /** Called whenever a screen opens: loads once, after that only the changes (they are settled on other screens too), and looks again soon when the lifter spoke last (the reply may still be written). */
     resume() {
       const first = !opened;
       opened = true;
-      void (first ? load() : client.changes().then((changes) => set({ changes }), () => {})).then(() => {
+      void (first ? load() : refreshChanges()).then(() => {
         const last = state.items.at(-1);
         if (disposed || state.live || state.pending || last?.role !== "user" || last.unsent) return;
         if (late) clearTimeout(late);
@@ -251,10 +291,18 @@ export function createCoachChat({ client, loadErrorText, revealMs = 700, lateRel
 
     retry(id: string) {
       const m = state.items.find((x) => x.id === id);
-      if (!m?.unsent || state.live) return;
-      set((s) => ({ items: s.items.filter((x) => x.id !== id) }));
-      // A retry is a new press: it goes to whoever is on now.
-      void start(m.content, { ...m.unsent, provider: providers?.current() });
+      if (m?.unsent && !state.live) resend(m);
+    },
+
+    /** The Retry beside an error. */
+    recover() {
+      if (state.live) return;
+      const { retry } = state;
+      const last = state.items.filter((x) => x.role === "user").at(-1);
+      if (retry === "load") {
+        set({ error: null, retry: null });
+        void load();
+      } else if (retry === "send" && last) resend(last);
     },
 
     startReply: (m: ChatItem) => set({ replying: m }),
@@ -263,9 +311,9 @@ export function createCoachChat({ client, loadErrorText, revealMs = 700, lateRel
     async clear() {
       try {
         await client.clear();
-        set({ items: [], replying: null });
+        set({ items: [], replying: null, error: null, retry: null });
       } catch {
-        set({ error: "Couldn't clear the chat." });
+        set({ error: "Couldn't clear the chat.", retry: null });
       }
     },
 
