@@ -1,6 +1,6 @@
 import { planCard, type NewPlanDraft } from "@barpath/core";
-import { useId, useMemo, useRef, useState } from "react";
 import { SessionLines } from "./SessionLines";
+import { useId, useMemo, useRef, useState } from "react";
 
 /** A whole plan at a glance: when, the cycle, and one training day at a time. */
 export function PlanProposal({ draft }: { draft: NewPlanDraft }) {
