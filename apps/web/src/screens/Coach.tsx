@@ -1,21 +1,9 @@
 import { useEffect, useRef } from "react";
-import { snippet, type ChatItem } from "@barpath/core";
+import { coachToolLabel, snippet, type ChatItem } from "@barpath/core";
 import { useCoachChat } from "../lib/useCoachChat";
 import { ChangeCard } from "../ui/ChangeCard";
 import { ChatBubble, TypingBubble, WorkingBubble } from "../ui/ChatBubble";
 import "./coach.css";
-
-const TOOL_LABEL: Record<string, string> = {
-  get_history: "Reading your history",
-  get_prs: "Checking your records",
-  get_plan: "Reading your plan",
-  get_gym: "Checking your gym",
-  get_profile: "Reading your profile",
-  search_exercises: "Searching exercises",
-  propose_plan_change: "Drafting a plan change",
-  save_note: "Saving a note",
-  update_profile: "Updating your profile",
-};
 
 /** Chat with the coach. Replies stream in as separate bubbles; plan changes arrive as cards you accept or reject. */
 export function Coach({ signedIn }: { signedIn: boolean }) {
@@ -90,7 +78,7 @@ function CoachChat() {
         {bubbles.map((b, i) => (
           <ChatBubble key={`live-${i}`} message={{ role: "assistant", content: b }} />
         ))}
-        {chat.typing && (chat.tool ? <WorkingBubble label={TOOL_LABEL[chat.tool] ?? "Working it out"} /> : <TypingBubble />)}
+        {chat.typing && (chat.tool ? <WorkingBubble label={coachToolLabel(chat.tool)} /> : <TypingBubble />)}
         {queued && <ChatBubble message={{ role: "user", content: queued.text }} quote={quotedByQueue} />}
         {chat.changes.map((c) => (
           <ChangeCard key={c.id} change={c} onDone={() => void chat.chat.load()} />
