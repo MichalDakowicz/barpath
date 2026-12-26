@@ -11,6 +11,8 @@ export const tools = COACH_TOOLS;
 
 const MAX_NOTES = 50;
 const DAY_MS = 86_400_000;
+/** The server's cap on one response. */
+const PAGE = 1000;
 const day = (iso: string) => iso.slice(0, 10);
 const validDay = (v: unknown): v is string => {
   if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v) || v.startsWith("0000")) return false;
@@ -43,10 +45,19 @@ export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(
   }
 
   async function sets(a: { exercise?: string; sinceIso?: string; limit: number }) {
-    let q = db.from("workout_set").select(SET_COLUMNS).order("performed_at", { ascending: false }).limit(a.limit);
-    if (a.exercise) q = q.eq("exercise_id", a.exercise);
-    if (a.sinceIso) q = q.gte("performed_at", a.sinceIso);
-    return (must(await q) as unknown[]).map(fromRow);
+    type Row = Parameters<typeof fromRow>[0];
+    // By id: a set logged between two pages pushes the last row of one page onto the next.
+    const rows = new Map<string, Row>();
+    for (let from = 0; from < a.limit; from += PAGE) {
+      const size = Math.min(PAGE, a.limit - from);
+      let q = db.from("workout_set").select(SET_COLUMNS);
+      if (a.exercise) q = q.eq("exercise_id", a.exercise);
+      if (a.sinceIso) q = q.gte("performed_at", a.sinceIso);
+      const page = must(await q.order("performed_at", { ascending: false }).order("id").range(from, from + size - 1)) as Row[];
+      for (const row of page) rows.set(row.id, row);
+      if (page.length < size) break;
+    }
+    return [...rows.values()].map(fromRow);
   }
 
   async function calcContext() {
