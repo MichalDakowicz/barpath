@@ -8,6 +8,8 @@ export * from "./client";
 export * from "./planChange";
 export * from "./planCheck";
 export * from "./healthNote";
+export * from "./noteWords";
+export * from "./planWords";
 export * from "./coachNotes";
 export * from "./generate";
 export * from "./bubbles";

@@ -4,7 +4,7 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import {
   BASELINE_COLUMNS, BLOCK_LABEL, BadToolArgs, CHECKIN_COLUMNS, COACH_TOOLS, EXERCISE_COLUMNS, FEEDBACK_COLUMNS, GYM_COLUMNS, LANDMARK_COLUMNS, METRIC_COLUMNS, PLAN_COLUMNS, PROFILE_COLUMNS, PROFILE_DEFAULTS, PROPOSING_TOOLS, READINESS_METRICS, SET_COLUMNS,
-  bestE1rmSet, bestSets, canBeUnder18, checkinFromRow, checkPlan, exerciseFromRow, exerciseIdsIn, exerciseLookup, feedbackFromRow, feedbackReport, generatePlan, healthNote, isHealthNoteKind, landmarkFromRow, newFaults, openStopSigns, setsText, fromRow, gymFromRow, parsePlanArgs, parseSessions, planFromRow, readinessForDay, workoutFromRow, cyclePosition, repMaxes, runCalcTool, summarize, withGym,
+  bestE1rmSet, bestSets, canBeUnder18, checkinFromRow, checkPlan, exerciseFromRow, exerciseIdsIn, exerciseLookup, faultsNotIn, feedbackFromRow, feedbackReport, findWords, generatePlan, healthNote, isHealthNoteKind, isNoteTopic, landmarkFromRow, newFaults, openStopSigns, setsText, fromRow, gymFromRow, parsePlanArgs, parseSessions, planFromRow, readinessForDay, workoutFromRow, cyclePosition, repMaxes, runCalcTool, summarize, withGym,
 } from "../_shared/core.js";
 
 export const tools = COACH_TOOLS;
@@ -33,7 +33,7 @@ const clamp = (v: unknown, lo: number, hi: number, fallback: number) => (typeof 
 // The bundled core is JavaScript, so these need their types back.
 type LoggedSet = { weight: number; reps: number; rpe?: number; at: string };
 type Sessions = { name: string; exercises: { exerciseId: string; sets: { reps: number }[] }[] }[];
-type PlanCheck = { faults: { text: string }[]; counted: string };
+type PlanCheck = { faults: { text: string; value: string }[]; counted: string };
 
 /** Newest first. */
 const readNotes = async (db: SupabaseClient) =>
@@ -57,8 +57,12 @@ const PROFILE_PATCH = [
   ["effort_scale", ["rpe", "rir"]],
 ] as const;
 
-/** Returns `run(toolName, args)` for one lifter. `planner`: a plan the guide's count finds fault with is saved only through keep_plan. */
-export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(), clientDay?: unknown, planner = false) {
+/**
+ * Returns `run(toolName, args)` for one lifter. `planner`: a plan the guide's count finds fault with is saved only
+ * through keep_plan. `lifterSaid`: the lifter's own messages, newest first; a note is saved only in words from them.
+ * An agent outside the app has a chat we do not see, so its notes are taken as they come.
+ */
+export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(), clientDay?: unknown, planner = false, lifterSaid?: readonly string[]) {
   const profile = async () => {
     const row = must(await db.from("profile").select(PROFILE_COLUMNS).maybeSingle().overrideTypes<typeof PROFILE_DEFAULTS, { merge: false }>());
     return { ...PROFILE_DEFAULTS, ...row };
@@ -116,15 +120,14 @@ export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(
   }
 
   /** What the check refused last, for keep_plan. */
-  let held: { save: () => Promise<object>; faults: string[] } | undefined;
+  let held: { save: () => Promise<object>; faults: PlanCheck["faults"]; asked?: boolean } | undefined;
 
   /** Saves a checked proposal, or holds it back and says what is off. */
   async function saveChecked(check: PlanCheck, faults: PlanCheck["faults"], save: () => Promise<object>) {
     if (!planner || !faults.length) return { ...(await save()), counted: check.counted };
-    const texts = faults.map((f) => f.text);
-    held = { save, faults: texts };
+    held = { save, faults };
     throw new BadToolArgs(
-      `Not saved, off by the guide's count: ${texts.join("; ")}. ${check.counted} Fix it and send it again whole. If the lifter wants it like this or you chose it on purpose, call keep_plan with the reason; it saves exactly this.`,
+      `Not saved, off by the guide's count: ${faults.map((f) => f.text).join("; ")}. ${check.counted} Fix it and send it again whole. If the lifter wants it like this or you chose it on purpose, call keep_plan with the reason; it saves exactly this.`,
     );
   }
 
@@ -237,10 +240,18 @@ export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(
           .map((r) => ({ id: r.id, name: r.name, equipment: r.equipment, muscles: r.primary_muscles, preference: prefs.get(r.id) }));
       }
       case "save_note": {
-        const said = typeof args.note === "string" ? args.note.trim() : "";
-        const { health } = args;
+        const sent = typeof args.note === "string" ? args.note.trim() : "";
+        const { health, topic } = args;
         if (health !== undefined && !isHealthNoteKind(health)) throw new BadToolArgs("health must be stop_sign or cleared, or left out");
-        const note = said && health ? healthNote(health, validDay(clientDay) ? clientDay : day(now().toISOString()), said) : said;
+        const said = lifterSaid && sent ? findWords(sent, lifterSaid) : sent;
+        if (said === null) {
+          throw new BadToolArgs("not saved: the lifter did not write these words. note has to be one unbroken piece of one of their messages, copied without a change; what it is about goes into topic");
+        }
+        if (lifterSaid && topic !== undefined && !isNoteTopic(topic)) throw new BadToolArgs("topic must be one of the listed ones, or left out");
+        const note =
+          said && health ? healthNote(health, validDay(clientDay) ? clientDay : day(now().toISOString()), said)
+          : said && lifterSaid && topic ? `${topic}: ${said}`
+          : said;
         if (!note || note.length > NOTE_MAX) throw new BadToolArgs(`note must be 1 to ${NOTE_MAX - (note.length - said.length)} characters`);
         const { count } = await db.from("coach_note").select("id", { count: "exact", head: true });
         if ((count ?? 0) >= (health ? MAX_HEALTH_NOTES : MAX_NOTES)) throw new BadToolArgs("too many notes; the lifter must delete some first");
@@ -305,7 +316,13 @@ export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(
         const reason = typeof args.reason === "string" ? args.reason.trim() : "";
         if (!reason) throw new BadToolArgs("reason is required");
         if (!held) throw new BadToolArgs("the check has refused nothing; propose the plan first");
-        return { ...(await held.save()), stays_off: held.faults, reason, note: `${CARD_NOTE} Your summary has to name what stays off and why.` };
+        // Asked once: the lifter reads the reason, but a plan is not lost over it.
+        const untold = held.asked ? [] : (faultsNotIn(reason, held.faults) as PlanCheck["faults"]);
+        if (untold.length) {
+          held.asked = true;
+          throw new BadToolArgs(`not saved yet: the lifter reads the reason, and it does not give them this with its number: ${untold.map((f) => f.text).join("; ")}. Call keep_plan again.`);
+        }
+        return { ...(await held.save()), stays_off: held.faults.map((f) => f.text), reason, note: CARD_NOTE };
       }
       case "update_profile": {
         const patch: Record<string, string> = {};

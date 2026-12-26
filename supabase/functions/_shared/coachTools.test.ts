@@ -195,7 +195,7 @@ function store(tables: Record<string, Record<string, unknown>[]>) {
       return query;
     },
   };
-  return { tables, run: (planner = false, day?: string) => coachTools(db as unknown as Parameters<typeof coachTools>[0], now, day, planner) };
+  return { tables, run: (planner = false, day?: string, said?: string[]) => coachTools(db as unknown as Parameters<typeof coachTools>[0], now, day, planner, said) };
 }
 const exercise = (id: string, muscle: string) => ({ id, name: id, short_name: id, accent: "red", equipment: "barbell", primary_muscles: [muscle], secondary_muscles: [], movement_pattern: null, is_compound: true });
 
@@ -212,7 +212,7 @@ test("records name the set and the date behind them", async () => {
 });
 
 // Bugs: a plan outside the guide's ranges is saved and nobody hears about it; the lifter's own wish can never be saved; or keep_plan
-// saves an older version than the last one sent. Other providers have no keep_plan, so they must never be held up.
+// saves an older version than the last one sent; or the reason the lifter reads leaves out what is off. Other providers have no keep_plan, so they must never be held up.
 test("the planner's plan is held until it passes the count or is kept with a reason", async () => {
   const sets = (count: number) => Array.from({ length: count }, () => ({ reps: 5, rir: 2 }));
   const plan = (count: number) => ({ name: "Base", training_days: [1], session_minutes: 30, sessions: [{ id: "a", name: "A", exercises: [{ exerciseId: "squat", sets: sets(count) }] }] });
@@ -222,8 +222,10 @@ test("the planner's plan is held until it passes the count or is kept with a rea
   await assert.rejects(planner("keep_plan", { reason: "they asked" }), /refused nothing/);
   await assert.rejects(planner("propose_plan", plan(3)), /Not saved.*quads: 3 sets a week.*Minutes: A 20/);
   await assert.rejects(planner("propose_plan", plan(6)), /A: 31 minutes, the lifter wants at most 30/);
+  const reason = "Six quad sets, not 10 to 16, and nothing (0) else, in 31 minutes: one lift is all you want.";
+  await assert.rejects(planner("keep_plan", { reason }), /does not give them this with its number: quads: 6 sets a week, [^;]*; glutes: 3 sets/);
   assert.equal(tables.change_log, undefined);
-  const kept = (await planner("keep_plan", { reason: "one lift is all they want" })) as { status: string; stays_off: string[] };
+  const kept = (await planner("keep_plan", { reason })) as { status: string; stays_off: string[] };
   assert.equal(kept.status, "proposed");
   assert.ok(kept.stays_off.includes("chest: 0 sets a week, the guide wants 10 to 16"));
   const [saved] = tables.change_log as { after: { sessions: { exercises: { sets: unknown[] }[] }[] } }[];
@@ -259,4 +261,16 @@ test("a stop sign is kept with its date and blocks every proposal until it is cl
   await coach("save_note", { note: "doctor said yes", health: "cleared" });
   await run()("propose_plan_change", change);
   assert.equal(tables.change_log!.length, 1);
+});
+
+// Bugs: "My knee clicks a bit" is remembered as "Left knee clicks sometimes"; the answer "Nothing" is kept without what it answers;
+// or a topic of the model's own brings the invention back in front of the words.
+test("a note keeps the lifter's words, with a listed topic or the stop sign's date in front", async () => {
+  const { run, tables } = store({});
+  const save = run(false, "2026-11-26", ["Nothing", "My knee clicks a bit when I squat, no pain"]);
+  await assert.rejects(save("save_note", { note: "Left knee clicks sometimes" }), /not saved: the lifter did not write/);
+  await assert.rejects(save("save_note", { note: "Nothing", topic: "Bad left knee" }), /topic must be/);
+  await save("save_note", { note: "nothing.", topic: "Pain or conditions" });
+  await save("save_note", { note: "my knee clicks a bit", health: "stop_sign" });
+  assert.deepEqual(tables.coach_note!.map((n) => n.note), ["Pain or conditions: Nothing", "Stop sign (2026-11-26): My knee clicks a bit"]);
 });

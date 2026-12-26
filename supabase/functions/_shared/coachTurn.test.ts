@@ -11,9 +11,10 @@ const user = randomUUID();
 const env: Record<string, string> = { SUPABASE_URL: "http://db.test", SUPABASE_SERVICE_ROLE_KEY: "service", SUPABASE_ANON_KEY: "anon", LLM_KEY_SECRET: Buffer.alloc(32, 1).toString("base64") };
 let handle!: (req: Request) => Promise<Response>;
 let chat: Row[] = [];
+let notes: Row[] = [];
 let credential: Row;
-/** Anthropic's open request: `finish` lets it answer, `givenUp` says that we ended it. */
-let asked: { finish: () => void; givenUp: Promise<void> } | null = null;
+/** Anthropic's open request: `finish` lets it answer, or save a note, `givenUp` says that we ended it. */
+let asked: { finish: (note?: string) => void; givenUp: Promise<void> } | null = null;
 
 const said = (role: string) => chat.filter((m) => m.role === role).map((m) => m.content);
 
@@ -24,8 +25,10 @@ function anthropic(signal: AbortSignal): Response {
   out.enqueue(event({ type: "message_start", message: { usage: { input_tokens: 1, output_tokens: 1 } } }));
   out.enqueue(event({ type: "content_block_start", index: 0, content_block: { type: "text", text: "" } }));
   asked = {
-    finish() {
-      for (const e of [{ type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "All done." } }, { type: "content_block_stop", index: 0 }, { type: "message_delta", delta: { stop_reason: "end_turn" }, usage: { output_tokens: 9 } }, { type: "message_stop" }]) out.enqueue(event(e));
+    finish(note) {
+      if (note) {
+        for (const e of [{ type: "content_block_start", index: 1, content_block: { type: "tool_use", id: "n", name: "save_note", input: {} } }, { type: "content_block_delta", index: 1, delta: { type: "input_json_delta", partial_json: JSON.stringify({ note }) } }, { type: "message_delta", delta: { stop_reason: "tool_use" }, usage: { output_tokens: 9 } }, { type: "message_stop" }]) out.enqueue(event(e));
+      } else for (const e of [{ type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "All done." } }, { type: "content_block_stop", index: 0 }, { type: "message_delta", delta: { stop_reason: "end_turn" }, usage: { output_tokens: 9 } }, { type: "message_stop" }]) out.enqueue(event(e));
       out.close();
     },
     givenUp: new Promise((resolve) => signal.addEventListener("abort", () => (out.error(signal.reason), resolve()))),
@@ -43,6 +46,7 @@ globalThis.fetch = (async (input: string | URL | Request, init: RequestInit = {}
   if (table === "my_llm_usage") return Response.json({ cost_micros: 0, limit_micros: 1 });
   if (table === "add_llm_usage") return new Response(null, { status: 204 });
   if (table === "llm_credential") return Response.json([credential]);
+  if (table === "coach_note" && init.method === "POST") return notes.push(JSON.parse(String(init.body))), Response.json(null, { status: 201 });
   if (table !== "chat_message") return Response.json([]);
   if (init.method !== "POST") return Response.json([...chat].reverse().slice(0, Number(url.searchParams.get("limit"))));
   const rows = (JSON.parse(String(init.body)) as Row[]).map((r) => ({ id: randomUUID(), ...r }));
@@ -54,11 +58,11 @@ registerHooks({ resolve: (name, context, next) => next(name.replace(/^npm:(@[^@]
 await import("../coach/index.ts");
 
 /** Sends a message and leaves as soon as the coach is at work. */
-async function sendAndLeave() {
-  chat = [];
+async function sendAndLeave(message = "plan my week", before: Row[] = []) {
+  chat = [...before];
   asked = null;
   credential = { provider: "anthropic", model: "x", base_url: "https://x.test", key_cipher: await encryptKey(await importSecret(env.LLM_KEY_SECRET), rowId(user, "anthropic"), "sk-ant-not-a-real-key") };
-  const res = await handle(new Request("http://coach.test", { method: "POST", headers: { Authorization: "Bearer lifter" }, body: JSON.stringify({ message: "plan my week" }) }));
+  const res = await handle(new Request("http://coach.test", { method: "POST", headers: { Authorization: "Bearer lifter" }, body: JSON.stringify({ message, replyTo: before.at(-1)?.id }) }));
   assert.equal(res.status, 200);
   await until(() => asked !== null);
   return res.body!;
@@ -84,4 +88,18 @@ test("a newer message stops the turn that was left", { timeout: 10_000 }, async 
   await body.cancel();
   await asked!.givenUp;
   assert.deepEqual(said("assistant"), []);
+});
+
+// Bug: what the coach itself wrote, or its words in the quote of a reply, count as the lifter's and are remembered as a fact about them.
+test("a note can hold the lifter's earlier and new words, not the coach's", { timeout: 10_000 }, async () => {
+  const row = (role: string, content: string, minute: number) => ({ id: randomUUID(), role, content, interrupted: false, reply_to: null, created_at: `2026-11-26T10:0${minute}:00Z` });
+  const body = await sendAndLeave("yes, a bit", [row("user", "It clicks when I squat", 1), row("assistant", "Is it your left knee?", 2)]);
+  for (const note of ["left knee", "it clicks", "a bit"]) {
+    const now = asked!;
+    now.finish(note);
+    await until(() => asked !== now);
+  }
+  asked!.finish();
+  await new Response(body).text();
+  assert.deepEqual(notes.map((n) => n.note), ["It clicks", "a bit"]);
 });
