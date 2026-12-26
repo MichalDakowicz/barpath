@@ -91,6 +91,8 @@ export function LlmModelSheet({ saved, busy, error, onPick, onClose }: LlmModelS
         )}
         <View style={s.list}>
           <FlashList
+            // A new search is a new list: kept, it would stay scrolled past the best hits.
+            key={query}
             data={hits}
             extraData={busy}
             keyExtractor={(m) => m.id}

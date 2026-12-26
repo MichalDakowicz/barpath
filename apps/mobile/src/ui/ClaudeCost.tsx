@@ -65,7 +65,7 @@ export function ClaudeCost() {
   return (
     <View style={[s.root, { borderColor: colors.edge }]}>
       <Text style={[s.spent, { color: colors.fg }]}>{view.spent}</Text>
-      <View style={[s.track, { backgroundColor: colors.edge }]} importantForAccessibility="no-hide-descendants">
+      <View style={[s.track, { backgroundColor: colors.line }]} importantForAccessibility="no-hide-descendants">
         <View style={[s.fill, { width: `${view.fraction * 100}%`, backgroundColor: view.paused ? brights.red : brights.orange }]} />
       </View>
       {view.split && <Body>{view.split}</Body>}
