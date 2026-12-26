@@ -1,4 +1,5 @@
 import type { LoggedSet, SetTarget } from "./pr";
+import type { Workout } from "./plan";
 import type { SetKind } from "./setKind";
 
 // Pure pieces of the local-first set sync, shared by the web and mobile stores. Each app owns
@@ -124,6 +125,17 @@ export function settleBatch(batch: readonly { seq: number; op: SetOp }[], error:
     refused: outcome === "permanent",
     ok: outcome === "sent",
   };
+}
+
+/**
+ * The workout to send instead when the server refused it because its plan no longer exists (undone
+ * or deleted while it was being trained); null for any other refusal. `planKnown`: the plan is
+ * still on this device, so it may only not have arrived yet and the workout waits for it.
+ */
+export function withoutLostPlan(w: Workout, error: { code?: string; message?: string }, planKnown: boolean): Workout | null {
+  if (planKnown || !w.planId || error.code !== "23503" || !error.message?.includes("workout_plan_id_fkey")) return null;
+  const { planId: _, ...rest } = w;
+  return rest;
 }
 
 /**

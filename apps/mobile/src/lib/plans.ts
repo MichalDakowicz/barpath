@@ -15,6 +15,8 @@ export const attachPlans = store.attach;
 export const detachPlans = store.detach;
 export const usePlans = store.use;
 export const deletePlan = store.remove;
+export const refreshPlans = store.refresh;
+export const planExists = (id: string) => store.get().some((p) => p.id === id);
 
 /**
  * Runs a write that goes straight to the server's plans: edits made here are sent first, so it sees
