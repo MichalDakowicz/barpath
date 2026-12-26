@@ -1,0 +1,115 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  # Which jobs a push may skip: those that ran every step and passed in the last run of the merged PR, on exactly these files.
+  # The proof is their step "Everything passed -- tree <hash>". Not found, or GitHub does not answer: `done` is empty and all jobs run.
+  tested:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest  # public repo: never self-hosted
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    outputs:
+      done: ${{ steps.pr.outputs.done }}
+    steps:
+      - id: pr
+        continue-on-error: true # hides no failed check: without an answer all jobs run
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          api="repos/$GITHUB_REPOSITORY"
+          workflow=${GITHUB_WORKFLOW_REF%@*}
+          tree=$(gh api "$api/git/commits/$GITHUB_SHA" --jq .tree.sha)
+          # Right after a merge GitHub may not know the PR yet: ask again, waiting 30 s in all.
+          for wait in 0 5 10 15; do
+            sleep "$wait"
+            head=$(gh api "$api/commits/$GITHUB_SHA/pulls" --jq '.[] | select(.merge_commit_sha == "'"$GITHUB_SHA"'") | .head.sha')
+            [ -z "$head" ] || break
+          done
+          [ -n "$head" ] || { echo "Not the merge of a PR: everything runs."; exit 0; }
+          run=$(gh api "$api/actions/workflows/${workflow##*/}/runs?event=pull_request&head_sha=$head&per_page=1" --jq '.workflow_runs[] | select(.conclusion == "success") | .id')
+          [ -n "$run" ] || { echo "The last run of the PR did not pass: everything runs."; exit 0; }
+          jobs=$(gh api "$api/actions/runs/$run/jobs?per_page=100" --jq '[.jobs[]
+            | select(any(.steps[]; .name == "Everything passed -- tree '"$tree"'"))
+            | select(all(.steps[]; .conclusion == "success" or (.name | contains("actions/upload-artifact"))))
+            | .name] | "|" + join("|") + "|"')
+          echo "Ran in full on tree $tree in run $run: $jobs"
+          echo "done=$jobs" >> "$GITHUB_OUTPUT"
+
+  checks:
+    needs: tested
+    if: ${{ !cancelled() && !contains(needs.tested.outputs.done, '|checks|') }}
+    runs-on: ubuntu-latest  # public repo: never self-hosted
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      # Paste right after actions/checkout in the checks job. Needs Linux x64 with bash, git and curl, and the
+      # credentials checkout leaves behind. Fails on a secret in the new commits of a PR or push; old commits are not read.
+      - name: No secrets in the new commits
+        shell: bash
+        env:
+          PR_COMMITS: ${{ github.event.pull_request.commits }}
+          PUSHED: ${{ join(github.event.commits.*.id, ' ') }}
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            # The checkout is the merge of the PR into its base. A shallow clone can hide that an old commit is in the base,
+            # which makes the range too long: deepen until it holds no more commits than the PR has.
+            range="$GITHUB_SHA^1..$GITHUB_SHA^2"
+            depth=$((PR_COMMITS + 2))
+            while :; do
+              git fetch -q --no-tags --depth="$depth" origin "$GITHUB_SHA" || fail "Could not fetch the commits, nothing was checked."
+              found=$(git rev-list --count "$range")
+              [ "$found" -gt "$PR_COMMITS" ] && [ "$(git rev-parse --is-shallow-repository)" = true ] || break
+              depth=$((depth * 2))
+            done
+            [ "$found" -gt 0 ] || fail "No commits found for this PR, nothing was checked."
+          else
+            # The commits GitHub lists for the push, each with its parent. Also right for a new branch and a force push.
+            [ -n "$PUSHED" ] || { echo "No new commits."; exit 0; }
+            git fetch -q --no-tags --depth=2 origin $PUSHED || fail "Could not fetch the commits, nothing was checked."
+            range="--no-walk=unsorted $PUSHED"
+          fi
+
+          dir=$(mktemp -d "$RUNNER_TEMP/gitleaks.XXXXXX")
+          curl -fsSL --retry 3 -o "$dir/gitleaks.tar.gz" https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $dir/gitleaks.tar.gz" | sha256sum -c --quiet
+          tar -xzf "$dir/gitleaks.tar.gz" -C "$dir" gitleaks
+
+          code=0
+          out=$("$dir/gitleaks" git --log-opts="$range" --redact --verbose --no-banner --no-color --exit-code 3 . 2>&1) || code=$?
+          printf '%s\n' "$out"
+          [ "$code" != 3 ] || fail "Secret in the new commits: replace the key. False alarm: gitleaks:allow on that line, or its Fingerprint in .gitleaksignore."
+          [ "$code" = 0 ] || fail "Gitleaks failed (exit $code), nothing was checked."
+          # Gitleaks exits 0 when its own git command failed, and only logs it.
+          case $out in *" ERR "*) fail "Gitleaks logged an error, the commits were not all checked." ;; esac
+          # Zero commits scanned is right only when the commits add no text (deletions, binaries).
+          case $out in *" 0 commits scanned"*)
+            added=$(git log --numstat --format= $range)
+            ! grep -q '^[1-9]' <<<"$added" || fail "Gitleaks scanned no commit although lines were added." ;;
+          esac
+      - id: files
+        run: echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+      - uses: pnpm/action-setup@v6  # version from packageManager
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      # Read by `tested` after the merge. Stays after the last check.
+      - name: Everything passed -- tree ${{ steps.files.outputs.tree }}
+        run: echo "A push to main with this tree skips this job."
