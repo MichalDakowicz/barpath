@@ -4,7 +4,10 @@ import { test } from "node:test";
 import Anthropic from "@anthropic-ai/sdk";
 import { claudeOptions, type ClaudeEvent, type ClaudeRun, runClaude, type Tokens } from "./claude.ts";
 import { BREAK } from "./coachLoop.ts";
+import { CLAUDE_COACH_TOOLS, COACH_TOOLS } from "./core.js";
 import { LlmError } from "./llm.ts";
+import { planningGuideSpec } from "./planningGuide.ts";
+import { mcpTools } from "../mcp/specs.ts";
 import { usageRecorder } from "./usage.ts";
 
 const KEY = "sk-ant-not-a-real-key";
@@ -116,6 +119,41 @@ test("tools and fixed prompt are the same bytes whatever the day, tone and data,
     assert.deepEqual(a[i].body.system[0].cache_control, { type: "ephemeral" });
     assert.notEqual(JSON.stringify(a[i].body), JSON.stringify(b[i].body));
   }
+});
+
+// Bugs: the planner works without the guide's rules or points at a safety section that was renamed; or the guide
+// sends it to a tool that only an MCP client or the coach has, and it answers that it saved a plan.
+test("the planner's fixed prompt holds the guide and names no tool it does not have", async () => {
+  const t = fake([answer("tool_use", plan("p")), answer("end_turn", { text: "Done." }), answer("end_turn", { text: "Here." })]);
+  await all(t.events);
+  const { system, tools } = t.sent[1].body;
+  const prompt: string = system[0].text;
+  const cited = prompt.match(/section "([^"]+)"/)?.[1];
+  for (const part of [`\n## ${cited}\n`, "\n## Defaults for an ordinary plan\n", "\n## Checklist before showing a plan\n", "**Who gets which blocks.**", "\n## Fix the draft\n"]) assert.ok(prompt.includes(part), part);
+  const own = new Set(tools.map((tool: { name: string }) => tool.name));
+  const others = [...COACH_TOOLS, ...CLAUDE_COACH_TOOLS, ...mcpTools].map((tool) => tool.name).filter((name) => !own.has(name));
+  assert.ok(others.includes("save_plan") && others.includes("ask_user"));
+  assert.deepEqual([...others, "activate", "allow_avoided", "cycle_start"].filter((name) => new RegExp(`\\b${name}\\b`).test(prompt)), []);
+});
+
+// Bugs: a long topic is cut at the limit for other results, or comes as one JSON line; the coach in the app is told
+// to save plans itself; a mistyped topic ends the turn instead of telling the model which ones there are.
+test("a topic of the guide arrives whole and as plain text, an unknown one is an error", async () => {
+  const topics = planningGuideSpec.parameters.properties.topic.enum;
+  const open = (topic: string) => ({ tool: "get_planning_guide", id: topic, json: JSON.stringify({ topic }) });
+  const t = fake([answer("tool_use", ...topics.map(open), open("nonsense")), answer("end_turn", { text: "Three minutes." })]);
+  await all(t.events);
+  const results: { content: string; is_error?: true }[] = t.sent[1].body.messages.at(-1).content;
+  topics.forEach((topic, i) => {
+    const file = readFileSync(new URL(`../../../.claude/skills/workout-planning/references/${topic}.md`, import.meta.url), "utf8").replaceAll("\r\n", "\n");
+    if (topic !== "barpath") return assert.equal(results[i].content, file);
+    assert.ok(results[i].content.length < file.length && !results[i].content.includes("save_plan"));
+    assert.ok(results[i].content.includes(file.slice(file.indexOf("## Write week 1"), file.indexOf("## Where each fact"))));
+  });
+  const wrong = results.at(-1)!;
+  assert.equal(wrong.is_error, true);
+  assert.match(JSON.parse(wrong.content).error, /topic must be one of adjustments, /);
+  assert.deepEqual(t.ran, []);
 });
 
 // Bugs: the planner's own words reach the lifter as chat, it starts without the lifter's data, or it saves two cards.

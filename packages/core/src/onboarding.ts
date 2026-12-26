@@ -6,7 +6,7 @@ import { e1rm } from "./e1rm";
 import type { PrEntryInput } from "./prEntry";
 import { localDay } from "./prEntry";
 import type { PrefKind } from "./prefs";
-import type { EffortScale, Experience, Goal, Profile, SessionMinutes, Sex } from "./profile";
+import { canBeUnder18, type EffortScale, type Experience, type Goal, type Profile, type SessionMinutes, type Sex } from "./profile";
 
 // The phone's first-run flow: a scripted chat, no LLM. These are its steps, answers and the
 // pure mapping from answers to profile fields, PR entries and a first plan.
@@ -122,6 +122,8 @@ export function onboardingProfilePatch(a: OnboardingAnswers, now = new Date()): 
 export interface OnboardingLookups {
   /** Goal from the profile, used when the goal step was skipped. */
   goal: Goal;
+  /** From the profile, used when the age was not answered. */
+  birthYear: number | null;
   gym: Gym | null;
   bar?: number;
   /** Best e1RM per exercise id from sets already logged. */
@@ -130,7 +132,7 @@ export interface OnboardingLookups {
 }
 
 /** The first plan's input: skipped steps fall back to the profile goal and 3 days. */
-export function onboardingGenerateInput(a: OnboardingAnswers, l: OnboardingLookups): GenerateInput {
+export function onboardingGenerateInput(a: OnboardingAnswers, l: OnboardingLookups, now = new Date()): GenerateInput {
   const e1rms: Record<string, number> = { ...l.bestE1rms };
   for (const [id, m] of Object.entries(a.maxes ?? {})) {
     const v = maxE1rm(m);
@@ -139,8 +141,10 @@ export function onboardingGenerateInput(a: OnboardingAnswers, l: OnboardingLooku
   const prefs = Object.entries(a.prefs ?? {});
   const ids = (kind: PrefKind) => new Set(prefs.filter(([, p]) => p === kind).map(([id]) => id));
   const goal = a.goal ?? l.goal;
+  const birthYear = (a.age === undefined ? null : ageToBirthYear(a.age, now)) ?? l.birthYear;
   return {
     goal,
+    under18: canBeUnder18(birthYear, now),
     daysPerWeek: a.days ?? 3,
     gym: l.gym,
     ...(l.bar === undefined ? {} : { bar: l.bar }),

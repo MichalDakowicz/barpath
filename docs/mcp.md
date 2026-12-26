@@ -54,6 +54,6 @@ Plan writes are recorded in `plan_audit`. Audit history is excluded from backup 
 
 ## Deployment
 
-`pnpm deploy:functions` bundles the planning guide from `.claude/skills/workout-planning/`, so a change to the skill reaches connected agents with the next deploy. A new file in `references/` becomes a topic without a code change.
+`pnpm deploy:functions` bundles the planning guide from `.claude/skills/workout-planning/`, so a change to the skill reaches connected agents, and the in-app coach on Claude, with the next deploy. A new file in `references/` becomes a topic without a code change.
 
 The self-hosted function route must accept requests without a Supabase JWT at the gateway so the MCP function can verify its own token. The gateway must log paths without query strings. Keep query strings and Authorization headers out of proxy and runtime logs too. Apply the MCP audit migration before enabling plan writes so existing Coach builds can safely read their change history.
