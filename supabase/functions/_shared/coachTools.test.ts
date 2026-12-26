@@ -84,9 +84,10 @@ test("a small history read is one request", async () => {
 });
 
 // Bugs: a plan the coach wrote itself skips the checks (an exercise that does not exist, or one the lifter
-// avoids, ends up in their plan), or is stored in a shape the card cannot accept.
+// avoids, ends up in their plan), or is stored in a shape the card cannot accept; or a minor gets a max test week.
 test("a plan of the coach's own is checked and stored as a new-plan proposal", async () => {
   const stored: Record<string, unknown>[] = [];
+  let birth_year = 1990;
   const db = {
     from(table: string) {
       const rows: Record<string, unknown[]> = { exercise: [{ id: "squat", name: "Squat" }, { id: "row", name: "Row" }], exercise_pref: [{ id: "row" }] };
@@ -95,7 +96,7 @@ test("a plan of the coach's own is checked and stored as a new-plan proposal", a
         in: (_: string, ids: string[]) => ((data = data.filter((r) => ids.includes((r as { id: string }).id))), query),
         insert: (row: Record<string, unknown>) => (stored.push(row), query),
         then: (resolve: (r: unknown) => void) => resolve({ data, error: null }),
-        maybeSingle: async () => ({ data: { id: "old-plan" }, error: null }),
+        maybeSingle: () => Object.assign(Promise.resolve({ data: { id: "old-plan", birth_year }, error: null }), { overrideTypes() { return this; } }),
         single: async () => ({ data: { id: "change" }, error: null }),
       };
       for (const step of ["select", "eq"]) query[step] = () => query;
@@ -116,6 +117,41 @@ test("a plan of the coach's own is checked and stored as a new-plan proposal", a
   assert.deepEqual(row, { kind: "plan", status: "proposed", summary: "New plan: Base, 1 sessions a week", plan_id: null, before: { activePlanId: "old-plan" } });
   assert.deepEqual([after.name, after.trainingDays, after.blocks[0].kind], ["Base", [1, 3], "accumulation"]);
   assert.ok(after.sessions[0].id && after.blocks[0].id);
+
+  const peak = plan("squat", { blocks: [{ kind: "accumulation", weeks: 4 }, { kind: "test", weeks: 1 }] });
+  await run("propose_plan", peak);
+  // now() is in 2026: 18 years since 2008 can still mean 17.
+  for (birth_year of [2009, 2008]) await assert.rejects(run("propose_plan", peak), /under 18/);
+  assert.equal(stored.length, 2);
+});
+
+// Bug: a plan built by code gives a minor max attempts, whichever provider answers, because the birth year never gets to the generator.
+test("generate_plan and its draft have no strength cycle for someone who can be under 18", async () => {
+  const drafts = async (birth_year: number | null) => {
+    const stored: { after: { blocks: unknown[] } }[] = [];
+    const db = {
+      from(table: string) {
+        let data: unknown[] = table === "profile" ? [{ goal: "strength", birth_year }] : [];
+        const query: Record<string, unknown> = {
+          in: (_: string, ids: string[]) => ((data = ids.map((id) => ({ id, name: id }))), query),
+          insert: (row: (typeof stored)[number]) => (stored.push(row), query),
+          then: (resolve: (r: unknown) => void) => resolve({ data, error: null }),
+          maybeSingle: () => ((data = data[0] as unknown[] ?? null), query),
+          single: async () => ({ data: { id: "change" }, error: null }),
+        };
+        for (const step of ["select", "eq", "order", "range", "overrideTypes"]) query[step] = () => query;
+        return query;
+      },
+    };
+    const run = coachTools(db as unknown as Parameters<typeof coachTools>[0], now);
+    const draft = (await run("generate_plan_draft", { days_per_week: 3 })) as { blocks: unknown[] };
+    const plan = (await run("generate_plan", { days_per_week: 3 })) as { notes: string[] };
+    return [draft.blocks.length, stored[0]!.after.blocks.length, plan.notes.some((n) => n.includes("under 18"))];
+  };
+  assert.deepEqual(await drafts(2009), [0, 0, true]);
+  assert.deepEqual(await drafts(2008), [0, 0, true]);
+  assert.deepEqual(await drafts(2007), [6, 6, false]);
+  assert.deepEqual(await drafts(null), [6, 6, false]);
 });
 
 // Bugs: every calculation reads the same 90 days of sets again, a dozen times in one planner run; or one failed read breaks all later ones.

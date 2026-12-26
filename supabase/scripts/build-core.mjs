@@ -31,4 +31,18 @@ for (const name of files.map((f) => f.name).sort()) topics[name.slice(0, -3)] = 
 for (const [, topic] of guide.matchAll(/\]\(references\/([^)#]+)\.md/g)) {
   if (!Object.hasOwn(topics, topic)) throw new Error(`${skill}/SKILL.md links to references/${topic}.md, which is missing`);
 }
-await writeFile("supabase/functions/_shared/guide.js", `export const guide = ${JSON.stringify(guide)};\nexport const topics = ${JSON.stringify(topics, null, 2)};\n`);
+
+// The coach in the app has other tools than an MCP client, and its planner talks to nobody: the opening
+// words and these sections are not for them. claude.test.ts looks for tools they lack in what is left.
+const appGuide = forApp("SKILL.md", guide, ["How to present it"]);
+const appBarpath = forApp("references/barpath.md", topics.barpath, ["Order of calls", "Plan JSON", "Where each fact comes from"]);
+
+function forApp(path, text, leaveOut) {
+  const [opening, ...sections] = text.split(/^(?=## )/m);
+  const heading = (section) => section.slice(3, section.indexOf("\n")).trim();
+  const missing = leaveOut.filter((h) => !sections.some((s) => heading(s) === h));
+  if (missing.length) throw new Error(`${skill}/${path} has no section "${missing.join('", "')}". Renamed? Change it in build-core.mjs too.`);
+  return `${opening.match(/^# .*$/m)[0]}\n\n${sections.filter((s) => !leaveOut.includes(heading(s))).join("")}`;
+}
+
+await writeFile("supabase/functions/_shared/guide.js", `export const guide = ${JSON.stringify(guide)};\nexport const topics = ${JSON.stringify(topics, null, 2)};\nexport const appGuide = ${JSON.stringify(appGuide)};\nexport const appBarpath = ${JSON.stringify(appBarpath)};\n`);
