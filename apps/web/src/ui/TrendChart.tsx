@@ -117,6 +117,8 @@ function useWidth() {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
+    // Before the first paint, or the chart comes in small and grows.
+    setWidth(Math.round(el.getBoundingClientRect().width));
     const ro = new ResizeObserver(([e]) => e && setWidth(Math.round(e.contentRect.width)));
     ro.observe(el);
     return () => ro.disconnect();

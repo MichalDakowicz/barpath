@@ -1,5 +1,6 @@
 import { CLAUDE_PROVIDER } from "../claude";
 import { BUBBLE_MARKER } from "./bubbles";
+import type { PlacedBlock } from "./chatBlocks";
 import type { ChatState } from "./chatState";
 import type { ChatMessage } from "./client";
 import { isLocal, lastIndex } from "./turn";
@@ -148,13 +149,16 @@ export function createComeback({ lookMs, getState, set, turn, current, connected
     },
 
     /** The lifter writes on while the server works: what they saw of its answer ends here, as a reply they cut off. */
-    cut(): string | undefined {
+    cut(): { partial?: string; blocks?: PlacedBlock[] } {
       const { waiting, items } = getState();
       const shown = waiting ? items.slice(lastIndex(items, (x) => x.role === "user") + 1).filter(isLocal) : [];
       const last = shown.at(-1);
-      if (!last) return undefined;
+      if (!last) return {};
       set((s) => ({ items: s.items.map((x) => (x.id === last.id ? { ...x, interrupted: true } : x)) }));
-      return shown.map((x) => x.content).join(`\n${BUBBLE_MARKER}\n`);
+      return {
+        partial: shown.map((x) => x.content).join(`\n${BUBBLE_MARKER}\n`),
+        blocks: shown.flatMap((x, at) => (x.blocks ?? []).map((block) => ({ at, block }))),
+      };
     },
   };
 }

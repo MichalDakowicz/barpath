@@ -14,8 +14,8 @@ describe("bubbleCount and visibleBubbles", () => {
 describe("readOfOpen", () => {
   it("is the open bubble's length once it is on screen, else 0", () => {
     const raw = "One.\n|||\nTwo st";
-    expect(readOfOpen({ raw, shown: 2, ended: false, accepted: true })).toBe(6);
-    expect(readOfOpen({ raw, shown: 1, ended: false, accepted: true })).toBe(0);
+    expect(readOfOpen({ raw, shown: 2, ended: false, accepted: true, blocks: [] })).toBe(6);
+    expect(readOfOpen({ raw, shown: 1, ended: false, accepted: true, blocks: [] })).toBe(0);
   });
 });
 

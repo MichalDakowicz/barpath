@@ -2,10 +2,10 @@
 export const BUBBLE_MARKER = "|||";
 
 const MARKER = /\s*\|{3,}\s*/;
-const INTERRUPTED = /\s*\[interrupted by the lifter\]/g;
+const TAGS = /\s*\[(?:interrupted by the lifter|shown: [^\]\n]*)\]/g;
 
-/** Text with a stray interrupted tag (added for the model only) taken out. */
-export const withoutTag = (text: string): string => text.replace(INTERRUPTED, "");
+/** Text with a stray tag (added for the model only) taken out. */
+export const withoutTag = (text: string): string => text.replace(TAGS, "");
 
 /** The bubbles of a finished text: split on the marker (inline or on its own line), trimmed, empty ones dropped. */
 export function splitBubbles(text: string): string[] {

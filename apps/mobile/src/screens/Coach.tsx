@@ -9,6 +9,7 @@ import { useKeyboardHeight } from "../lib/useKeyboardHeight";
 import { useThreadScroll } from "../lib/useThreadScroll";
 import { fonts } from "../theme/fonts";
 import { useTheme } from "../theme/useTheme";
+import type { ChatBlockProps } from "../ui/ChatBlock";
 import { ChatChips } from "../ui/ChatChips";
 import { ChatRows } from "../ui/ChatRows";
 import { Composer } from "../ui/Composer";
@@ -16,7 +17,7 @@ import { TextButton } from "../ui/TextButton";
 import { Body, H2 } from "../ui/Type";
 
 /** Chat with the coach. Replies stream in; a plan the coach puts forward is a card in the turn that brought it. */
-export function Coach({ userId }: { userId: string }) {
+export function Coach({ userId, onLift, onSession }: { userId: string } & Pick<ChatBlockProps, "onLift" | "onSession">) {
   const { colors } = useTheme();
   const chat = useCoachChat(userId);
   const { chat: control, rows, items, replying, submit, empty } = chat;
@@ -70,7 +71,7 @@ export function Coach({ userId }: { userId: string }) {
       </View>
       <View style={s.thread}>
         <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={s.content} {...scrollProps}>
-          <ChatRows rows={rows} onPick={send} onReply={reply} onRetry={control.retry} onRecover={recover} onDecided={decided} onPlace={place} />
+          <ChatRows rows={rows} onPick={send} onReply={reply} onRetry={control.retry} onRecover={recover} onDecided={decided} onPlace={place} onLift={onLift} onSession={onSession} />
           {chat.loading && <Body style={[s.loading, { color: colors.muted }]}>Loading your chat…</Body>}
           {empty && (
             <View style={s.empty}>

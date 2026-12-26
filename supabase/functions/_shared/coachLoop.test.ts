@@ -145,3 +145,18 @@ test("a question that was held back is shown when ask_user was refused", async (
   const events = await collect(runCoach(provider, { ...base, tools: [{ name: "ask_user", description: "d", parameters: {} }], runTool: async () => { throw new Error("options"); } }, fetchImpl));
   assert.equal(events.flatMap((e) => (e.type === "text" ? [e.delta] : [])).join(""), `Sure. Which days?${BREAK}Tell me.`);
 });
+
+// Bugs: the model gets the whole picture back and pays for every point of it; two pictures of one step land under the
+// same message; or a picture hangs under what was said before the coach looked.
+test("a picture goes to the app, one under each message to come, and only its line to the model", async () => {
+  const bodies: { messages: { role: string; content: string }[] }[] = [];
+  const replies = [
+    sse({ choices: [{ delta: { content: "Let me look." } }] }, { choices: [{ delta: { tool_calls: ["a", "b"].map((id, index) => ({ index, id, function: { name: "show", arguments: `{"id":"${id}"}` } })) }, finish_reason: "tool_calls" }] }),
+    text("Up 5 kg. ||| And your sets."),
+  ];
+  const fetchImpl = (async (_u: string, init: RequestInit) => (bodies.push(JSON.parse(String(init.body))), replies.shift()!)) as typeof fetch;
+  const block = (id: unknown) => ({ id: String(id), text: `Picture ${id}.`, points: [1, 2, 3] });
+  const events = await collect(runCoach(provider, { ...base, tools: [{ name: "show", description: "d", parameters: {} }], runTool: async (_n, a) => ({ block: block(a.id) }) }, fetchImpl));
+  assert.deepEqual(events.filter((e) => e.type === "block"), [{ type: "block", at: 1, block: block("a") }, { type: "block", at: 2, block: block("b") }]);
+  assert.deepEqual(bodies[1].messages.filter((m) => m.role === "tool").map((m) => m.content), ['{"shown":"Picture a."}', '{"shown":"Picture b."}']);
+});

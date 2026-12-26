@@ -10,7 +10,13 @@ export interface Ask {
   options: string[];
 }
 
-export type CoachEvent = { type: "text"; delta: string } | { type: "tool"; name: string } | { type: "done"; text: string; ask?: Ask };
+/** A picture and the bubble of the reply it stands under, 0 for the first. Made by code, from the lifter's data. */
+export type Placed = {
+  at: number;
+  block: { id: string; text: string };
+};
+
+export type CoachEvent = { type: "text"; delta: string } | { type: "tool"; name: string } | ({ type: "block" } & Placed) | { type: "done"; text: string; ask?: Ask };
 
 export interface CoachRun {
   system: string;
@@ -91,13 +97,30 @@ export function* say(delta: string): Generator<{ type: "text"; delta: string }> 
 
 const isAsk = (v: unknown): v is { ask: Ask } => !!v && typeof v === "object" && "ask" in v && typeof (v as { ask: Ask }).ask?.question === "string";
 
-/** Runs one tool the model asked for. A problem comes back as the result, for the model to act on; `ask` is a question for the lifter. */
-export async function callTool(run: Pick<CoachRun, "tools" | "runTool">, name: string, args: Record<string, unknown> | null): Promise<{ out: unknown; failed: boolean; ask?: Ask }> {
+const isShown = (v: unknown): v is Pick<Placed, "block"> => !!v && typeof v === "object" && typeof (v as Placed).block?.text === "string";
+
+/**
+ * Where the pictures of a turn go: each under a message of its own, the next one the coach writes. `earlier`
+ * is what it has written so far.
+ */
+export function placer() {
+  let next = 0;
+  return (earlier: readonly string[], block: Placed["block"]): { type: "block" } & Placed => {
+    const at = Math.max(next, splitBubbles(earlier.join(BREAK)).length);
+    next = at + 1;
+    return { type: "block", at, block };
+  };
+}
+
+/** Runs one tool the model asked for. A problem comes back as the result, for the model to act on; `ask` is a question for the lifter, `block` a picture. */
+export async function callTool(run: Pick<CoachRun, "tools" | "runTool">, name: string, args: Record<string, unknown> | null): Promise<{ out: unknown; failed: boolean; ask?: Ask; block?: Placed["block"] }> {
   const fail = (error: string) => ({ out: { error }, failed: true });
   if (!run.tools.some((t) => t.name === name)) return fail(`unknown tool ${name}`);
   if (!args) return fail("arguments must be a JSON object");
   try {
     const out = await run.runTool(name, args);
+    // The model gets the line with the numbers; the rest is for the app.
+    if (isShown(out)) return { out: { shown: out.block.text }, failed: false, block: out.block };
     return { out, failed: false, ...(isAsk(out) && { ask: out.ask }) };
   } catch (e) {
     return fail(e instanceof Error ? e.message : "tool failed");
@@ -108,6 +131,7 @@ export async function* runCoach(p: Provider, run: CoachRun, fetchImpl: typeof fe
   const messages: Message[] = [{ role: "system", content: run.system }, ...run.history];
   const earlier: string[] = [];
   const live = liveText();
+  const place = placer();
 
   for (let step = 0; step < (run.maxSteps ?? 6); step++) {
     let result;
@@ -134,7 +158,8 @@ export async function* runCoach(p: Provider, run: CoachRun, fetchImpl: typeof fe
     let asked: Ask | undefined;
     for (const call of result.toolCalls) {
       yield { type: "tool", name: call.name };
-      const { out, ask } = await callTool(run, call.name, call.arguments);
+      const { out, ask, block } = await callTool(run, call.name, call.arguments);
+      if (block) yield place(earlier, block);
       messages.push({ role: "tool", tool_call_id: call.id, content: asText(out) });
       asked = ask ?? asked;
     }

@@ -1,4 +1,5 @@
 import { planCard, type NewPlanDraft } from "@barpath/core";
+import { SessionLines } from "./SessionLines";
 import { useId, useMemo, useRef, useState } from "react";
 import { useLibraryVersion } from "../lib/exercises";
 
@@ -60,14 +61,7 @@ export function PlanProposal({ draft }: { draft: NewPlanDraft }) {
         {plan.days.map((d, i) => (
           <div key={d.id} role="tabpanel" id={`${id}-day-${i}`} aria-labelledby={`${id}-tab-${i}`} className={i === at ? "on" : undefined}>
             <h4>{d.name}</h4>
-            <ul>
-              {d.exercises.map((e, j) => (
-                <li key={j}>
-                  <strong>{e.name}</strong> <span>{e.sets}</span>
-                </li>
-              ))}
-            </ul>
-            {d.weightNote && <p className="proposal-note">{d.weightNote}</p>}
+            <SessionLines exercises={d.exercises} note={d.weightNote} />
           </div>
         ))}
       </div>

@@ -6,6 +6,7 @@ import {
   BASELINE_COLUMNS, BLOCK_LABEL, BadToolArgs, CHECKIN_COLUMNS, COACH_TOOLS, EXERCISE_COLUMNS, FEEDBACK_COLUMNS, GYM_COLUMNS, LANDMARK_COLUMNS, METRIC_COLUMNS, PLAN_COLUMNS, PROFILE_COLUMNS, PROFILE_DEFAULTS, PROPOSING_TOOLS, READINESS_METRICS, SET_COLUMNS,
   bestE1rmSet, bestSets, canBeUnder18, checkinFromRow, checkPlan, exerciseFromRow, exerciseIdsIn, exerciseLookup, faultsNotIn, feedbackFromRow, feedbackReport, findWords, generatePlan, healthNote, isHealthNoteKind, isNoteTopic, landmarkFromRow, newFaults, openStopSigns, setsText, fromRow, gymFromRow, parsePlanArgs, parseSessions, planFromRow, readinessForDay, workoutFromRow, cyclePosition, repMaxes, runCalcTool, summarize, withGym,
 } from "../_shared/core.js";
+import { showTool } from "./show.ts";
 
 export const tools = COACH_TOOLS;
 
@@ -73,7 +74,7 @@ export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(
     return row ? gymFromRow(row) : null;
   }
 
-  async function sets(a: { exercise?: string; sinceIso?: string; limit: number }) {
+  async function sets(a: { exercise?: string; exercises?: string[]; sinceIso?: string; limit: number }) {
     type Row = Parameters<typeof fromRow>[0];
     // By id: a set logged between two pages pushes the last row of one page onto the next.
     const rows = new Map<string, Row>();
@@ -81,6 +82,7 @@ export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(
       const size = Math.min(PAGE, a.limit - from);
       let q = db.from("workout_set").select(SET_COLUMNS);
       if (a.exercise) q = q.eq("exercise_id", a.exercise);
+      if (a.exercises) q = q.in("exercise_id", a.exercises);
       if (a.sinceIso) q = q.gte("performed_at", a.sinceIso);
       const page = must(await q.order("performed_at", { ascending: false }).order("id").range(from, from + size - 1)) as Row[];
       for (const row of page) rows.set(row.id, row);
@@ -104,6 +106,19 @@ export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(
     const rows = ids.length ? (must(await db.from("exercise").select(EXERCISE_COLUMNS).in("id", ids)) as Parameters<typeof exerciseFromRow>[0][]) : [];
     return { sets: recent, bar: p.bar_kg, plates: p.plates, now: now(), lookup: exerciseLookup(rows.map(exerciseFromRow)) };
   }
+
+  /** The active plan, its finished workouts, newest first, and the place in its cycle. */
+  async function activePlan() {
+    const row = must(await db.from("plan").select(PLAN_COLUMNS).eq("active", true).maybeSingle());
+    if (!row) return null;
+    const plan = planFromRow(row);
+    const q = db.from("workout").select("id, plan_id, session_id, name, started_at, ended_at").eq("plan_id", plan.id).not("ended_at", "is", null).order("started_at", { ascending: false });
+    const done = (must(await q) as Parameters<typeof workoutFromRow>[0][]).map((r) => workoutFromRow({ ...r, exercises: [] }));
+    return { plan, done, at: cyclePosition(plan, done, now()) };
+  }
+
+  /** The tool that draws, for a chat of ours. */
+  const show = lifterSaid && showTool(db, { calcContext, profile, sets, activePlan, stopSigns: () => stopSigns(db) }, lifterSaid[0] ?? "");
 
   /** Exercise ids to names, for those the library has. */
   async function namesOf(ids: string[]) {
@@ -216,14 +231,10 @@ export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(
         }));
       }
       case "get_plan": {
-        const row = must(await db.from("plan").select(PLAN_COLUMNS).eq("active", true).maybeSingle());
-        if (!row) return null;
-        const plan = planFromRow(row);
+        const active = await activePlan();
+        if (!active) return null;
+        const { plan, at } = active;
         if (!plan.blocks) return plan;
-        let q = db.from("workout").select("id, plan_id, session_id, name, started_at, ended_at").eq("plan_id", plan.id).not("ended_at", "is", null);
-        if (plan.cycleStart) q = q.gte("started_at", plan.cycleStart);
-        const done = (must(await q) as Parameters<typeof workoutFromRow>[0][]).map((r) => workoutFromRow({ ...r, exercises: [] }));
-        const at = cyclePosition(plan, done, new Date());
         return { ...plan, position: at && { block: blockLabel(at.block.kind), block_week: at.week + 1, block_weeks: at.weeks, cycle_week: at.cycleWeek + 1, cycle_weeks: at.totalWeeks, cycle: at.cycle } };
       }
       case "search_exercises": {
@@ -362,6 +373,9 @@ export function coachTools(db: SupabaseClient, now: () => Date = () => new Date(
         const check = count(parsed.sessions, plan.training_days);
         return await saveChecked(check, newFaults(count(plan.sessions, plan.training_days), check), save);
       }
+      case "show":
+        if (!show) throw new Error(`unknown tool ${name}`);
+        return await show(args);
       default: {
         const out = runCalcTool(name, args, await calcContext());
         if (out === null) throw new Error(`unknown tool ${name}`);

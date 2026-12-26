@@ -1,4 +1,5 @@
 import { interruptedReply, splitBubbles } from "./bubbles";
+import type { PlacedBlock } from "./chatBlocks";
 import type { ChatClient, ChatState } from "./chatState";
 import { createComeback, type Memory } from "./comeback";
 import { createLoading } from "./loading";
@@ -6,7 +7,7 @@ import { createLookAfter } from "./lookAfter";
 import { createProviderNews, type Providers } from "./providerNews";
 import { createReveal } from "./reveal";
 import { SAVING_TOOLS } from "./tools";
-import { bubbleCount, lastReply, local, readOfOpen, visibleBubbles, type ChatItem, type Live } from "./turn";
+import { bubbleCount, keptBubbles, lastReply, local, readOfOpen, visibleBubbles, type ChatItem, type Live } from "./turn";
 
 export interface CoachChatOptions {
   client: ChatClient;
@@ -23,7 +24,7 @@ export interface CoachChatOptions {
   storage?: Memory;
 }
 
-type Reply = { replyTo?: string; partial?: string; provider?: string };
+type Reply = { replyTo?: string; partial?: string; blocks?: readonly PlacedBlock[]; provider?: string };
 
 /**
  * The coach chat without a screen: saved messages, the reply as it streams in bubbles, interrupting it
@@ -52,7 +53,7 @@ export function createCoachChat({ client, loadErrorText, revealMs = 700, lateRel
   const { blame, unsubscribe } = createProviderNews({ providers, getState: () => state, set });
 
   /** The bubbles on screen of a reply that stops here, as messages of the thread. */
-  const seen = () => (state.live ? visibleBubbles(state.live.raw, state.live.shown).map((b) => local("assistant", b)) : []);
+  const seen = () => (state.live ? keptBubbles(visibleBubbles(state.live.raw, state.live.shown), state.live.blocks) : []);
 
   const comeback = createComeback({
     lookMs,
@@ -90,7 +91,7 @@ export function createCoachChat({ client, loadErrorText, revealMs = 700, lateRel
     let accepted = false;
     let dropped = false;
     comeback.begin(provider);
-    set((s) => ({ error: null, notice: null, retry: null, waiting: false, tool: null, live: { raw: "", shown: 0, ended: false, accepted: false }, items: [...s.items, mine] }));
+    set((s) => ({ error: null, notice: null, retry: null, waiting: false, tool: null, live: { raw: "", shown: 0, ended: false, accepted: false, blocks: [] }, items: [...s.items, mine] }));
     await client.send(
       text,
       (e) => {
@@ -100,6 +101,7 @@ export function createCoachChat({ client, loadErrorText, revealMs = 700, lateRel
           set({ tool: null });
           setLive((l) => ({ ...l, raw: l.raw + e.delta }));
         } else if (e.type === "tool") set({ tool: e.name });
+        else if (e.type === "block") setLive((l) => ({ ...l, blocks: [...l.blocks, { at: e.at, block: e.block }] }));
         else if (e.type === "error") {
           failed = true;
           dropped = accepted && e.dropped === true && comeback.mayWork();
@@ -111,6 +113,7 @@ export function createCoachChat({ client, loadErrorText, revealMs = 700, lateRel
         signal: ac.signal,
         replyTo: opts.replyTo,
         partial: opts.partial,
+        blocks: opts.blocks,
         onAccepted: () => {
           accepted = true;
           if (id === turn) setLive((l) => ({ ...l, accepted: true }));
@@ -166,7 +169,7 @@ export function createCoachChat({ client, loadErrorText, revealMs = 700, lateRel
       set({ pending: null });
       settling = id;
       void (live ? settle(id) : Promise.resolve(true)).then((ok) => {
-        if (ok) void start(pending.text, { replyTo: pending.replyTo, provider: pending.provider, partial: comeback.cut() }, false);
+        if (ok) void start(pending.text, { replyTo: pending.replyTo, provider: pending.provider, ...comeback.cut() }, false);
       });
       return;
     }
@@ -174,9 +177,9 @@ export function createCoachChat({ client, loadErrorText, revealMs = 700, lateRel
     const kept = interruptedReply(live.raw, live.shown, pending.from, tool !== null && SAVING_TOOLS.includes(tool));
     if (kept === null) return;
     abort?.abort();
-    const cut = splitBubbles(kept).map((b, i, all): ChatItem => ({ ...local("assistant", b), ...(i === all.length - 1 && { interrupted: true }) }));
+    const cut = keptBubbles(splitBubbles(kept), live.blocks).map((x, i, all) => (i === all.length - 1 ? { ...x, interrupted: true } : x));
     set((s) => ({ pending: null, items: [...s.items, ...cut] }));
-    void start(pending.text, { replyTo: pending.replyTo, provider: pending.provider, partial: kept }, false);
+    void start(pending.text, { replyTo: pending.replyTo, provider: pending.provider, partial: kept, blocks: live.blocks }, false);
     // A plan it had already put forward shows under the reply it was cut from.
     void refreshChanges();
   }
@@ -229,7 +232,7 @@ export function createCoachChat({ client, loadErrorText, revealMs = 700, lateRel
       if (state.live) set({ pending: { text, replyTo, provider, from: readOfOpen(state.live) }, replying: null });
       else {
         set({ replying: null });
-        void start(text, { replyTo, provider, partial: comeback.cut() });
+        void start(text, { replyTo, provider, ...comeback.cut() });
       }
       return true;
     },

@@ -9,7 +9,7 @@ import {
   CLAUDE_BASE_URL, CLAUDE_COACH_MODEL, CLAUDE_COACH_PROMPT, CLAUDE_COACH_TOOLS, CLAUDE_PLANNER_MODEL, CLAUDE_PLANNER_PROMPT, CLAUDE_PLANNER_TOOLS, PLANNER_FACTS, PLAN_WORK_MAX, PROPOSING_TOOLS,
   coachContext, plannerBrief, planReply, planWordsMissing,
 } from "./core.js";
-import { asText, askText, BREAK, callTool, type CoachEvent, type CoachRun, FALLBACK, liveText, say } from "./coachLoop.ts";
+import { asText, askText, BREAK, callTool, type CoachEvent, type CoachRun, FALLBACK, liveText, placer, say } from "./coachLoop.ts";
 import { LlmError, type ToolSpec } from "./llm.ts";
 import { appGuideSpec, appPlanningGuide, plannerGuide } from "./planningGuide.ts";
 
@@ -242,13 +242,16 @@ async function* runAgent(c: Claude, agent: Agent, first: Message[], run: Pick<Co
   const messages = [...first];
   const earlier: string[] = [];
   const live = liveText();
+  const place = placer();
+  let shown = false;
   const failed = (sentence: string) => ({ type: "done" as const, text: [...earlier, sentence].join(BREAK), failed: true as const });
 
   for (let step = 0; step < agent.maxSteps; step++) {
     const answer = yield* request(c, agent, messages, live, run.signal, run.up);
     const text = answer.text.trim();
 
-    if (answer.stop === "end_turn" && text) {
+    // After a picture the model can have nothing to add to what it said before it.
+    if (answer.stop === "end_turn" && (text || (shown && earlier.length))) {
       yield* say(live.rest());
       yield { type: "done", text: [...earlier, answer.text].join(BREAK) };
       return;
@@ -276,7 +279,12 @@ async function* runAgent(c: Claude, agent: Agent, first: Message[], run: Pick<Co
     const start = (call: Answer["calls"][number]) => callTool({ tools: agent.tools, runTool: run.runTool }, call.name, call.args);
     for (const call of answer.calls) if (!(asking && call.name === "plan_work")) yield { type: "tool", name: call.name };
     const others = await Promise.all(answer.calls.map((call) => (call.name === "plan_work" ? undefined : start(call))));
-    const wait = asking ? "the lifter answers your question first" : others.some((r) => r?.failed) ? "another call of this step failed, see to that first" : "";
+    for (const r of others) {
+      if (!r?.block) continue;
+      shown = true;
+      yield place(earlier, r.block);
+    }
+    const wait = asking ? "the lifter answers your question first" : others.some((r, i) => r?.failed && answer.calls[i].name !== "show") ? "another call of this step failed, see to that first" : "";
     const results = await Promise.all(
       answer.calls.map((call, i) => others[i] ?? (wait ? { out: { error: `not started: ${wait}` }, failed: true, ask: undefined } : start(call))),
     );

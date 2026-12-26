@@ -191,5 +191,15 @@ describe("history", () => {
     expect(msgs[1]!.options).toEqual(["3 days", "4 days"]);
     expect(msgs[1]!.replyTo).toBe("1");
     expect(msgs[0]).not.toHaveProperty("replyTo");
+    // As a database without the column gives them.
+    expect(msgs[1]).not.toHaveProperty("blocks");
+  });
+
+  // Bug: the app names a column that the database does not have yet, or that was taken out again, and no chat loads.
+  it("reads pictures without asking for their column by name", async () => {
+    const block = { id: "b", v: 1, component: "x", text: "Bench." };
+    const row = { id: "1", role: "assistant", content: "Look.", created_at: "t1", ask: null, reply_to: null, blocks: [block, 5] };
+    const chain = { select: (columns: string) => (expect(columns).toBe("*"), chain), order: () => chain, limit: async () => ({ data: [row], error: null }) };
+    expect((await createCoachClient({ ...backend(new Response("")), from: () => chain }).history())[0]!.blocks).toEqual([block]);
   });
 });

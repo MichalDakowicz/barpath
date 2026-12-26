@@ -121,8 +121,29 @@ export const WRITE_TOOLS: CoachToolSpec[] = [
   },
 ];
 
+/** A picture under the coach's answer. Only for a chat of ours: nobody else can draw it. */
+export const SHOW_TOOL: CoachToolSpec = {
+  name: "show",
+  description:
+    "Show the lifter a picture under your answer, drawn by the app from their own data. lift_trend: estimated max of a lift over the weeks (exercise_id, weeks). bar_load: a barbell loaded for a set (exercise_id, weight, sets, reps, rir); the weight has to be one they lifted, one from their plan, one from calc_load or one they named. session: the exercises of a session of their plan (session_id; without it the next one up). volume: hard sets a week per muscle against their range (days). Returns what it says, with the numbers.",
+  parameters: obj(
+    {
+      component: str("What to show", { enum: ["lift_trend", "bar_load", "session", "volume"] }),
+      exercise_id: str("Exercise id"),
+      weeks: num("Weeks back, 12 by default", { minimum: 4, maximum: 52 }),
+      weight: num("Weight on the bar in kg", { exclusiveMinimum: 0 }),
+      sets: num("Sets", { minimum: 1, maximum: 20 }),
+      reps: num("Reps", { minimum: 1, maximum: 30 }),
+      rir: num("Reps in reserve", { minimum: 0, maximum: 10 }),
+      session_id: str("Session id from get_plan"),
+      days: num("Days back, 7 by default", { minimum: 7, maximum: 84 }),
+    },
+    ["component"],
+  ),
+};
+
 /** Everything the coach can call. */
-export const COACH_TOOLS: CoachToolSpec[] = [...READ_TOOLS, ...CALC_TOOLS, ...WRITE_TOOLS];
+export const COACH_TOOLS: CoachToolSpec[] = [...READ_TOOLS, ...CALC_TOOLS, ...WRITE_TOOLS, SHOW_TOOL];
 
 export interface CalcContext {
   sets: readonly LoggedSet[];

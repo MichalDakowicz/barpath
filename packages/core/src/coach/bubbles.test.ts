@@ -105,6 +105,17 @@ describe("modelHistory", () => {
   });
 });
 
+describe("modelHistory with pictures", () => {
+  // Bugs: the coach does not know what it showed and shows it again; or it gets the old numbers and repeats them; or
+  // it copies the tag into its own text.
+  it("says in a few words what was shown, for the model only", () => {
+    const block = { id: "b", v: 1, component: "bar_load", text: "Bench press: 100 kg.", name: "Bench press", weight: 100, sets: 1, reps: 5, perSide: [25, 15], exact: true };
+    const [said] = modelHistory([{ role: "assistant", content: "Go.", blocks: [block] }, { role: "assistant", content: "Warm up.", blocks: null }]);
+    expect(said!.content).toBe("Go.\n[shown: Bench press on the bar]\n|||\nWarm up.");
+    expect(splitBubbles(said!.content)).toEqual(["Go.", "Warm up."]);
+  });
+});
+
 describe("withQuote", () => {
   it("adds the quoted message for the model, from the right side, only when there is one", () => {
     expect(withQuote("why?", { role: "assistant", content: "Add 2.5 kg" })).toBe('(replying to your earlier message: "Add 2.5 kg")\nwhy?');
