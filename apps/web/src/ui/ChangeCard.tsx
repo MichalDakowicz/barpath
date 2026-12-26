@@ -68,7 +68,7 @@ export function ChangeCard({ change, onDone }: { change: CoachChange; onDone: ()
               <button className="btn primary" disabled={busy || refusal !== null || (isNew && !draft)} onClick={() => void run(settle)}>
                 Accept
               </button>
-              <button className="btn" disabled={busy} onClick={() => void run(() => coach.setStatus(change.id, "rejected"))}>
+              <button className="btn" disabled={busy} onClick={() => void run(() => onServerPlans(() => coach.rejectPlan(change)))}>
                 Reject
               </button>
             </>

@@ -59,16 +59,27 @@ async function swapSessions(db: Db, change: CoachChange, plan: Plan): Promise<bo
   return ok<unknown[]>(await db.from("plan").update({ sessions }).eq("id", plan.id).eq("updated_at", plan.updatedAt).select("id")).length > 0;
 }
 
-/** Adds the new plan under the change's id, so undo can find it, and makes it the active one. */
-async function addPlan(db: Db, change: CoachChange): Promise<boolean> {
+/** Adds the new plan under the change's id, so undo can find it, and makes it the active one. False when another plan was made active since the plans were read. */
+async function addPlan(db: Db, change: CoachChange, plans: readonly Plan[]): Promise<boolean> {
   const draft = newPlanOf(change.after);
   if (!draft) throw new Error("draft");
-  const { error } = await db.from("plan").insert(planToRow(toPlan({ ...draft, notes: [] }, change.id, new Date().toISOString())));
-  if (error && !taken(error)) throw new Error("plan change");
+  const current = plans.find((p) => p.active && p.id !== change.id);
+  const added = plans.some((p) => p.id === change.id);
+  // Undo brings back the plan switched off here, not the one that was active when this was proposed. With the
+  // new plan there and no other one active, an earlier try was cut off after the switch: what it stored stays.
+  if (current || !added) {
+    const before = { activePlanId: current?.id ?? null };
+    if (!ok<unknown[]>(await db.from("change_log").update({ before }).eq("id", change.id).select("id")).length) throw new Error("plan change");
+  }
+  if (!added) {
+    const { error } = await db.from("plan").insert(planToRow(toPlan({ ...draft, notes: [] }, change.id, new Date().toISOString())));
+    if (error && !taken(error)) throw new Error("plan change");
+  }
   // One active plan per lifter is a unique index: the old one goes off first.
-  ok(await db.from("plan").update({ active: false }).eq("active", true).neq("id", change.id));
-  ok(await db.from("plan").update({ active: true }).eq("id", change.id));
-  return true;
+  if (current) ok(await db.from("plan").update({ active: false }).eq("id", current.id));
+  const { error } = await db.from("plan").update({ active: true }).eq("id", change.id);
+  if (error && !taken(error)) throw new Error("plan change");
+  return !error;
 }
 
 /** Deletes the new plan and brings the old one back. False when the new plan was written since it was read. */
@@ -76,12 +87,22 @@ async function removePlan(db: Db, change: CoachChange, plans: readonly Plan[]): 
   const made = plans.find((p) => p.id === change.id);
   if (made && !ok<unknown[]>(await db.from("plan").delete().eq("id", made.id).eq("updated_at", made.updatedAt).select("id")).length) return false;
   const back = previousActiveOf(change.before);
-  if (back && !plans.some((p) => p.active && p.id !== change.id)) {
+  if (back) {
     const { error } = await db.from("plan").update({ active: true }).eq("id", back);
-    // Another plan was made active in the meantime: that choice is newer and stays.
+    // Refused by the one-active-plan index: another plan was made active since, and that newer choice stays.
     if (error && !taken(error)) throw new Error("plan change");
   }
   return true;
+}
+
+const readPlans = async (db: Db): Promise<Plan[]> => ok<PlanRow[]>(await db.from("plan").select(PLAN_COLUMNS)).map(planFromRow);
+
+/** Whether a change still marked as proposed is in the plans already: an accept that was cut off before its status was saved. */
+export async function alreadyWritten(db: Db, change: CoachChange): Promise<boolean> {
+  const plans = await readPlans(db);
+  if (isNewPlan(change)) return plans.some((p) => p.id === change.id);
+  const plan = plans.find((p) => p.id === change.planId);
+  return !!plan && sameJson(plan.sessions, change.after) && !sameJson(plan.sessions, change.before);
 }
 
 /**
@@ -92,10 +113,10 @@ async function removePlan(db: Db, change: CoachChange, plans: readonly Plan[]): 
  */
 export async function writePlanChange(db: Db, change: CoachChange): Promise<boolean> {
   for (let tries = 0; tries < 3; tries++) {
-    const plans = ok<PlanRow[]>(await db.from("plan").select(PLAN_COLUMNS)).map(planFromRow);
+    const plans = await readPlans(db);
     if (changeRefusal(change, plans) !== null) return false;
     const plan = plans.find((p) => p.id === change.planId);
-    if (plan ? await swapSessions(db, change, plan) : await (change.status === "proposed" ? addPlan(db, change) : removePlan(db, change, plans))) return true;
+    if (plan ? await swapSessions(db, change, plan) : await (change.status === "proposed" ? addPlan(db, change, plans) : removePlan(db, change, plans))) return true;
   }
   throw new Error("plan change");
 }
