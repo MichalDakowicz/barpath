@@ -1,9 +1,12 @@
 import { planCard, type NewPlanDraft } from "@barpath/core";
 import { useId, useMemo, useRef, useState } from "react";
+import { useLibraryVersion } from "../lib/exercises";
 
 /** A whole plan at a glance: when, the cycle, and one training day at a time. */
 export function PlanProposal({ draft }: { draft: NewPlanDraft }) {
-  const plan = useMemo(() => planCard(draft), [draft]);
+  // The names of the exercises can come in after the card.
+  const library = useLibraryVersion();
+  const plan = useMemo(() => planCard(draft), [draft, library]);
   const [at, setAt] = useState(0);
   const tabs = useRef<HTMLDivElement>(null);
   const id = useId();

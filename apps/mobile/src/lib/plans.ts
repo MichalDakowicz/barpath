@@ -20,15 +20,19 @@ export const planExists = (id: string) => store.get().some((p) => p.id === id);
 
 /**
  * Runs a write that goes straight to the server's plans: edits made here are sent first, so it sees
- * them, and the result is loaded after. Throws when either can't be done.
+ * them, and the plans are loaded after. Throws when the edits or the write fail. `loaded` is false when only
+ * the plans could not be read again: the write is done, and they come with the next look.
  */
-export async function onServerPlans(write: () => Promise<unknown>) {
+export async function onServerPlans<T>(write: () => Promise<T>): Promise<{ result: T; loaded: boolean }> {
   if (!(await store.flush())) throw new Error("unsent");
+  let loaded = false;
+  let result: T;
   try {
-    await write();
+    result = await write();
   } finally {
-    if (!(await store.pull())) throw new Error("refresh");
+    loaded = await store.pull();
   }
+  return { result, loaded };
 }
 
 export function savePlan(plan: Plan) {
