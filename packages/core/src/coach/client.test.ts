@@ -108,6 +108,35 @@ describe("coachEventMessage", () => {
   });
 });
 
+describe("coachEventMessage about the model", () => {
+  const say = (status: number, detail: string, provider?: string) => coachEventMessage({ type: "error", status, detail }, provider);
+
+  // Bug: a retired model reads as "check your key", so the lifter replaces a good key and nothing changes.
+  it("points to Change model when the provider no longer serves it, in each provider's words", () => {
+    for (const [status, detail] of [
+      [404, "models/gemini-1.5-pro is not found for API version v1main, or is not supported for generateContent."],
+      [404, "This model models/gemini-2.0-flash is no longer available to new users."],
+      [404, "No endpoints found for google/gemini-2.5-flash."],
+      [400, "foo/bar is not a valid model ID"],
+      [400, "The model `llama-3.3-70b-versatile` has been decommissioned and is no longer supported."],
+      [404, "The model `x` does not exist or you do not have access to it."],
+      [404, 'model "qwen3" not found, try pulling it first'],
+    ] as const)
+      expect(say(status, detail), detail).toMatch(/Change model on Profile/);
+    for (const [status, detail] of [[400, "Please pass a valid API key"], [404, "Not Found"], [400, "Function call `FC1` is missing a `thought_signature`."], [500, "model not found"]] as const)
+      expect(say(status, detail), detail).not.toMatch(/Change model/);
+  });
+
+  // Bug: "try again in a moment" on a daily limit, so the lifter retries all evening instead of switching.
+  it("says a quota is used up, apart from a provider that is only busy, and never offers Claude another model", () => {
+    const groq = "Request too large for model `openai/gpt-oss-120b` on tokens per minute (TPM): Limit 8000, Requested 12000";
+    for (const [status, detail] of [[429, "You exceeded your current quota, please check your plan"], [429, "Rate limit exceeded: free-models-per-day"], [429, "Rate limit reached for model `x` on tokens per day (TPD)"], [413, groq]] as const)
+      expect(say(status, detail, "groq"), detail).toMatch(/quota is used up.*Another model or connected provider/);
+    expect(say(429, "Provider returned error", "openrouter")).toMatch(/busy/);
+    expect(say(429, "This request would exceed your organization's rate limit of 50,000 input tokens per minute", "anthropic")).toMatch(/busy/);
+  });
+});
+
 describe("history", () => {
   it("returns messages oldest first and keeps a question's options", async () => {
     const rows = [

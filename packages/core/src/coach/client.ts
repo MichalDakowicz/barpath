@@ -1,3 +1,5 @@
+import { CLAUDE_PROVIDER } from "../claude";
+import { modelNotServed } from "../llm";
 import { localDay } from "../prEntry";
 import { alreadyWritten, writePlanChange } from "./planChange";
 
@@ -81,9 +83,18 @@ export function anotherMayAnswer(e: Extract<CoachEvent, { type: "error" }>): boo
   return e.status !== 0 && !(e.detail && (FUNCTION_CODES.includes(e.detail) || e.detail === "too_large"));
 }
 
-/** The message for an error event: the function's own code when it sent one, else what the provider's status says. */
-export function coachEventMessage(e: Extract<CoachEvent, { type: "error" }>): string {
+// A used-up allowance, unlike a provider that is only busy. Groq answers 413 when one message is over the minute's tokens.
+const quotaUsedUp = (e: { status: number; detail?: string }) =>
+  (e.status === 429 || e.status === 413) && /quota|per[ -](day|minute)|rate limit (reached|exceeded)|resource .*exhausted/i.test(e.detail ?? "");
+
+/** The message for an error event: the function's own code when it sent one, else what the provider's status says. `provider` is who was asked. */
+export function coachEventMessage(e: Extract<CoachEvent, { type: "error" }>, provider?: string): string {
   if (e.detail && FUNCTION_CODES.includes(e.detail)) return coachErrorMessage(e.detail);
+  // Claude's models are fixed, so there is no other to choose.
+  if (provider !== CLAUDE_PROVIDER) {
+    if (modelNotServed(e.status, e.detail)) return "The AI provider doesn't offer the model you saved. Choose another with Change model on Profile → Coach.";
+    if (quotaUsedUp(e)) return "This model's daily or per-minute quota is used up. Another model or connected provider can answer: choose one on Profile → Coach.";
+  }
   if (e.status === 0) return "Couldn't reach the coach. Check your connection and try again.";
   if (e.status === 503 || e.status === 429 || e.status === 529) return "The AI provider is busy right now. Try again in a moment.";
   if (e.status === 401 || e.status === 403) return "The AI provider rejected your key. Check it on Profile → Coach.";

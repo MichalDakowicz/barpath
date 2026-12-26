@@ -47,8 +47,8 @@ export interface CoachChatOptions {
 type Reply = { replyTo?: string; partial?: string; provider?: string };
 
 /** An error's words, naming who else could answer when the fault is the provider's. */
-function errorText(e: Extract<CoachEvent, { type: "error" }>, others: string[], retry: boolean): string {
-  const message = coachEventMessage(e);
+function errorText(e: Extract<CoachEvent, { type: "error" }>, others: string[], retry: boolean, provider?: string): string {
+  const message = coachEventMessage(e, provider);
   if (!others.length || !anotherMayAnswer(e)) return message;
   return `${message} ${others.join(" or ")} can answer too: switch below and ${retry ? "press Retry" : "send again"}.`;
 }
@@ -122,7 +122,7 @@ export function createCoachChat({ client, loadErrorText, revealMs = 700, lateRel
         } else if (e.type === "tool") set({ tool: e.name });
         else if (e.type === "error") {
           failed = true;
-          set({ error: errorText(e, providers?.others(provider) ?? [], !accepted) });
+          set({ error: errorText(e, providers?.others(provider) ?? [], !accepted, provider) });
         }
       },
       {
